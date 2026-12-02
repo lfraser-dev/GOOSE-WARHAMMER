@@ -1,0 +1,227 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>MINILLION — pass the puffer</title>
+  <meta name="description" content="A deep-sea trivia party game. Pass the puffer with your friends before it pops, or dive through the trivia levels.">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🐡</text></svg>">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&family=Nunito:wght@500;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <div id="ocean" aria-hidden="true"></div>
+
+  <button id="mute" class="icon-btn" title="Sound on/off" aria-label="Toggle sound">🔊</button>
+
+  <!-- ═════════ HOME ═════════ -->
+  <section class="screen active" id="home">
+    <div class="logo">
+      <div class="logo-puffer" id="logo-puffer"></div>
+      <h1>MINI<span>LLION</span></h1>
+      <p class="tag">deep-sea trivia · pass the puffer</p>
+    </div>
+    <label class="name-field">
+      <span>Your diver name</span>
+      <input id="name" maxlength="16" placeholder="e.g. Captain Krill" autocomplete="nickname">
+    </label>
+    <div class="mode-cards">
+      <button class="mode-card party" data-go="party-menu">
+        <span class="emoji">🐡</span>
+        <strong>Puffer Party</strong>
+        <small>Name answers, pass the puffer before it pops. Play with friends.</small>
+      </button>
+      <button class="mode-card trivia" data-go="trivia-map">
+        <span class="emoji">🤿</span>
+        <strong>Trivia Dive</strong>
+        <small>Five depths of trivia. Rarer answers score more.</small>
+      </button>
+    </div>
+    <button class="link-btn" data-go="how">How to play</button>
+  </section>
+
+  <!-- ═════════ HOW TO PLAY ═════════ -->
+  <section class="screen" id="how">
+    <header class="bar"><button class="back" data-go="home">←</button><h2>How to play</h2></header>
+    <div class="panel prose">
+      <h3>🐡 Puffer Party</h3>
+      <p>Everyone gets the same category, like <em>“Name a dog breed”</em>. Whoever holds the puffer types an answer that fits. A good answer passes the puffer to the next player.</p>
+      <p>The puffer has a <strong>hidden fuse of 10 to 30 seconds</strong>. When it pops, whoever is holding it loses a life. Answers can't be repeated, and wrong answers don't pass the puffer, so keep trying.</p>
+      <p>Lose all your lives and you're out. The last diver floating wins.</p>
+      <h3>🤿 Trivia Dive</h3>
+      <p>Dive through five levels: the Shallows, the Reef, the Twilight Zone, the Midnight Zone and the Abyss. Each level has 7 prompts. Any valid answer scores, but <strong>rarer answers score more</strong> (common ≈ 10, legendary up to 100).</p>
+      <p>A wrong answer costs a shell 🐚. Lose all of them and the dive is over. Beat the target score to unlock the next depth, and score higher for ⭐⭐⭐.</p>
+      <p>The <strong>Daily Dive</strong> is the same 7 prompts for everybody each day, so you can compare scores with friends.</p>
+    </div>
+  </section>
+
+  <!-- ═════════ PARTY MENU ═════════ -->
+  <section class="screen" id="party-menu">
+    <header class="bar"><button class="back" data-go="home">←</button><h2>🐡 Puffer Party</h2></header>
+
+    <div class="panel" id="online-panel">
+      <h3>Play online with friends</h3>
+      <label class="row"><span>Your name</span><input id="party-name" maxlength="16" placeholder="Diver name" autocomplete="nickname"></label>
+      <div id="online-ok">
+        <div class="row">
+          <button class="btn primary" id="host-btn">Host a room</button>
+          <label class="toggle"><input type="checkbox" id="host-public"> Public room</label>
+        </div>
+        <div class="row join-row">
+          <input id="join-code" maxlength="4" placeholder="CODE" autocapitalize="characters" autocomplete="off">
+          <button class="btn" id="join-btn">Join by code</button>
+        </div>
+        <button class="btn ghost" id="quick-btn">🎲 Join a random public room</button>
+      </div>
+      <p class="muted" id="online-off" hidden>Online rooms need the MINILLION server running (<code>node server.js</code>). You can still play on this device below.</p>
+    </div>
+
+    <div class="panel">
+      <h3>Play on this device</h3>
+      <div class="local-settings">
+        <label>Lives <select id="local-lives"><option>1</option><option>2</option><option selected>3</option><option>4</option><option>5</option></select></label>
+        <label>Difficulty <select id="local-diff"><option value="chill">Chill</option><option value="mixed" selected>Mixed</option><option value="brutal">Brutal</option></select></label>
+      </div>
+      <div class="row">
+        <label>Bots <select id="bot-count"><option>1</option><option selected>2</option><option>3</option><option>4</option><option>5</option></select></label>
+        <button class="btn primary" id="bots-btn">Play vs bots</button>
+      </div>
+      <details class="pnp">
+        <summary>Pass &amp; play (share one screen)</summary>
+        <textarea id="pnp-names" rows="4" placeholder="One name per line (2 to 8 players)"></textarea>
+        <button class="btn" id="pnp-btn">Start pass &amp; play</button>
+      </details>
+    </div>
+  </section>
+
+  <!-- ═════════ LOBBY ═════════ -->
+  <section class="screen" id="lobby">
+    <header class="bar"><button class="back" id="lobby-leave">←</button><h2>Room lobby</h2></header>
+    <div class="panel center">
+      <p class="muted">Room code</p>
+      <div class="code" id="lobby-code">····</div>
+      <div class="row center">
+        <button class="btn small" id="copy-link">📋 Copy invite link</button>
+        <span class="pill" id="lobby-visibility">Private</span>
+      </div>
+    </div>
+    <div class="panel">
+      <h3>Divers <span class="muted" id="lobby-count"></span></h3>
+      <ul class="lobby-players" id="lobby-players"></ul>
+    </div>
+    <div class="panel" id="host-controls">
+      <div class="local-settings">
+        <label>Lives <select id="lobby-lives"><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option></select></label>
+        <label>Difficulty <select id="lobby-diff"><option value="chill">Chill</option><option value="mixed">Mixed</option><option value="brutal">Brutal</option></select></label>
+      </div>
+      <div class="row">
+        <button class="btn" id="add-bot">+ Add bot</button>
+        <button class="btn primary big" id="wake-btn">Wake the puffer 🐡</button>
+      </div>
+    </div>
+    <p class="muted center" id="wait-host" hidden>Waiting for the host to wake the puffer…</p>
+  </section>
+
+  <!-- ═════════ PARTY GAME ═════════ -->
+  <section class="screen" id="game">
+    <header class="bar game-bar">
+      <button class="back" id="game-leave">←</button>
+      <div class="round" id="round-label">Round 1</div>
+      <div class="code-mini" id="game-code"></div>
+    </header>
+    <div class="prompt" id="prompt">Name a…</div>
+    <div class="arena" id="arena">
+      <div class="puffer-wrap" id="puffer-wrap"><div class="puffer" id="puffer"></div></div>
+    </div>
+    <div class="attempt" id="attempt"></div>
+    <form class="answer-bar" id="answer-form" autocomplete="off">
+      <input id="answer" placeholder="Type an answer…" maxlength="60" autocomplete="off" autocapitalize="off" spellcheck="false">
+      <button class="btn primary" type="submit">Pass!</button>
+    </form>
+    <div class="turn-label" id="turn-label"></div>
+    <div class="used">
+      <h4>Used answers <span id="used-count"></span></h4>
+      <ul id="used-list"></ul>
+    </div>
+
+    <div class="overlay" id="pop-overlay" hidden>
+      <div class="pop-card">
+        <div class="boom">💥</div>
+        <h2 id="pop-title">POP!</h2>
+        <p id="pop-sub"></p>
+        <p class="muted" id="pop-missed"></p>
+      </div>
+    </div>
+    <div class="overlay" id="over-overlay" hidden>
+      <div class="pop-card">
+        <div class="boom">🏆</div>
+        <h2 id="over-title">Winner!</h2>
+        <p id="over-sub" class="muted"></p>
+        <div class="row center">
+          <button class="btn primary" id="again-btn">Play again</button>
+          <button class="btn" id="to-lobby-btn">Lobby</button>
+          <button class="btn ghost" id="over-exit">Exit</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ═════════ TRIVIA MAP ═════════ -->
+  <section class="screen" id="trivia-map">
+    <header class="bar"><button class="back" data-go="home">←</button><h2>🤿 Trivia Dive</h2></header>
+    <button class="daily" id="daily-btn">
+      <span>📅 Daily Dive</span>
+      <small id="daily-sub">Same 7 prompts for everyone today</small>
+    </button>
+    <ol class="depths" id="depths"></ol>
+  </section>
+
+  <!-- ═════════ TRIVIA PLAY ═════════ -->
+  <section class="screen" id="trivia-play">
+    <header class="bar game-bar">
+      <button class="back" id="trivia-quit">←</button>
+      <div class="round" id="t-level">The Shallows</div>
+      <div class="t-score"><span id="t-score">0</span> pts</div>
+    </header>
+    <div class="t-hud">
+      <div class="t-progress" id="t-progress"></div>
+      <div class="t-lives" id="t-lives"></div>
+    </div>
+    <div class="timer"><div class="timer-fill" id="t-timer"></div></div>
+    <div class="prompt" id="t-prompt">Name a…</div>
+    <form class="answer-bar" id="t-form" autocomplete="off">
+      <input id="t-answer" placeholder="Your answer…" maxlength="60" autocomplete="off" autocapitalize="off" spellcheck="false">
+      <button class="btn primary" type="submit">Dive</button>
+    </form>
+    <div class="t-feedback" id="t-feedback"></div>
+    <div class="reveal" id="t-reveal" hidden></div>
+  </section>
+
+  <!-- ═════════ TRIVIA RESULT ═════════ -->
+  <section class="screen" id="trivia-result">
+    <div class="panel center result">
+      <div class="boom" id="r-emoji">🏆</div>
+      <h2 id="r-title">Level complete!</h2>
+      <div class="stars" id="r-stars"></div>
+      <div class="big-score"><span id="r-score">0</span> pts</div>
+      <p class="muted" id="r-sub"></p>
+      <ol class="r-answers" id="r-answers"></ol>
+      <div class="row center">
+        <button class="btn" id="r-share">📋 Copy result</button>
+        <button class="btn" id="r-retry">Retry</button>
+        <button class="btn primary" id="r-next">Next depth →</button>
+      </div>
+      <button class="link-btn" data-go="trivia-map">Back to the map</button>
+    </div>
+  </section>
+
+  <div class="toast" id="toast"></div>
+
+  <script src="js/data.js"></script>
+  <script src="js/core.js"></script>
+  <script src="js/ui.js"></script>
+  <script src="js/party.js"></script>
+  <script src="js/trivia.js"></script>
+</body>
+</html>
