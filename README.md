@@ -31,6 +31,15 @@ Ways to play:
 - Beat the pass score to unlock the next depth; +120 and +240 over it for ⭐⭐ and ⭐⭐⭐.
 - **Daily Dive**: the same 7 prompts for everyone each day, with a shareable emoji result.
 
+## 🪿 Bonus game: The Gilded Flock
+
+A grimdark 2D run-and-gun platformer in `public/gilded-flock/`. You play a Penitent Goose in power armour who purges heretic swans, pigeon gunners, rats and servo-pigeons through a gothic hive-cathedral. It ends in a fight with **Mor'Krumb, the Leavened One**, a daemon made of bread.
+
+- Play it at `/gilded-flock/` (`http://localhost:3000/gilded-flock/` with the server, or `public/gilded-flock/` on GitHub Pages).
+- Controls: **A/D** move, **Space** jump (press again to flap, hold to glide), **mouse** aim, **left click / K** Honk-Bolter, **right click / J** chainsword (parries bullets), **Shift / L** dash, **E** HONK (stuns and reflects shots), **Q** HOLY HONK when Zeal is full, **Esc** pause, **M** mute. Gamepads work too.
+- Five areas: a tutorial, the Ruined Hive, the Manufactorum, a three-wave arena and the boss. Shrines are checkpoints.
+- There are no image or sound files. Everything is drawn and synthesised in code (plain canvas plus WebAudio).
+
 ## Running it
 
 Needs [Node.js](https://nodejs.org) 18 or newer. There are **no dependencies** to install.
