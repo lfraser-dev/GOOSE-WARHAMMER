@@ -376,9 +376,8 @@ function upgradeDecor(ctx, key, melee, t) {
       cel(ctx, [[bx - 2, by - 1], [bx + 4, by - 9], [bx + 12, by - 12], [bx + 10, by - 6], [bx + 18, by - 8], [bx + 14, by - 2], [bx + 20, by - 2], [bx + 14, by + 1]], '#fff0b0', C.goldS, { seed: 1962, lw: 1.8, j: 0.2 }); // gilded wing crest
       ribbon(ctx, mx - 9, my + 6, t, 1964);
     }
-    if (lv >= 3) { // III: a relic halo and holy light
+    if (lv >= 3) { // III: holy light
       aura(ctx, (bx + mx) / 2, by + 6, 46, 'rgba(255,220,120,0.4)');
-      ctx.beginPath(); ctx.ellipse(bx + 6, by - 13, 9, 3, 0, 0, TAU); ctx.lineWidth = 4; ctx.strokeStyle = INK; ctx.stroke(); ctx.lineWidth = 2; ctx.strokeStyle = colr('#ffe9a0'); ctx.stroke();
       if (!ART.flash) for (let i = 0; i < 3; i++) { const k = (t * 1.4 + i / 3) % 1; ctx.save(); ctx.globalAlpha = 1 - k; star(ctx, bx + (mx - bx) * (i / 2), by - 4 - k * 18, 3.2, 1, 4, t * 4 + i, '#fff6c0'); ctx.restore(); }
     }
   } else {
@@ -390,9 +389,8 @@ function upgradeDecor(ctx, key, melee, t) {
       if (!ART.flash) { ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.lineCap = 'round'; ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(255,215,120,0.8)'; ctx.beginPath(); ctx.moveTo(L * 0.3, -2); ctx.lineTo(L * 0.95, -2); ctx.stroke(); ctx.restore(); }
       ribbon(ctx, 4, 5, t, 1972);
     }
-    if (lv >= 3) { // III: a relic halo and a burning holy aura along the weapon
+    if (lv >= 3) { // III: a burning holy aura along the weapon
       aura(ctx, L * 0.65, 0, 54, 'rgba(255,215,110,0.45)');
-      ctx.beginPath(); ctx.ellipse(L * 0.55, -16, 10, 3.4, 0, 0, TAU); ctx.lineWidth = 4; ctx.strokeStyle = INK; ctx.stroke(); ctx.lineWidth = 2; ctx.strokeStyle = colr('#ffe9a0'); ctx.stroke();
       if (!ART.flash) for (let i = 0; i < 4; i++) { const k = (t * 1.2 + i / 4) % 1; ctx.save(); ctx.globalAlpha = 1 - k; star(ctx, L * (0.3 + i * 0.2), -6 - k * 22, 3.4, 1.1, 4, t * 4 + i, '#fff6c0'); ctx.restore(); }
     }
   }
