@@ -84,11 +84,14 @@ function ePts(cx, cy, rx, ry, n = 10, rot = 0) {
   for (let i = 0; i < n; i++) { const a = (i / n) * TAU, x = Math.cos(a) * rx, y = Math.sin(a) * ry; p.push([cx + x * cr - y * sr, cy + x * sr + y * cr]); }
   return p;
 }
+// Soft light. Filled as a circle rather than a square: Chrome can rasterise a gradient-filled
+// rect as two triangles and occasionally drop one, leaving stray right-angled "triangle" shards.
 function glow(ctx, x, y, r, c, a = 1) {
-  if (r <= 0) return;
+  if (!(r > 2) || !(a > 0.01) || !isFinite(x) || !isFinite(y)) return;
   const g = ctx.createRadialGradient(x, y, 0, x, y, r);
   g.addColorStop(0, c); g.addColorStop(1, 'rgba(0,0,0,0)');
-  ctx.globalAlpha = a; ctx.fillStyle = g; ctx.fillRect(x - r, y - r, r * 2, r * 2); ctx.globalAlpha = 1;
+  ctx.globalAlpha = Math.min(1, a); ctx.fillStyle = g;
+  ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.fill(); ctx.globalAlpha = 1;
 }
 function txt(ctx, s, x, y, size, fill = '#f4e6c0', align = 'center', font = F_HUD, ow) {
   ctx.font = `${size}px ${font}`; ctx.textAlign = align; ctx.textBaseline = 'middle';
