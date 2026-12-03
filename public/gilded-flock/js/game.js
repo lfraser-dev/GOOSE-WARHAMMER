@@ -266,7 +266,7 @@ function drawWorld() {
     else if (q.kind === 'gib') drawGib(ctx, q);
     else if (q.kind === 'smoke') { ctx.beginPath(); ctx.arc(q.x, q.y, q.size * (1.8 - k * 0.8), 0, TAU); ctx.fillStyle = q.col + (0.5 * k).toFixed(3) + ')'; ctx.fill(); }
     else if (q.kind === 'ring') { ctx.beginPath(); ctx.arc(q.x, q.y, Math.max(0.1, q.size * (1 - k * 0.7)), 0, TAU); ctx.lineWidth = 8 * k; ctx.strokeStyle = q.col; ctx.stroke(); }
-    else if (q.kind === 'ghost') { ctx.save(); ctx.globalAlpha = 0.4 * k; const s = Object.assign({}, p, { hurtFlash: 1, aim: q.snap.aim, face: q.face, x: 0 }); drawGoose(ctx, s, q.x, q.y); ctx.restore(); }
+    else if (q.kind === 'ghost') { ctx.save(); ctx.globalAlpha = 0.55 * k * k; const s = Object.assign({}, p, { hurtFlash: 1, ghostCol: q.snap.n % 2 ? '#ffd36a' : '#fff1c4', aim: q.snap.aim, face: q.face, x: 0, sqx: 1.3 + (1 - k) * 0.3, sqy: 0.82, dashT: 1, muzzle: 0 }); drawGoose(ctx, s, q.x, q.y); ctx.restore(); }
   }
   drawFx(t);
   // light pass
@@ -295,6 +295,7 @@ function drawWorld() {
     const k = q.life / q.max;
     if (q.kind === 'light') glow(ctx, q.x, q.y, q.size, q.col, k);
     else if (q.kind === 'fire') { const r = q.size * (0.4 + k); glow(ctx, q.x, q.y, r * 1.6, `rgba(255,${(120 + k * 100) | 0},40,${0.75 * k})`); }
+    else if (q.kind === 'streak') { const k2 = q.life / q.max; ctx.beginPath(); ctx.moveTo(q.x, q.y); ctx.lineTo(q.x - sgn(q.vx) * q.size * k2, q.y); ctx.lineWidth = 3 * k2 + 1; ctx.strokeStyle = q.col; ctx.lineCap = 'round'; ctx.globalAlpha = k2; ctx.stroke(); ctx.globalAlpha = 1; }
     else if (q.kind === 'spark') { ctx.beginPath(); ctx.moveTo(q.x, q.y); ctx.lineTo(q.x - q.vx * 0.03, q.y - q.vy * 0.03); ctx.lineWidth = q.size; ctx.strokeStyle = q.col; ctx.lineCap = 'round'; ctx.globalAlpha = Math.min(1, k * 2); ctx.stroke(); ctx.globalAlpha = 1; }
   }
   ctx.globalCompositeOperation = 'source-over';
