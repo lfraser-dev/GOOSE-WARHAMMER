@@ -78,7 +78,7 @@ function drawHUD() {
     const bg = ctx.createLinearGradient(0, by, 0, by + bh); bg.addColorStop(0, lighten(b.col[0]) || b.col[0]); bg.addColorStop(0.5, b.col[0]); bg.addColorStop(1, b.col[1]);
     ctx.fillStyle = bg; ctx.fillRect(bx, by, bw * f, bh);
     if (b.flash > 0) { ctx.fillStyle = 'rgba(255,255,255,0.5)'; ctx.fillRect(bx, by, bw * f, bh); }
-    for (const m of b instanceof BlackSwan || b instanceof GodGander ? [0.65, 0.3] : b instanceof Krumb || b instanceof Heron || b instanceof Organ ? [0.6, 0.3] : [0.5]) { ctx.fillStyle = INK; ctx.fillRect(bx + bw * m - 2, by - 3, 4, bh + 6); }
+    for (const m of b instanceof SwanEmperor ? [0.66, 0.33] : b instanceof Corvina ? [0.6, 0.28] : b instanceof BlackSwan || b instanceof GodGander ? [0.65, 0.3] : b instanceof Krumb || b instanceof Heron || b instanceof Organ ? [0.6, 0.3] : [0.5]) { ctx.fillStyle = INK; ctx.fillRect(bx + bw * m - 2, by - 3, 4, bh + 6); }
     ctx.lineWidth = 3; ctx.strokeStyle = C.gold; ctx.strokeRect(bx - 3, by - 3, bw + 6, bh + 6);
     for (const [sx, m] of [[bx - 26, 1], [bx + bw + 26, -1]]) { ctx.save(); ctx.translate(sx, by + bh / 2); ctx.scale(m, 1); drawGooseSkull(ctx, -4, 0, 1.15, C.gold, C.goldS); ctx.restore(); }
   }
@@ -265,7 +265,7 @@ function drawClear() {
   ctx.save(); ctx.globalAlpha = k;
   ctx.globalCompositeOperation = 'lighter'; glow(ctx, VW / 2, 150, 380, 'rgba(255,200,100,0.25)'); ctx.globalCompositeOperation = 'source-over';
   txt(ctx, ci.final ? 'The Crusade Is Complete' : 'Level Cleansed', VW / 2, 110, ci.final ? 80 : 90, '#f2d27a', 'center', F_TITLE, 12);
-  txt(ctx, ci.final ? 'The false God-Gander is unmade. The Throne of Feathers stands empty, and the Flock is free.' : LEVELS[Game.level].name, VW / 2, 180, 26, '#e6d6b6');
+  txt(ctx, ci.final ? 'The Swan-Emperor has fallen. The Gilded Abyss is silent, and the Flock is free at last.' : LEVELS[Game.level].name, VW / 2, 180, 26, '#e6d6b6');
   const m = Math.floor(s.time / 60), sec = Math.floor(s.time % 60);
   const rows = [['TIME', `${m}:${String(sec).padStart(2, '0')}`], ['HERETICS PURGED', s.kills], ['BEST PURGE STREAK', 'x' + s.bestCombo], ['DEATHS', s.deaths], ['SCORE', s.score.toLocaleString()]];
   rows.forEach(([a, b], i) => { txt(ctx, a, VW / 2 - 20, 250 + i * 40, 26, '#c9b48a', 'right'); txt(ctx, String(b), VW / 2 + 20, 250 + i * 40, 28, '#ffffff', 'left'); });
@@ -298,7 +298,7 @@ function drawCine() {
 }
 // ---------- campaign: the crusade map ----------
 const ACT_NODES = [[120, 520], [290, 445], [150, 320], [340, 225], [530, 320], [650, 200]];
-function actOf(i) { return i >= 12 ? 2 : i >= 6 ? 1 : 0; }
+function actOf(i) { return Math.min(ACTS.length - 1, Math.floor(i / 6)); }
 function coin(x, y, r = 10) { cel(ctx, ePts(x, y, r, r, 10), C.gold, C.goldS, { seed: 999, smooth: true, lw: 2.4 }); drawGooseSkull(ctx, x - r * 0.25, y, r * 0.06, '#8c6a1e', '#8c6a1e'); }
 function button(r, label, hot, col = '#b3261e', size = 30) {
   const h = hoverIn(r) || hot;
@@ -312,7 +312,7 @@ function updateMap(dt) {
   if (Input.hit('left')) { Game.sel = Math.max(0, Game.sel - 1); Sfx.click(); }
   if (Input.hit('right')) { Game.sel = Math.min(maxSel, Game.sel + 1); Sfx.click(); }
   if (Input.hits.has('KeyQ') || Input.padHits.has(4)) { const a = Math.max(0, actOf(Game.sel) - 1); Game.sel = Math.min(maxSel, ACTS[a].from + 5, Math.max(ACTS[a].from, Game.sel - 6)); Sfx.click(); }
-  if (Input.hits.has('KeyE') || Input.padHits.has(5)) { const a = Math.min(2, actOf(Game.sel) + 1); if (ACTS[a].from <= maxSel) { Game.sel = Math.min(maxSel, ACTS[a].from); Sfx.click(); } }
+  if (Input.hits.has('KeyE') || Input.padHits.has(5)) { const a = Math.min(ACTS.length - 1, actOf(Game.sel) + 1); if (ACTS[a].from <= maxSel) { Game.sel = Math.min(maxSel, ACTS[a].from); Sfx.click(); } }
   if (Input.hits.has('Escape')) { Game.state = 'title'; return; }
   if ((Input.hits.has('Tab') || Input.padHits.has(3)) && Save.d.cleared > 0) { openArmoury('map'); return; }
   for (const r of uiRects) if (clickIn(r)) {
@@ -326,17 +326,17 @@ function updateMap(dt) {
 function drawMap() {
   const t = Game.t; ART.boil = Math.floor(t * 8); uiRects = [];
   const act = actOf(Game.sel), A = ACTS[act];
-  setBackgrounds(['cathedral', 'crypt', 'void'][act]);
+  setBackgrounds(['cathedral', 'crypt', 'void', 'throne'][act] || 'cathedral');
   ctx.drawImage(BG.sky, -100, -140);
   ctx.fillStyle = 'rgba(12,6,6,0.62)'; ctx.fillRect(0, 0, VW, VH);
   // header
   txt(ctx, 'The Crusade', 40, 44, 50, '#f2d27a', 'left', F_TITLE, 9);
   ACTS.forEach((a, i) => {
-    const r = { x: 330 + i * 220, y: 18, w: 206, h: 52, act: 'act', i }, locked = a.from > Save.d.cleared, sel = i === act;
+    const r = { x: 300 + i * 178, y: 18, w: 168, h: 52, act: 'act', i }, locked = a.from > Save.d.cleared, sel = i === act;
     if (!locked) uiRects.push(r);
     cel(ctx, [[r.x, r.y], [r.x + r.w, r.y - 2], [r.x + r.w + 2, r.y + r.h], [r.x - 2, r.y + r.h + 2]], sel ? '#8a1a14' : locked ? '#2a221c' : hoverIn(r) ? '#4a2a20' : '#3a241c', '#1a0a06', { seed: 600 + i, lw: 3.5, j: 0.8 });
-    txt(ctx, a.name + (locked ? '  •  SEALED' : ''), r.x + r.w / 2, r.y + 17, 16, locked ? '#6a5a4a' : '#ffb0a0');
-    txt(ctx, a.title, r.x + r.w / 2, r.y + 37, 22, locked ? '#6a5a4a' : '#fff2d0', 'center', F_TITLE);
+    txt(ctx, a.name + (locked ? '  •  SEALED' : ''), r.x + r.w / 2, r.y + 17, 14, locked ? '#6a5a4a' : '#ffb0a0');
+    txt(ctx, a.title, r.x + r.w / 2, r.y + 37, a.title.length > 16 ? 17 : 20, locked ? '#6a5a4a' : '#fff2d0', 'center', F_TITLE);
   });
   coin(1050, 44, 13); txt(ctx, String(Save.d.tithes || 0), 1070, 45, 28, '#ffd36a', 'left', F_TITLE);
   txt(ctx, `${Save.d.cleared} / ${LEVELS.length}`, 1240, 34, 22, '#f4e6c0', 'right'); txt(ctx, 'CLEANSED', 1240, 56, 14, '#9a8f86', 'right');
@@ -410,7 +410,7 @@ function updateArmoury(dt) {
   const A = Game.arm, list = armList(A.tab), defs = A.tab === 'ranged' ? RANGED : MELEE;
   A.t += dt;
   const move = (d) => { A.sel = clamp(A.sel + d, 0, list.length - 1); Sfx.click(); A.t = 0; };
-  if (Input.hit('left')) move(-1); if (Input.hit('right')) move(1); if (Input.hit('up')) move(-4); if (Input.hit('down')) move(4);
+  if (Input.hit('left')) move(-1); if (Input.hit('right')) move(1); if (Input.hit('up')) move(-5); if (Input.hit('down')) move(5);
   const swap = (tab) => { A.tab = tab; A.sel = Math.max(0, armList(tab).indexOf(Save.d[tab])); A.t = 0; Sfx.click(); };
   if (Input.hits.has('KeyQ') || Input.hits.has('KeyE') || Input.hits.has('Tab') || Input.padHits.has(4) || Input.padHits.has(5)) swap(A.tab === 'ranged' ? 'melee' : 'ranged');
   const key = list[A.sel], unlocked = defs[key].unlock <= Save.d.cleared;
@@ -446,18 +446,18 @@ function drawArmoury() {
   txt(ctx, 'TITHES', 1122, 68, 12, '#9a8f86', 'left');
   // grid
   list.forEach((k, i) => {
-    const c = i % 4, r = Math.floor(i / 4), R = { x: 34 + c * 156, y: 92 + r * 128, w: 146, h: 118, act: 'card', i }; uiRects.push(R);
+    const c = i % 5, r = Math.floor(i / 5), R = { x: 34 + c * 125, y: 92 + r * 126, w: 117, h: 116, act: 'card', i }; uiRects.push(R);
     const W = defs[k], lock = W.unlock > Save.d.cleared, sel = i === A.sel, eq = Save.d[A.tab] === k;
     cel(ctx, [[R.x, R.y], [R.x + R.w, R.y - 2], [R.x + R.w + 2, R.y + R.h], [R.x - 2, R.y + R.h + 2]], sel ? '#4a2a1e' : '#2a1c16', '#140c08', { seed: 660 + i, lw: sel ? 4.5 : 3, j: 0.6 });
     if (sel) { ctx.lineWidth = 3; ctx.strokeStyle = C.gold; ctx.strokeRect(R.x + 4, R.y + 4, R.w - 8, R.h - 8); }
-    ctx.save(); ctx.translate(R.x + R.w / 2 - (A.tab === 'ranged' ? 34 : 10), R.y + 52);
+    ctx.save(); ctx.translate(R.x + R.w / 2 - (A.tab === 'ranged' ? 36 : 14), R.y + 56);
     if (lock) { ART.flash = true; ART.flashCol = '#120a08'; }
-    if (A.tab === 'ranged') { ctx.scale(1.15, 1.15); drawGun(ctx, k, fakeHolder(k)); } else { ctx.rotate(-0.6); ctx.scale(0.62, 0.62); ctx.translate(-30, 0); drawMeleeWeapon(ctx, k, t * (sel ? 2 : 0.3), false); }
+    if (A.tab === 'ranged') { ctx.scale(0.98, 0.98); drawGun(ctx, k, fakeHolder(k)); } else { ctx.rotate(-0.6); ctx.scale(0.52, 0.52); ctx.translate(-30, 0); drawMeleeWeapon(ctx, k, t * (sel ? 2 : 0.3), false); }
     ART.flash = false; ART.flashCol = '#fff6e6';
     ctx.restore();
-    if (lock) { txt(ctx, '🔒', R.x + R.w / 2, R.y + 52, 28, '#c9b48a'); txt(ctx, `Level ${W.unlock}`, R.x + R.w / 2, R.y + 98, 15, '#9a8f86'); }
-    else { txt(ctx, W.name.length > 18 ? W.name.split(' ').slice(-1)[0] : W.name, R.x + R.w / 2, R.y + 98, 16, sel ? '#ffd36a' : '#e6d6b6'); pips(R.x + R.w - 44, R.y + 16, upLevel(k), 3, 5); }
-    if (eq) { cel(ctx, [[R.x - 4, R.y + 8], [R.x + 64, R.y + 8], [R.x + 56, R.y + 24], [R.x - 4, R.y + 24]], '#b3261e', '#6a120c', { seed: 680 + i, lw: 2.4, j: 0.3 }); txt(ctx, 'EQUIPPED', R.x + 28, R.y + 16, 12, '#fff2d0'); }
+    if (lock) { txt(ctx, '🔒', R.x + R.w / 2, R.y + 52, 28, '#c9b48a'); txt(ctx, `Level ${W.unlock}`, R.x + R.w / 2, R.y + 100, 15, '#9a8f86'); }
+    else { txt(ctx, W.name.length > 14 ? W.name.split(/[ -]/).slice(-1)[0] : W.name, R.x + R.w / 2, R.y + 100, 15, sel ? '#ffd36a' : '#e6d6b6'); pips(R.x + R.w - 38, R.y + 14, upLevel(k), 3, 4.5); }
+    if (eq) { cel(ctx, [[R.x - 4, R.y + 6], [R.x + 60, R.y + 6], [R.x + 52, R.y + 22], [R.x - 4, R.y + 22]], '#b3261e', '#6a120c', { seed: 680 + i, lw: 2.4, j: 0.3 }); txt(ctx, 'EQUIPPED', R.x + 26, R.y + 14, 11, '#fff2d0'); }
   });
   // preview stage
   const SX = 34, SY = 482, SW = 620, SH = 208;

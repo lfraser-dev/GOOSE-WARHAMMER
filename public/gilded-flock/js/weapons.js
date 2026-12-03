@@ -11,6 +11,9 @@ const RANGED = {
   tesla: { name: 'Tesla Thurible', desc: 'A crackling censer that arcs lightning from heretic to heretic.', unlock: 7, stats: [3, 3, 4], perk: 'Lightning jumps to two more heretics.' },
   swarm: { name: 'Hymnal Swarm', desc: 'A volley of tiny homing missiles, each singing a different psalm.', unlock: 9, stats: [3, 4, 3], perk: 'Two extra missiles per volley.' },
   saw: { name: 'Saw-Launcher', desc: 'Spinning blades that ricochet off walls and carve through crowds.', unlock: 11, stats: [4, 4, 3], perk: 'Blades bounce twice as often.' },
+  plasma: { name: 'Plasma Incinerator', desc: 'Hurls searing orbs of blue sun-fire that burst on impact. Runs very hot.', unlock: 15, stats: [6, 4, 2], perk: 'Orbs punch through a heretic before bursting.' },
+  organ: { name: 'Volley Organ', desc: 'Five brass pipes sing at once, a fan of blessed bolts.', unlock: 17, stats: [4, 3, 3], perk: 'Seven pipes. Seven bolts.' },
+  bell: { name: 'Bell of Judgement', desc: 'Each toll sends out a crushing shockwave that hurls heretics away and shatters their shots.', unlock: 19, stats: [4, 3, 2], perk: 'The toll rings twice.' },
   sunburst: { name: 'Sunburst Cannon', desc: 'A captive star. Burns through everything, then detonates.', unlock: 13, stats: [5, 4, 1], perk: 'The star splits into four on detonation.' },
 };
 const UP_COST = [120, 240, 400];
@@ -80,6 +83,22 @@ const MELEE = {
       { dur: 0.5, t0: 0.18, t1: 0.3, from: -1.6, wind: -2.7, to: 1.3, box: [-30, -120, 170, 126], dmg: 6, kx: -320, ky: -120, lunge: 120, hs: 0.06, shake: 7 },
       { dur: 0.5, t0: 0.14, t1: 0.26, from: 1.2, wind: 1.6, to: -1.7, box: [-20, -150, 160, 156], dmg: 7, kx: 260, ky: -700, lunge: 100, hs: 0.07, shake: 8 },
     ],
+  },
+  eviscerator: {
+    name: 'Eviscerator', desc: 'A two-handed chainblade the size of a door. A ripping overhead, a sawing drag, then a roaring execution.', unlock: 14, rest: -2.4, reach: [40, 118], stats: [6, 4, 2],
+    steps: [
+      { dur: 0.5, t0: 0.18, t1: 0.28, from: -2.2, wind: -2.9, to: 0.9, box: [-14, -122, 130, 128], dmg: 8, kx: 480, ky: -260, lunge: 150, hs: 0.08, shake: 9, heavy: true },
+      { dur: 0.55, t0: 0.1, t1: 0.42, from: 0.4, wind: 0.7, to: 0.1, ext: 18, box: [0, -80, 136, 60], dmg: 1.6, multi: 0.06, final: 4, kx: 300, ky: -120, lunge: 260, hs: 0.02, shake: 2, thrust: true },
+      { dur: 0.7, t0: 0.26, t1: 0.36, from: 0.3, wind: -3.0, to: 1.2, box: [-10, -140, 150, 146], dmg: 12, kx: 700, ky: -420, lunge: 120, hs: 0.12, shake: 13, heavy: true, slam: { r: 120, dmg: 6 } },
+    ],
+  },
+  glaive: {
+    name: 'Chain-Glaive', desc: 'A twin-bladed glaive. A flurry of spinning cuts that shreds everything on both sides.', unlock: 18, rest: -1.4, reach: [40, 116], stats: [4, 5, 4],
+    steps: [
+      { dur: 0.3, t0: 0.05, t1: 0.16, from: -1.4, wind: -2.0, to: 0.9, box: [-30, -110, 150, 116], dmg: 4, kx: 260, ky: -160, lunge: 140, hs: 0.04, shake: 4 },
+      { dur: 0.3, t0: 0.05, t1: 0.16, from: 0.9, wind: 1.4, to: -1.2, box: [-30, -120, 150, 126], dmg: 4, kx: 260, ky: -300, lunge: 140, hs: 0.04, shake: 4 },
+      { dur: 0.66, t0: 0.1, t1: 0.54, from: -1.0, wind: -1.4, to: 5.3, box: [-140, -120, 280, 126], dmg: 2.2, multi: 0.08, final: 5, kx: 520, ky: -380, lunge: 60, hs: 0.03, shake: 3, spin: true },
+    ],
   }
 };
 function unlockedRanged(cleared) { return Object.keys(RANGED).filter((k) => RANGED[k].unlock <= cleared); }
@@ -107,6 +126,8 @@ class Shot {
       sun: { speed: 620, dmg: 3, life: 1.3, r: 20, pierce: true },
       slashwave: { speed: 980, dmg: 4, life: 0.38, r: 30, pierce: true },
       stake: { speed: 1850, dmg: 6, life: 0.7, r: 7, pierce: true, maxHits: 4 },
+      plasma: { speed: 900, dmg: 5, life: 1.0, r: 13 },
+      toll: { speed: 760, dmg: 2.5, life: 0.5, r: 34, pierce: true },
         }[kind];
     Object.assign(this, base, o);
     this.kind = kind; this.x = x; this.y = y; this.a = a;
@@ -164,6 +185,8 @@ class Shot {
       P({ kind: 'smoke', x: this.x - this.vx * 0.02, y: this.y - this.vy * 0.02, vx: rand(-20, 20), vy: rand(-30, 10), life: rand(0.5, 0.9), size: rand(8, 13), drag: 2, col: 'rgba(150,140,130,' });
       if (Math.random() < 0.6) P({ kind: 'fire', x: this.x - this.vx * 0.015, y: this.y - this.vy * 0.015, vx: 0, vy: 0, life: 0.12, size: 10, add: true });
     }
+    if (this.kind === 'toll') { this.r += dt * 90; for (const s of G.eshots) if (!s.dead && s.owner !== 'p' && dist(s.x, s.y, this.x, this.y) < this.r + 10) { s.dead = true; sparks(s.x, s.y, 5, '#ffe2a0', 200); } }
+    if (this.kind === 'plasma' && Math.random() < 0.9) P({ kind: 'fire', x: this.x + rand(-5, 5), y: this.y + rand(-5, 5), vx: -this.vx * 0.1, vy: -this.vy * 0.1, life: 0.25, size: 12, drag: 2, add: true, col: '#7ac8ff' });
     if (this.kind === 'sun' && Math.random() < 0.8) P({ kind: 'fire', x: this.x + rand(-8, 8), y: this.y + rand(-8, 8), vx: -this.vx * 0.1, vy: -this.vy * 0.1, life: 0.3, size: this.mini ? 10 : 18, drag: 2, add: true });
     if (this.kind === 'bolt' && Math.random() < 0.5) P({ kind: 'smoke', x: this.x, y: this.y, vx: 0, vy: -10, life: 0.3, size: 5, drag: 2, col: 'rgba(160,150,140,' });
     for (let i = 0; i < 4; i++) { this.x += (this.vx * dt) / 4; this.y += (this.vy * dt) / 4; if (this.check()) return; }
@@ -172,7 +195,7 @@ class Shot {
     for (const e of G.enemies) {
       if (e.dead || e.spawnT > 0 || this.hit.has(e.id) || !ptInRect(this.x, this.y, e, this.r)) continue;
       if (e.blocks && e.blocks(this)) { sparks(this.x, this.y, 8, '#fff', 300); Sfx.clank(); this.dead = true; return true; }
-      e.hurt(this.dmg, this.kind === 'flame' ? 0 : sgn(this.vx) * (this.kind === 'pellet' ? 260 : 200), this.kind === 'flame' ? 0 : -110, this.kind);
+      e.hurt(this.dmg, this.kind === 'flame' ? 0 : sgn(this.vx) * (this.kind === 'pellet' ? 260 : this.kind === 'toll' ? 700 : 200), this.kind === 'flame' ? 0 : this.kind === 'toll' ? -320 : -110, this.kind);
       if (this.kind !== 'flame') G.fx.push({ type: 'hit', x: this.x, y: this.y, t: 0, max: 0.12 });
       if (this.burn) e.burn = Math.max(e.burn || 0, this.burn);
       if (this.kind === 'sun' || this.kind === 'slashwave') sparks(this.x, this.y, 6, '#ffe9b0', 260);
@@ -187,6 +210,7 @@ class Shot {
     for (const s of G.eshots) if (s.hp && s.shootable && !s.dead && s.owner !== 'p' && dist(s.x, s.y, this.x, this.y) < s.r + 6) { s.hp--; if (s.hp <= 0) s.burst(); if (!this.pierce) { this.pop(); return true; } }
     const tx = Math.floor(this.x / TS), ty = Math.floor(this.y / TS), c = tileAt(tx, ty);
     if (c === 'C' || c === 'B') { const pr = World.props.get(tx + ',' + ty); if (pr && !this.hit.has('p' + tx + ',' + ty)) { damageProp(pr, this.kind === 'flame' ? 0.15 : 1); this.hit.add('p' + tx + ',' + ty); } if (this.kind !== 'flame') { this.pop(); return true; } }
+    if (isSolidT(c) && this.kind === 'toll') return false;
     if (isSolidT(c)) { if (this.kind === 'flame') { this.dead = true; if (Math.random() < 0.3) smoke(this.x, this.y, 1, 10); } else this.pop(); return true; }
     return false;
   }
@@ -197,6 +221,8 @@ class Shot {
     if (this.kind === 'micro') { fire(this.x, this.y, 6, 6, 14); sparks(this.x, this.y, 6); Sfx.pop(); for (const e of G.enemies) if (!e.dead && e.spawnT <= 0 && dist(e.cx, e.cy, this.x, this.y) < 50) e.hurt(this.dmg, sgn(e.cx - this.x) * 200, -150, 'boom'); return; }
     if (this.kind === 'saw') { sparks(this.x, this.y, 14, '#ffe9b0', 400); for (let i = 0; i < 4; i++) gib(this.x, this.y, 'stone', { size: rand(2, 4), col: '#aaa', life: 1 }); return; }
     if (this.kind === 'slashwave') { sparks(this.x, this.y, 8, '#fff2cc', 300); return; }
+    if (this.kind === 'toll') return;
+    if (this.kind === 'plasma') { explode(this.x, this.y, 90, { enemy: 5 * (this.dm || 1), player: 0, boss: 5 * (this.dm || 1) }); P({ kind: 'light', x: this.x, y: this.y, life: 0.25, size: 260, col: 'rgba(120,200,255,0.9)' }); P({ kind: 'ring', x: this.x, y: this.y, life: 0.3, size: 100, col: '#bfe8ff' }); return; }
     if (this.kind === 'sun') {
       explode(this.x, this.y, this.mini ? 70 : 125, { enemy: this.mini ? 4 : 9, player: 0, boss: this.mini ? 4 : 9 });
       P({ kind: 'light', x: this.x, y: this.y, life: 0.3, size: 300, col: 'rgba(255,240,170,0.9)' });

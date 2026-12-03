@@ -1,0 +1,337 @@
+'use strict';
+// Weapon art, take two: chunky, ornate, readable at a glance. Guns are drawn in the arm's frame
+// (+x along the barrel, the gauntlet at (9,0)); melee weapons with the hand at the origin, blade along +x.
+
+const MT = { gun: ['#5a5560', '#36313a', '#1a171c'], steel: ['#eef1f5', '#a2a8b2', '#555b66'], brass: ['#ffe2a0', '#d39a42', '#7a5420'], gold: ['#fff0b0', '#dcae42', '#8c6a1e'], wood: ['#b07a48', '#7a4e2a', '#4a2c16'], bone: ['#fff8e8', '#e3d9bd', '#a69c80'] };
+function mt(ctx, pts, kind, seed, o = {}) { const ys = pts.map((p) => p[1]); gfill(ctx, pts, MT[kind] || kind, 0, Math.min(...ys), 0, Math.max(...ys), Object.assign({ seed, lw: 2.6, j: 0.3 }, o)); }
+function gunGrip(ctx, seed, x = 8) {
+  mt(ctx, [[x - 2, 0], [x + 10, 0], [x + 8, 15], [x - 2, 15]], 'wood', seed);
+  for (let i = 0; i < 3; i++) line(ctx, [[x, 4 + i * 4], [x + 7, 4 + i * 4]], 1, 'rgba(40,20,10,0.6)', seed + i, 0.1);
+  circ(ctx, 9, 0, 6, C.armour, 3); circ(ctx, 9, 0, 2.4, C.gold, 1.2);
+}
+function flash(ctx, x, y, mz, s = 1, col = '#ffe27a') {
+  if (mz <= 0) return;
+  const k = Math.min(1, mz / 0.06 + 0.35);
+  star(ctx, x, y, 30 * s * k, 9 * s, 7, ART.boil, col); star(ctx, x - 2, y, 15 * s * k, 5 * s, 6, ART.boil + 0.5, '#ffffff');
+  if (!ART.flash) { ctx.save(); ctx.globalCompositeOperation = 'lighter'; glow(ctx, x, y, 44 * s, 'rgba(255,210,120,0.6)'); ctx.restore(); }
+}
+function tinySeal(ctx, x, y, t, seed) {
+  const sw = Math.sin(t * 3 + seed) * 0.25;
+  ctx.save(); ctx.translate(x, y); ctx.rotate(sw);
+  cel(ctx, [[-2.5, 0], [2.5, 0], [3, 16], [0, 13], [-3, 16]], C.parch, C.parchS, { seed, lw: 1.4, j: 0.2 });
+  ctx.restore();
+  circ(ctx, x, y, 4.2, '#b3261e', 1.6);
+}
+function vents(ctx, x, y, n, gap = 5, h = 5) { for (let i = 0; i < n; i++) { ctx.fillStyle = INK; ctx.fillRect(x + i * gap, y, 2.4, h); } }
+
+function drawGun(ctx, kind, p) {
+  const mz = p.muzzle || 0, t = p.anim || 0, cd = p.shootCd || 0;
+  switch (kind) {
+    case 'pistols': {
+      const pistol = (dx, dy, back) => {
+        ctx.save(); ctx.translate(dx, dy); if (back) { ctx.globalAlpha = 0.95; }
+        mt(ctx, [[4, -9], [40, -9], [44, -5], [44, 1], [18, 2], [16, 13], [6, 13], [4, 2]], back ? ['#3a3540', '#1a171c', '#0a080c'] : 'gun', 281 + dx);
+        mt(ctx, [[40, -7], [52, -7], [52, -1], [40, -1]], 'steel', 282 + dx, { lw: 2.2 });
+        cel(ctx, ePts(24, -3, 6.5, 6.5, 8), C.brass, C.brassS, { seed: 283 + dx, smooth: true, lw: 2 }); // drum
+        for (let i = 0; i < 4; i++) { const a = i * 1.57 + (back ? 0.7 : 0); circ(ctx, 24 + Math.cos(a) * 3.4, -3 + Math.sin(a) * 3.4, 1.2, INK, 0); }
+        line(ctx, [[6, -9], [40, -9]], 2.2, colr(C.gold), 284 + dx, 0.2);
+        shp(ctx, [[34, -9], [37, -14], [39, -9]], C.gold, { lw: 1.4, j: 0.1 });
+        flash(ctx, 58, -4, mz, 0.6);
+        ctx.restore();
+      };
+      pistol(-2, 9, true); pistol(0, 0, false);
+      circ(ctx, 9, 0, 6, C.armour, 3);
+      break;
+    }
+    case 'scatter':
+      mt(ctx, [[-10, -4], [8, -7], [10, 8], [-8, 10]], 'wood', 201);
+      gunGrip(ctx, 205);
+      mt(ctx, [[8, -10], [40, -10], [40, 4], [8, 4]], 'brass', 202, { lw: 3 });
+      for (const x of [16, 30]) line(ctx, [[x, -10], [x, 4]], 2.2, colr(C.goldS), 206 + x, 0.2);
+      mt(ctx, [[38, -9], [60, -19], [66, -17], [66, 11], [60, 13], [38, 3]], 'brass', 203, { lw: 3, rim: 'rgba(255,250,220,0.7)' });
+      ctx.beginPath(); ctx.ellipse(65, -3, 4, 14, 0, 0, TAU); ctx.fillStyle = INK; ctx.fill();
+      drawGooseSkull(ctx, 24, -3, 0.45, C.goldS, '#4a3410');
+      line(ctx, [[42, -6], [58, -14]], 1.6, colr('#fff0c0'), 207, 0.2);
+      tinySeal(ctx, 18, 6, t, 208);
+      if (mz > 0) { flash(ctx, 76, -3, mz, 1.5); smokeStar(ctx, 80, -12, mz); }
+      break;
+    case 'flamer': {
+      // fuel tank slung under
+      mt(ctx, [[2, 4], [34, 4], [38, 10], [34, 20], [2, 20], [-2, 12]], ['#ff6a4a', '#b3261e', '#5e160e'], 211, { lw: 2.8 });
+      ctx.save(); ctx.beginPath(); ctx.rect(4, 9, 30, 6); ctx.clip(); for (let i = -1; i < 8; i++) { ctx.beginPath(); ctx.moveTo(4 + i * 6, 15); ctx.lineTo(8 + i * 6, 9); ctx.lineTo(11 + i * 6, 9); ctx.lineTo(7 + i * 6, 15); ctx.fillStyle = colr(i % 2 ? '#1a1410' : '#e8b630'); ctx.fill(); } ctx.restore();
+      line(ctx, [[36, 12], [46, 8], [48, 0]], 3.4, colr('#3a3436'), 212, 0.3);
+      mt(ctx, [[6, -10], [44, -10], [46, 3], [6, 3]], 'gun', 213, { lw: 3 });
+      vents(ctx, 14, -8, 5, 5, 6);
+      mt(ctx, [[44, -7], [66, -6], [68, -2], [66, 1], [44, 2]], 'steel', 214, { lw: 2.4 });
+      cel(ctx, [[62, -9], [70, -9], [70, 4], [62, 4]], C.brass, C.brassS, { seed: 215, lw: 2, j: 0.2 });
+      gunGrip(ctx, 216);
+      const fl = 5 + Math.sin(t * 40) * 1.6;
+      star(ctx, 75, -2.5, fl, 2.4, 6, t * 9, '#7ac8ff'); star(ctx, 75, -2.5, fl * 0.5, 1.2, 5, t * 9, '#ffe27a');
+      break;
+    }
+    case 'mortar':
+      mt(ctx, [[-8, -6], [12, -12], [14, 10], [-6, 10]], 'wood', 291);
+      gunGrip(ctx, 295);
+      mt(ctx, [[10, -17], [46, -20], [52, -14], [52, 10], [46, 15], [10, 12]], 'brass', 292, { lw: 3.2, rim: 'rgba(255,250,220,0.6)' });
+      for (const x of [20, 34]) { line(ctx, [[x, -18], [x, 13]], 3, colr(C.goldS), 296 + x, 0.2); }
+      for (let i = 0; i < 6; i++) circ(ctx, 14 + i * 6, -16, 1.6, INK, 0);
+      ctx.beginPath(); ctx.ellipse(52, -2, 5, 15, 0, 0, TAU); ctx.fillStyle = INK; ctx.fill();
+      drawGooseSkull(ctx, 30, -2, 0.55, C.bone, C.boneS);
+      { const sw = Math.sin(t * 2.5) * 0.4; chainLine(ctx, 26, 12, 26 + Math.sin(sw) * 16, 12 + Math.cos(sw) * 16, 1, 293); cel(ctx, ePts(26 + Math.sin(sw) * 20, 12 + Math.cos(sw) * 20, 5, 6, 8), C.brass, C.brassS, { seed: 294, smooth: true, lw: 1.8 }); }
+      if (!ART.flash) { ctx.save(); ctx.globalAlpha = 0.4; circ(ctx, 56 + Math.sin(t * 2) * 3, -22 - (t * 20) % 14, 4 + (t * 6) % 4, '#c8b8a8', 0); ctx.restore(); }
+      if (mz > 0) { flash(ctx, 62, -2, mz, 1.2); smokeStar(ctx, 66, -14, mz); }
+      break;
+    case 'arbalest': {
+      mt(ctx, [[-14, -4], [46, -5], [50, -2], [46, 4], [-14, 5]], 'wood', 301, { lw: 3 });
+      gunGrip(ctx, 305);
+      line(ctx, [[0, -5], [40, -5]], 1.8, colr(C.gold), 306, 0.2);
+      const drawn = cd <= 0.1;
+      // recurved iron limbs
+      for (const s of [-1, 1]) { ctx.beginPath(); ctx.moveTo(40, 0); ctx.quadraticCurveTo(30, s * 18, 42, s * 32); ctx.quadraticCurveTo(46, s * 34, 44, s * 28); ctx.lineWidth = 8; ctx.strokeStyle = INK; ctx.stroke(); ctx.lineWidth = 4.4; ctx.strokeStyle = colr('#9aa2ae'); ctx.stroke(); }
+      cel(ctx, [[36, -6], [46, -6], [46, 6], [36, 6]], C.gold, C.goldS, { seed: 307, lw: 2.2, j: 0.2 });
+      ctx.beginPath(); ctx.moveTo(43, -30); ctx.lineTo(drawn ? 8 : 34, 0); ctx.lineTo(43, 30); ctx.lineWidth = 1.8; ctx.strokeStyle = colr('#e8dcc0'); ctx.stroke();
+      if (drawn) { mt(ctx, [[8, -2.6], [60, -2.6], [72, 0], [60, 2.6], [8, 2.6]], 'steel', 302, { lw: 2.2 }); shp(ctx, [[10, -2], [2, -8], [5, 0], [2, 8], [10, 2]], C.red, { lw: 1.6, j: 0.2 }); }
+      tinySeal(ctx, 22, 5, t, 308);
+      break;
+    }
+    case 'gatling': {
+      // ammo drum + belt
+      mt(ctx, ePts(14, 14, 12, 10, 10), 'brass', 241, { smooth: true });
+      for (let i = 0; i < 5; i++) cel(ctx, [[22 + i * 4, 8 - i * 2], [25 + i * 4, 8 - i * 2], [25 + i * 4, 13 - i * 2], [22 + i * 4, 13 - i * 2]], C.gold, C.goldS, { seed: 247 + i, lw: 1.2, j: 0.1 });
+      mt(ctx, [[2, -13], [32, -13], [32, 7], [2, 7]], 'gun', 242, { lw: 3 });
+      drawSigil(ctx, 16, -3, 0.6, C.gold, 1.6);
+      const ph = ((p.spinPhase || 0) * 16) % 18;
+      ctx.save(); ctx.beginPath(); ctx.rect(31, -14, 40, 22); ctx.clip();
+      for (let i = -1; i < 5; i++) { const y = -13 + ((i * 4.6 + ph) % 18 + 18) % 18; ctx.fillStyle = colr(i % 2 ? '#c9ced6' : '#6b6e78'); ctx.fillRect(31, y, 38, 4); ctx.lineWidth = 1.2; ctx.strokeStyle = INK; ctx.strokeRect(31, y, 38, 4); }
+      ctx.restore(); ctx.lineWidth = 3; ctx.strokeStyle = INK; ctx.strokeRect(31, -14, 38, 21);
+      for (const x of [44, 64]) cel(ctx, [[x, -16], [x + 6, -16], [x + 6, 9], [x, 9]], C.gold, C.goldS, { seed: 243 + x, lw: 2.2, j: 0.2 });
+      gunGrip(ctx, 244);
+      if ((p.spinPhase || 0) > 0 && mz > 0) flash(ctx, 78, -3, mz, 0.8);
+      break;
+    }
+    case 'tesla': {
+      mt(ctx, [[2, -9], [28, -10], [30, 6], [2, 6]], 'gun', 341, { lw: 3 });
+      for (const x of [8, 16, 24]) { cel(ctx, [[x - 2, -14], [x + 2, -14], [x + 2, -9], [x - 2, -9]], C.brass, C.brassS, { seed: 342 + x, lw: 1.6, j: 0.1 }); }
+      // the thurible cage + orb
+      const cx = 42, cy = -2;
+      aura(ctx, cx, cy, 30, 'rgba(150,220,255,0.6)');
+      circ(ctx, cx, cy, 8 + Math.sin(t * 20) * 1, '#dff4ff', 2);
+      for (const a of [-1, -0.33, 0.33, 1]) { ctx.beginPath(); ctx.ellipse(cx, cy, 13 * Math.abs(Math.cos(a + t * 2)) + 1, 13, 0, 0, TAU); ctx.lineWidth = 3; ctx.strokeStyle = INK; ctx.stroke(); ctx.lineWidth = 1.6; ctx.strokeStyle = colr(C.brass); ctx.stroke(); }
+      mt(ctx, [[54, -6], [64, -8], [66, 4], [54, 2]], 'steel', 343, { lw: 2.2 });
+      for (let i = 0; i < 3; i++) { const a = hash(ART.boil * 3 + i) * Math.PI, r = 18; line(ctx, [[cx, cy], [cx + Math.cos(a) * r * 0.5 + hash(i + ART.boil) * 5, cy + Math.sin(a) * r * 0.5], [cx + Math.cos(a) * r, cy + Math.sin(a) * r]], 1.8, '#bfe8ff', 344 + i + ART.boil, 1.5); }
+      gunGrip(ctx, 345);
+      if (mz > 0) flash(ctx, 70, -2, mz, 0.8, '#dff4ff');
+      break;
+    }
+    case 'swarm': {
+      mt(ctx, [[-8, -20], [44, -20], [48, -14], [48, 8], [-8, 8]], ['#8a5a8a', '#5a3a5a', '#2e1a2e'], 351, { lw: 3.2, rim: 'rgba(255,200,255,0.5)' });
+      line(ctx, [[-6, -20], [44, -20]], 2.6, colr(C.gold), 352, 0.2); line(ctx, [[-6, 8], [46, 8]], 2.6, colr(C.gold), 353, 0.2);
+      drawSigil(ctx, 10, -6, 0.75, C.gold, 1.8);
+      const ready = cd <= 0.2;
+      for (let r = 0; r < 2; r++) for (let c = 0; c < 3; c++) { const x = 48, y = -16 + c * 8 + r * 2; ctx.save(); ctx.beginPath(); ctx.ellipse(x, y, 3.6, 3.4, 0, 0, TAU); ctx.fillStyle = INK; ctx.fill(); ctx.restore(); if (ready) { cel(ctx, [[x - 2, y - 2.4], [x + 5 + r * 2, y - 2], [x + 8 + r * 2, y], [x + 5 + r * 2, y + 2], [x - 2, y + 2.4]], '#c42a20', '#6a120c', { seed: 354 + r * 3 + c, lw: 1.4, j: 0.1 }); } }
+      tinySeal(ctx, 30, 9, t, 356);
+      gunGrip(ctx, 357);
+      if (mz > 0) smokeStar(ctx, -12, -8, mz);
+      break;
+    }
+    case 'saw': {
+      mt(ctx, [[0, -10], [36, -10], [38, 7], [0, 7]], ['#b07050', '#7f4c2c', '#4a2a18'], 361, { lw: 3 });
+      vents(ctx, 6, -8, 4, 6, 6);
+      cel(ctx, ePts(14, -14, 7, 5, 8), '#4a4a52', '#2a2a30', { seed: 362, smooth: true, lw: 2 }); // motor
+      // loaded blade
+      ctx.save(); ctx.translate(50, -2); ctx.rotate(t * (cd > 0.2 ? 2 : 16));
+      if (cd <= 0.25) { star(ctx, 0, 0, 17, 12, 14, 0, colr('#e8ecf2')); ctx.lineWidth = 2.4; ctx.strokeStyle = INK; ctx.stroke(); star(ctx, 0, 0, 12, 9, 14, 0.1, colr('#9aa2ae')); circ(ctx, 0, 0, 4.4, C.gold, 1.8); for (let i = 0; i < 3; i++) { const a = i * 2.1; circ(ctx, Math.cos(a) * 8, Math.sin(a) * 8, 1.6, INK, 0); } }
+      ctx.restore();
+      mt(ctx, [[30, -15], [44, -15], [44, -10], [30, -10]], 'steel', 363, { lw: 2 });
+      mt(ctx, [[30, 7], [44, 7], [44, 11], [30, 11]], 'steel', 364, { lw: 2 });
+      gunGrip(ctx, 365);
+      if (mz > 0) flash(ctx, 66, -2, mz, 0.6);
+      break;
+    }
+    case 'sunburst': {
+      mt(ctx, [[-8, -14], [36, -16], [44, -10], [44, 8], [36, 12], [-8, 10]], 'bone', 371, { lw: 3.2 });
+      for (const x of [4, 16, 28]) line(ctx, [[x, -15], [x, 11]], 3, colr(C.gold), 372 + x, 0.2);
+      mt(ctx, [[42, -14], [58, -16], [62, -10], [62, 8], [58, 12], [42, 10]], 'gold', 373, { lw: 3, rim: 'rgba(255,255,230,0.8)' });
+      // sun emblem
+      const gl = 5 + Math.sin(t * 8) * 1.6;
+      aura(ctx, 52, -2, 34, 'rgba(255,230,140,0.75)');
+      for (let i = 0; i < 8; i++) { const a = (i / 8) * TAU + t * 1.5; shp(ctx, [[52 + Math.cos(a) * 6, -2 + Math.sin(a) * 6], [52 + Math.cos(a + 0.2) * 13, -2 + Math.sin(a + 0.2) * 13], [52 + Math.cos(a + 0.4) * 6, -2 + Math.sin(a + 0.4) * 6]], C.gold, { seed: 374 + i, lw: 1.2, j: 0.1 }); }
+      circ(ctx, 52, -2, gl + 2, '#fff2b0', 2); circ(ctx, 52, -2, gl, '#ffffff', 0);
+      tinySeal(ctx, 14, 10, t, 375);
+      gunGrip(ctx, 376);
+      if (mz > 0) flash(ctx, 72, -2, mz, 1.6, '#fff2b0');
+      break;
+    }
+    case 'plasma': {
+      mt(ctx, [[-8, -12], [38, -14], [42, -8], [42, 6], [-8, 8]], ['#6a7a9a', '#3a4660', '#1a2030'], 381, { lw: 3.2 });
+      // coolant coils
+      for (let i = 0; i < 4; i++) { const x = 4 + i * 9; cel(ctx, [[x, -18], [x + 6, -18], [x + 6, 10], [x, 10]], '#2a3a5a', '#10182a', { seed: 382 + i, lw: 1.8, j: 0.1 }); }
+      const heat = p.heat || 0, hot = 0.6 + Math.sin(t * 10) * 0.2 + heat * 0.4;
+      aura(ctx, 22, -3, 34, `rgba(120,200,255,${0.4 * hot})`);
+      ctx.save(); ctx.globalAlpha = 0.9; ctx.fillStyle = colr(`rgba(160,230,255,${0.6 + 0.3 * hot})`); ctx.fillRect(4, -6, 36, 5); ctx.restore();
+      mt(ctx, [[40, -10], [62, -8], [66, -3], [62, 3], [40, 6]], 'steel', 383, { lw: 2.6 });
+      for (const x of [46, 54]) circ(ctx, x, -2, 2.4, '#bfe8ff', 1.2);
+      cel(ctx, [[62, -12], [70, -12], [70, 8], [62, 8]], C.brass, C.brassS, { seed: 384, lw: 2, j: 0.2 });
+      gunGrip(ctx, 385);
+      if (mz > 0) flash(ctx, 76, -2, mz, 1.2, '#bfe8ff');
+      break;
+    }
+    case 'organ': {
+      mt(ctx, [[-6, -14], [30, -14], [34, 10], [-6, 10]], 'wood', 391, { lw: 3 });
+      drawGooseSkull(ctx, 12, -2, 0.5, C.bone, C.boneS);
+      // five fanned brass pipes
+      for (let i = 0; i < 5; i++) { const a = (i - 2) * 0.12, len = 34 - Math.abs(i - 2) * 4; ctx.save(); ctx.translate(30, -10 + i * 4.6); ctx.rotate(a); mt(ctx, [[0, -2.6], [len, -3], [len, 3], [0, 2.6]], 'brass', 392 + i, { lw: 2 }); ctx.beginPath(); ctx.ellipse(len, 0, 1.6, 3.6, 0, 0, TAU); ctx.fillStyle = INK; ctx.fill(); ctx.restore(); }
+      line(ctx, [[-4, -14], [30, -14]], 2.4, colr(C.gold), 398, 0.2);
+      tinySeal(ctx, 4, 10, t, 399);
+      gunGrip(ctx, 400);
+      if (mz > 0) for (let i = 0; i < 3; i++) flash(ctx, 68, -10 + i * 9, mz, 0.6);
+      break;
+    }
+    case 'bell': {
+      mt(ctx, [[-10, -6], [16, -8], [18, 8], [-10, 8]], 'wood', 411, { lw: 3 });
+      // a great bronze bell on its side
+      mt(ctx, [[14, -10], [30, -14], [46, -20], [60, -26], [64, -24], [64, 22], [60, 24], [46, 18], [30, 12], [14, 8]], ['#e8c070', '#a8742a', '#5a3a10'], 412, { lw: 3.4, rim: 'rgba(255,240,200,0.6)' });
+      ctx.beginPath(); ctx.ellipse(64, -1, 5, 24, 0, 0, TAU); ctx.fillStyle = INK; ctx.fill();
+      line(ctx, [[30, -13], [30, 11]], 2.4, colr('#5a3a10'), 413, 0.2); line(ctx, [[46, -19], [46, 17]], 2.4, colr('#5a3a10'), 414, 0.2);
+      drawSigil(ctx, 38, -1, 0.7, '#5a3a10', 1.6);
+      const sw = Math.sin(t * 6) * 3; circ(ctx, 62 + sw * 0.2, 14 + sw, 4.6, '#3a3436', 2);
+      gunGrip(ctx, 415);
+      if (mz > 0 && !ART.flash) { ctx.save(); ctx.globalCompositeOperation = 'lighter'; for (let i = 0; i < 3; i++) { ctx.beginPath(); ctx.ellipse(72 + i * 10, -1, 6 + i * 4, 24 + i * 8, 0, -1.2, 1.2); ctx.lineWidth = 3; ctx.strokeStyle = `rgba(255,220,160,${0.8 - i * 0.2})`; ctx.stroke(); } ctx.restore(); }
+      break;
+    }
+    default: { // the Honk-Bolter
+      mt(ctx, [[4, -12], [42, -13], [48, -8], [48, 4], [28, 5], [26, 14], [16, 14], [14, 5], [2, 4]], 'gun', 31, { lw: 3.2, rim: 'rgba(220,220,240,0.35)' });
+      // curved sickle magazine
+      mt(ctx, [[28, 4], [36, 4], [38, 16], [32, 22], [26, 16]], ['#4a4550', '#26222a'], 36, { lw: 2.4 });
+      // gilded carry handle with goose wings
+      line(ctx, [[12, -13], [16, -19], [36, -19], [40, -13]], 3.4, INK, 37, 0.2); line(ctx, [[12, -13], [16, -19], [36, -19], [40, -13]], 1.8, colr(C.gold), 38, 0.2);
+      for (const s of [-1, 1]) shp(ctx, [[26, -19], [26 + s * 10, -26], [26 + s * 6, -20]], C.gold, { seed: 39 + s, lw: 1.4, j: 0.2 });
+      vents(ctx, 18, -10, 4, 5, 5);
+      mt(ctx, [[46, -9], [62, -9], [62, -1], [46, -1]], 'steel', 32, { lw: 2.6 });
+      cel(ctx, [[60, -11], [68, -11], [68, 1], [60, 1]], '#3a3540', '#1a171c', { seed: 33, lw: 2.2, j: 0.2 });
+      for (const y of [-8, -4]) { ctx.fillStyle = INK; ctx.fillRect(62, y, 6, 1.6); }
+      line(ctx, [[6, -12], [42, -12]], 2.2, colr(C.gold), 34, 0.2);
+      drawGooseSkull(ctx, 32, -4, 0.45, C.bone, C.boneS);
+      tinySeal(ctx, 10, 5, t, 35);
+      gunGrip(ctx, 40);
+      flash(ctx, 72, -5, mz, 1);
+    }
+  }
+}
+function drawBolter(ctx, muzzle) { drawGun(ctx, 'bolter', { muzzle }); }
+function smokeStar(ctx, x, y, k) { ctx.save(); ctx.globalAlpha = 0.6; circ(ctx, x, y, 10 + (1 - k) * 8, '#8a8070', 0); ctx.restore(); }
+
+// ---------- melee ----------
+function hilt(ctx, seed, len = 14, guardW = 10, pommel = true) {
+  mt(ctx, [[-len, -3.6], [8, -3.6], [8, 3.6], [-len, 3.6]], ['#5a3a24', '#3a2418', '#1e120a'], seed);
+  for (let x = -len + 3; x < 6; x += 4) line(ctx, [[x, -3.6], [x + 2, 3.6]], 1.2, 'rgba(200,160,100,0.5)', seed + x, 0.1);
+  mt(ctx, [[6, -guardW], [12, -guardW], [12, guardW], [6, guardW]], 'gold', seed + 1, { lw: 2.4 });
+  shp(ctx, [[12, -guardW], [16, -guardW - 4], [12, -guardW + 3]], C.gold, { lw: 1.4, j: 0.1 }); shp(ctx, [[12, guardW], [16, guardW + 4], [12, guardW - 3]], C.gold, { lw: 1.4, j: 0.1 });
+  if (pommel) cel(ctx, ePts(-len - 2, 0, 5, 5, 8), C.gold, C.goldS, { seed: seed + 2, smooth: true, lw: 2 });
+}
+function drawChainsword(ctx, rev) {
+  hilt(ctx, 41, 12, 11);
+  // motor housing
+  mt(ctx, [[12, -9], [26, -10], [26, 9], [12, 9]], 'gun', 44, { lw: 2.6 });
+  vents(ctx, 15, -6, 3, 4, 4); drawGooseSkull(ctx, 19, 4, 0.3, C.gold, C.goldS);
+  // bar
+  mt(ctx, [[26, -7], [70, -7], [78, 0], [70, 7], [26, 7]], 'steel', 43, { lw: 3, rim: 'rgba(255,255,255,0.6)' });
+  line(ctx, [[28, 0], [72, 0]], 1.2, 'rgba(40,40,50,0.5)', 45, 0.1);
+  ctx.beginPath();
+  const off = (rev * 60) % 6;
+  for (let i = 0; i < 9; i++) { const x = 27 + i * 5.6 + off; if (x > 72) continue; ctx.moveTo(x, -7); ctx.lineTo(x + 2.8, -12.5); ctx.lineTo(x + 5.6, -7); }
+  ctx.fillStyle = colr('#c43a2a'); ctx.fill(); ctx.lineWidth = 1.6; ctx.strokeStyle = INK; ctx.stroke();
+  ctx.beginPath(); for (let i = 0; i < 9; i++) { const x = 27 + i * 5.6 + (5.6 - off); if (x > 72) continue; ctx.moveTo(x, 7); ctx.lineTo(x + 2.8, 11); ctx.lineTo(x + 5.6, 7); } ctx.fillStyle = colr('#8a2418'); ctx.fill(); ctx.stroke();
+}
+function drawMeleeWeapon(ctx, kind, rev, active) {
+  const t = rev;
+  if (kind === 'hammer') {
+    mt(ctx, [[-12, -4], [58, -4], [58, 4], [-12, 4]], 'wood', 251);
+    for (const x of [0, 22, 44]) cel(ctx, [[x, -5.4], [x + 6, -5.4], [x + 6, 5.4], [x, 5.4]], C.gold, C.goldS, { seed: 252 + x, lw: 2, j: 0.2 });
+    cel(ctx, ePts(-14, 0, 6, 6, 8), C.gold, C.goldS, { seed: 255, smooth: true, lw: 2 });
+    mt(ctx, [[54, -24], [90, -24], [96, -16], [96, 16], [90, 24], [54, 24], [50, 16], [50, -16]], 'gold', 256, { lw: 3.4, rim: 'rgba(255,255,220,0.7)' });
+    mt(ctx, [[60, -18], [86, -18], [86, 18], [60, 18]], 'steel', 257, { lw: 2.6 });
+    shp(ctx, [[75, -14], [67, 1], [73, 1], [68, 14], [80, -2], [73, -2], [78, -14]], '#7ac8ff', { seed: 258, lw: 1.8, j: 0.3 });
+    spikeRow(ctx, [[96, -8, 0], [96, 8, 0]], 9, '#e8ecf2', C.steelS, 259, 1.6);
+    aura(ctx, 73, 0, active ? 60 : 26, 'rgba(120,200,255,0.45)');
+    if (active) for (let i = 0; i < 3; i++) { const a = hash(ART.boil * 7 + i) * Math.PI, r = 34; line(ctx, [[73, 0], [73 + Math.cos(a) * r * 0.5 + hash(i + ART.boil) * 6, Math.sin(a) * r * 0.5], [73 + Math.cos(a) * r, Math.sin(a) * r]], 2.2, '#bfe8ff', i + ART.boil, 2); }
+  } else if (kind === 'sabre') {
+    hilt(ctx, 381, 10, 9);
+    ctx.beginPath(); ctx.arc(6, 0, 12, -1.6, 1.6); ctx.lineWidth = 4; ctx.strokeStyle = INK; ctx.stroke(); ctx.lineWidth = 2; ctx.strokeStyle = colr(C.gold); ctx.stroke(); // knuckle-bow
+    const bl = [[12, -4], [50, -6], [80, -3], [94, 3], [50, 3], [12, 4]];
+    gfill(ctx, bl, ['#f4faff', '#bcd4ee', '#6a88aa'], 0, -6, 0, 4, { seed: 383, lw: 2.6, j: 0.3 });
+    line(ctx, [[14, -1], [80, -1]], 1.2, 'rgba(60,90,140,0.6)', 384, 0.2);
+    aura(ctx, 52, 0, active ? 54 : 22, 'rgba(140,210,255,0.5)');
+    for (let i = 0; i < (active ? 3 : 1); i++) line(ctx, [[20 + i * 26, -4], [28 + i * 26, -12 - hash(ART.boil + i) * 4], [36 + i * 26, -3]], 1.8, '#dff4ff', 385 + i + ART.boil, 2);
+  } else if (kind === 'flail') {
+    mt(ctx, [[-14, -3.6], [22, -3.6], [22, 3.6], [-14, 3.6]], 'wood', 391);
+    mt(ctx, [[20, -6], [28, -6], [28, 6], [20, 6]], 'gold', 392, { lw: 2 });
+    const sag = active ? 0 : 14;
+    chainLine(ctx, 28, 0, 92, 0, sag, 393, '#9aa2ae');
+    ctx.save(); ctx.translate(104, sag * 0.2); ctx.rotate(t * 0.5);
+    spikeRow(ctx, [0, 1, 2, 3, 4, 5, 6, 7].map((i) => { const a = (i / 8) * TAU; return [Math.cos(a) * 12, Math.sin(a) * 12, a]; }), 9, '#c9ced6', C.steelS, 394, 1.8);
+    mt(ctx, ePts(0, 0, 14, 14, 10), 'brass', 395, { smooth: true, lw: 2.8 });
+    for (let i = 0; i < 6; i++) { const a = (i / 6) * TAU; circ(ctx, Math.cos(a) * 8, Math.sin(a) * 8, 2, INK, 0); }
+    aura(ctx, 0, 0, 30, 'rgba(255,170,80,0.55)');
+    ctx.restore();
+    if (!ART.flash) { ctx.save(); ctx.globalAlpha = 0.45; for (let i = 0; i < 3; i++) circ(ctx, 98 - i * 10, -10 - i * 8 - (t * 8) % 8, 5 + i * 3, '#c8b8a8', 0); ctx.restore(); }
+  } else if (kind === 'scythe') {
+    mt(ctx, [[-36, -3.6], [104, -3.6], [104, 3.6], [-36, 3.6]], ['#4a3438', '#2e2024', '#160e10'], 401);
+    for (const x of [-24, 30, 84]) cel(ctx, [[x, -5.4], [x + 5, -5.4], [x + 5, 5.4], [x, 5.4]], C.bone, C.boneS, { seed: 402 + x, lw: 1.6, j: 0.2 });
+    drawGooseSkull(ctx, 96, -2, 0.7, C.bone, C.boneS);
+    gfill(ctx, [[96, -6], [108, -6], [116, -22], [110, -50], [86, -72], [40, -82], [10, -78], [44, -66], [76, -50], [92, -30], [94, -16]], ['#dfe4ee', '#8a90a0', '#3e4250'], 40, -82, 116, -6, { seed: 405, lw: 3.2, rim: 'rgba(255,255,255,0.7)', rdx: 3, rdy: 3 });
+    line(ctx, [[112, -40], [90, -68], [44, -80], [14, -77]], 2.4, colr('#ffffff'), 406, 0.3);
+    drawSigil(ctx, 102, -14, 0.65, '#c0302a', 1.6);
+    aura(ctx, 70, -50, active ? 60 : 0, 'rgba(180,120,255,0.45)');
+  } else if (kind === 'talons') {
+    mt(ctx, [[-10, -11], [14, -12], [16, 12], [-10, 11]], 'gold', 311, { lw: 3 });
+    drawGooseSkull(ctx, 2, 0, 0.42, C.white, C.whiteS);
+    for (let i = 0; i < 3; i++) { const y = -8 + i * 8; gfill(ctx, [[14, y - 3], [34, y - 5 - i], [54, y - 12 + i * 4], [40, y + 2], [14, y + 3]], MT.steel, 0, y - 12, 0, y + 3, { seed: 312 + i, lw: 2.4, j: 0.3 }); }
+    if (active) aura(ctx, 40, 0, 40, 'rgba(255,240,200,0.5)');
+  } else if (kind === 'greataxe') {
+    ctx.scale(0.92, 0.92);
+    mt(ctx, [[-22, -4], [82, -4], [82, 4], [-22, 4]], 'wood', 321);
+    for (const x of [-14, 20, 54]) cel(ctx, [[x, -5.4], [x + 5, -5.4], [x + 5, 5.4], [x, 5.4]], C.gold, C.goldS, { seed: 322 + x, lw: 1.8, j: 0.2 });
+    // double-bitted head
+    gfill(ctx, [[64, -5], [76, -46], [100, -40], [110, -8], [110, 8], [100, 40], [76, 46], [64, 5]], ['#c8ccd6', '#6b6e78', '#2e3038'], 64, -46, 110, 46, { seed: 325, lw: 3.6, rim: 'rgba(255,255,255,0.6)', rdx: 3 });
+    gfill(ctx, [[64, -5], [56, -26], [48, -22], [52, 0], [48, 22], [56, 26], [64, 5]], ['#a8acb6', '#4a4c56'], 48, 0, 64, 0, { seed: 328, lw: 3 });
+    line(ctx, [[100, -39], [110, -8], [110, 8], [100, 39]], 3, colr('#ffffff'), 326, 0.4);
+    shp(ctx, [[82, -16], [92, -20], [94, -8], [86, -2], [94, 6], [84, 18]], '#b0443a', { seed: 327, lw: 1.6, j: 0.3 });
+    drawGooseSkull(ctx, 78, 0, 0.6, C.bone, C.boneS);
+    if (active) aura(ctx, 90, 0, 54, 'rgba(255,80,60,0.45)');
+  } else if (kind === 'halberd') {
+    mt(ctx, [[-36, -3.6], [96, -3.6], [96, 3.6], [-36, 3.6]], ['#6a4430', '#4a3020', '#2a1a10'], 261);
+    for (const x of [-30, 20, 70]) cel(ctx, [[x, -5], [x + 5, -5], [x + 5, 5], [x, 5]], C.gold, C.goldS, { seed: 262 + x, lw: 1.8, j: 0.2 });
+    tatters(ctx, 70, 84, 4, 26, '#8a1a14', '#4a0a08', 266, t * 0.2, { n: 3, sway: 4, lw: 2 });
+    gfill(ctx, [[78, -4], [100, -4], [106, -30], [92, -38], [80, -24]], MT.steel, 0, -38, 0, -4, { seed: 263, lw: 3 });
+    shp(ctx, [[82, 4], [90, 4], [82, 18]], C.steel, { seed: 264, lw: 2.2, j: 0.2 });
+    gfill(ctx, [[98, -5], [128, 0], [98, 5]], MT.steel, 0, -5, 0, 5, { seed: 265, lw: 2.6, j: 0.3 });
+    drawSigil(ctx, 92, -18, 0.55, '#b3261e', 1.4);
+    circ(ctx, -36, 0, 5, C.gold, 2);
+  } else if (kind === 'eviscerator') {
+    hilt(ctx, 421, 26, 14);
+    mt(ctx, [[12, -13], [34, -14], [34, 13], [12, 13]], 'gun', 422, { lw: 3 });
+    vents(ctx, 16, -10, 4, 4, 6); drawSigil(ctx, 24, 6, 0.5, C.gold, 1.4);
+    cel(ctx, [[18, -22], [26, -22], [28, -14], [16, -14]], '#4a4a52', '#2a2a30', { seed: 423, lw: 2 }); // exhaust
+    if (!ART.flash && active) { ctx.save(); ctx.globalAlpha = 0.5; circ(ctx, 22 - (t * 30) % 20, -28 - (t * 30) % 14, 5 + (t * 20) % 6, '#7a7068', 0); ctx.restore(); }
+    mt(ctx, [[34, -10], [108, -12], [120, -2], [108, 10], [34, 10]], 'steel', 424, { lw: 3.4, rim: 'rgba(255,255,255,0.6)' });
+    const off = (t * 70) % 7;
+    ctx.beginPath(); for (let i = 0; i < 13; i++) { const x = 35 + i * 6.6 + off; if (x > 112) continue; ctx.moveTo(x, -11); ctx.lineTo(x + 3.3, -18); ctx.lineTo(x + 6.6, -11); } ctx.fillStyle = colr('#c43a2a'); ctx.fill(); ctx.lineWidth = 1.8; ctx.strokeStyle = INK; ctx.stroke();
+    ctx.beginPath(); for (let i = 0; i < 13; i++) { const x = 35 + i * 6.6 + (6.6 - off); if (x > 112) continue; ctx.moveTo(x, 9); ctx.lineTo(x + 3.3, 15); ctx.lineTo(x + 6.6, 9); } ctx.fillStyle = colr('#8a2418'); ctx.fill(); ctx.stroke();
+    drawGooseSkull(ctx, 70, 0, 0.6, C.gold, C.goldS);
+    if (active) aura(ctx, 80, 0, 50, 'rgba(255,200,120,0.35)');
+  } else if (kind === 'glaive') {
+    mt(ctx, [[-60, -3.4], [60, -3.4], [60, 3.4], [-60, 3.4]], ['#4a4550', '#2a2630', '#14121a'], 431);
+    cel(ctx, [[-8, -6], [8, -6], [8, 6], [-8, 6]], C.gold, C.goldS, { seed: 432, lw: 2.2, j: 0.2 });
+    for (const s of [-1, 1]) {
+      ctx.save(); ctx.scale(s, s);
+      mt(ctx, [[54, -6], [62, -6], [62, 6], [54, 6]], 'gold', 433 + s, { lw: 2 });
+      gfill(ctx, [[60, -4], [92, -14], [112, -6], [118, 2], [92, 6], [60, 4]], ['#ffe0d0', '#e85a4a', '#7a1a10'], 0, -14, 0, 6, { seed: 435 + s, lw: 2.8, j: 0.3, rim: 'rgba(255,240,220,0.7)', rdx: 0, rdy: 3 });
+      aura(ctx, 90, -2, active ? 40 : 16, 'rgba(255,90,60,0.5)');
+      ctx.restore();
+    }
+  } else {
+    drawChainsword(ctx, rev);
+    if (active) for (let i = 0; i < 2; i++) star(ctx, 32 + ((rev * 300 + i * 17) % 40), -12, 4.5, 1.6, 4, rev * 20 + i, '#ffe27a');
+  }
+}

@@ -250,6 +250,7 @@ function drawBackground(cx, cy) {
   if (World.theme.overlay) { ctx.fillStyle = World.theme.overlay; ctx.fillRect(0, 0, VW, VH); }
 }
 function drawForeground(cx) {
+  if (G.boss && G.camLock) return; // keep boss fights unobstructed
   const step = 2300, p = G.player;
   for (let i = 0; i < 8; i++) {
     const x = i * step + 2600 - cx * 1.3;
@@ -276,7 +277,9 @@ function drawBossAny(b) {
   else if (b instanceof Warlord) drawWarlord(ctx, b);
   else if (b instanceof Organ) drawOrgan(ctx, b);
   else if (b instanceof GodGander) drawGodGander(ctx, b);
-  else if (b instanceof Twins) for (const s of b.subs) if (!s.dead) drawAbbess(ctx, s);
+  else if (b instanceof Twins) { for (const s of b.subs) if (!s.dead) drawAbbess(ctx, s); }
+  else if (b instanceof Corvina) drawCorvina(ctx, b);
+  else if (b instanceof SwanEmperor) drawSwanEmperor(ctx, b);
 }
 function drawWorld() {
   const t = G.time, V = visRange(), T = World.theme;
@@ -362,7 +365,7 @@ function drawWorld() {
     if (b instanceof Krumb) { glow(ctx, b.x, b.y, 300, `rgba(190,60,220,${0.16 + b.phase * 0.07})`); glow(ctx, b.x, b.y + 22, 70 + b.mouth * 60, 'rgba(255,90,230,0.5)'); }
     else if (b instanceof BlackSwan) { glow(ctx, b.x, b.y - 20, 380, `rgba(170,60,230,${0.32 + b.phase * 0.06})`); glow(ctx, b.x + b.face * 60, b.y - 106, 36, 'rgba(255,40,20,0.8)'); }
     else if (b instanceof Walker) { glow(ctx, b.cx + b.face * 18, b.y + 28, 50, 'rgba(255,160,60,0.4)'); }
-    else if (b instanceof GodGander) { glow(ctx, b.x, b.y, 420, `rgba(255,200,90,${0.18 + b.phase * 0.05})`); glow(ctx, b.x, b.y - 15, 60, 'rgba(200,100,255,0.8)'); }
+    else if (b instanceof GodGander) { glow(ctx, b.x, b.y, 420, `rgba(255,200,90,${0.18 + b.phase * 0.05})`); glow(ctx, b.x + (b.face || 1) * 40, b.y - 10, 60, 'rgba(200,100,255,0.8)'); }
     else if (b instanceof Organ) { glow(ctx, b.cx, b.y + 225, 160, 'rgba(200,90,255,0.3)'); }
     else if (b instanceof Heron) { const st = b.staffTip(); glow(ctx, st.x, st.y, 90 * b.alpha, 'rgba(220,90,255,0.6)'); glow(ctx, b.cx, b.cy, 220 * b.alpha, 'rgba(160,40,120,0.25)'); }
     else glow(ctx, b.cx, b.cy - 30, 120, 'rgba(255,60,40,0.25)');
@@ -408,6 +411,8 @@ function drawTelegraphs(b, t) {
       ctx.restore(); }
   }
   if (b instanceof Heron && b.state === 'sweepWind') { ctx.save(); ctx.beginPath(); ctx.moveTo(b.cx, b.y + 40); ctx.arc(b.cx, b.y + 40, 220, b.face > 0 ? -0.6 : Math.PI - 0.9, b.face > 0 ? 0.9 : Math.PI + 0.6); ctx.closePath(); ctx.fillStyle = `rgba(255,40,30,${0.22 * pulse})`; ctx.fill(); ctx.lineWidth = 3; ctx.strokeStyle = `rgba(255,80,60,${pulse})`; ctx.stroke(); ctx.restore(); }
+  if (b instanceof Corvina && b.state === 'swoopWind') band(fl - 80, 130, sgn(b.sx1 - b.sx0) || 1, b.sx0);
+  if (b instanceof SwanEmperor) { if (b.state === 'bladeWind') band(b.y + b.h * 0.6, 200, b.face, b.cx); if (b.state === 'leap' && b.leapX) ring(b.leapX, 110); }
   if (b instanceof BlackSwan) { if (b.state === 'diveWind') band(fl - 70, 120, b.face, b.x); if (b.state === 'hymn' && !b.sang) { ctx.save(); ctx.globalCompositeOperation = 'lighter'; glow(ctx, b.x, b.y, 260 + Math.sin(t * 20) * 30, 'rgba(200,80,255,0.5)'); ctx.restore(); } }
 }
 function drawShot(s) {
@@ -429,6 +434,17 @@ function drawShot(s) {
     star(ctx, 0, 0, 16, 11, 12, 0, '#d0d4dc'); ctx.lineWidth = 2.6; ctx.strokeStyle = INK; ctx.stroke();
     circ(ctx, 0, 0, 4, C.gold, 1.8);
     ctx.globalAlpha = 0.35; ctx.beginPath(); ctx.arc(0, 0, 20, 0, TAU); ctx.lineWidth = 3; ctx.strokeStyle = '#fff'; ctx.stroke();
+    ctx.restore(); return;
+  }
+  if (s.kind === 'plasma') {
+    ctx.save(); ctx.globalCompositeOperation = 'lighter'; glow(ctx, s.x, s.y, 50, 'rgba(110,190,255,0.8)'); ctx.restore();
+    star(ctx, s.x, s.y, 18 + Math.sin(s.t * 40) * 3, 9, 9, s.t * 8, '#7ac8ff'); circ(ctx, s.x, s.y, 9, '#dff4ff', 2.6); circ(ctx, s.x, s.y, 4.5, '#ffffff', 0);
+    return;
+  }
+  if (s.kind === 'toll') {
+    const k = s.life / 0.5, d = sgn(s.vx) || 1;
+    ctx.save(); ctx.translate(s.x, s.y); ctx.rotate(Math.atan2(s.vy, s.vx)); ctx.globalAlpha = Math.min(1, k * 1.6);
+    for (let i = 0; i < 3; i++) { ctx.beginPath(); ctx.arc(-i * 12, 0, s.r - i * 6, -1.0, 1.0); ctx.lineWidth = 12 - i * 3; ctx.strokeStyle = INK; ctx.stroke(); ctx.lineWidth = 7 - i * 2; ctx.strokeStyle = i ? '#ffd36a' : '#fff2c0'; ctx.stroke(); }
     ctx.restore(); return;
   }
   if (s.kind === 'sun') {

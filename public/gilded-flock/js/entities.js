@@ -26,7 +26,7 @@ function blood(x, y, n, dir = 0, col = '#a3160e') {
   for (let i = 0; i < n; i++) P({ kind: 'blood', x, y, vx: dir * rand(80, 380) + rand(-160, 160), vy: rand(-420, -60), life: rand(0.6, 1.4), size: rand(2.5, 5.5), grav: 1500, col });
 }
 function feathers(x, y, n, col = '#f4efe2') {
-  for (let i = 0; i < n; i++) P({ kind: 'gib', gib: 'feather', x: x + rand(-10, 10), y: y + rand(-10, 10), vx: rand(-260, 260), vy: rand(-380, -60), life: rand(1.6, 3), size: rand(3, 6), rot: rand(TAU), vr: rand(-6, 6), grav: 260, drag: 2.4, col, sway: rand(TAU) });
+  for (let i = 0; i < Math.ceil(n * 0.6); i++) P({ kind: 'gib', gib: 'feather', x: x + rand(-10, 10), y: y + rand(-10, 10), vx: rand(-220, 220), vy: rand(-320, -60), life: rand(0.9, 1.7), size: rand(3, 5), rot: rand(TAU), vr: rand(-6, 6), grav: 260, drag: 2.4, col, sway: rand(TAU) });
 }
 function gib(x, y, type, o = {}) {
   return P(Object.assign({ kind: 'gib', gib: type, x, y, vx: rand(-300, 300), vy: rand(-620, -280), life: rand(3, 5), size: rand(4, 8), rot: rand(TAU), vr: rand(-12, 12), grav: 1700, bounce: 0.45, col: '#8e1a12' }, o));
@@ -221,7 +221,7 @@ class Player {
   }
   fire() {
     const rage = this.rage > 0, W = this.ranged, sh = this.shoulder();
-    const spec = { bolter: [0.135, 0.085], pistols: [0.085, 0.04], scatter: [0.55, 0.2], flamer: [0.035, 0.02], mortar: [0.7, 0.26], arbalest: [0.62, 0.24], gatling: [lerp(0.13, 0.036, this.spin), 0.013], tesla: [0.24, 0.12], swarm: [0.6, 0.22], saw: [0.42, 0.16], sunburst: [0.85, 0.32] }[W];
+    const spec = { bolter: [0.135, 0.085], pistols: [0.085, 0.04], scatter: [0.55, 0.2], flamer: [0.035, 0.02], mortar: [0.7, 0.26], arbalest: [0.62, 0.24], gatling: [lerp(0.13, 0.036, this.spin), 0.013], tesla: [0.24, 0.12], swarm: [0.6, 0.22], saw: [0.42, 0.16], sunburst: [0.85, 0.32], plasma: [0.5, 0.3], organ: [0.55, 0.2], bell: [0.8, 0.22] }[W];
     const up = upLevel(W), perk = up >= 3, um = 1 + 0.2 * Math.min(up, 2);
     this.shootCd = spec[0] * (rage ? 0.55 : 1) * (1 - 0.05 * Math.min(up, 2));
     if (!rage && !(perk && W === 'gatling' && this.spin > 0.9)) this.heat += spec[1] * (1 - 0.12 * Math.min(up, 2));
@@ -283,6 +283,23 @@ class Player {
         this.vx -= Math.cos(a) * 180; this.muzzle = 0.12; this.recoil = 1; Sfx.sunShot(); G.addShake(8); G.kick(a, 18); flash(110, 3);
         P({ kind: 'light', x: mx, y: my, life: 0.2, size: 320, col: 'rgba(255,230,150,0.9)' });
         break;
+      case 'plasma':
+        G.shots.push(new Shot('plasma', mx, my, a, perk ? { dmg: 4 * dm, dm, pierce: true, maxHits: 2 } : { dmg: 4 * dm, dm }));
+        this.vx -= Math.cos(a) * 150; this.muzzle = 0.1; this.recoil = 1; Sfx.zap(0.8); Sfx.shot(); G.addShake(6); G.kick(a, 14);
+        P({ kind: 'light', x: mx, y: my, life: 0.15, size: 260, col: 'rgba(120,200,255,0.9)' });
+        break;
+      case 'organ': {
+        const n = perk ? 7 : 5;
+        for (let i = 0; i < n; i++) G.shots.push(new Shot('bolt', mx, my, a + (i - (n - 1) / 2) * 0.11, { dmg: 1.7 * dm, speed: 1300 + rand(-80, 80) }));
+        this.vx -= Math.cos(a) * 160; this.muzzle = 0.08; this.recoil = 1; Sfx.blunder(); Sfx.bell(); G.addShake(5); G.kick(a, 12); flash(90, 3); shell(); shell();
+        break;
+      }
+      case 'bell': {
+        const toll = () => { G.shots.push(new Shot('toll', mx, my, a, { dmg: 3 * dm })); Sfx.bell(); G.addShake(6); P({ kind: 'ring', x: mx, y: my, life: 0.35, size: 90, col: '#ffe2a0' }); };
+        toll(); if (perk) setTimeout(toll, 160);
+        this.vx -= Math.cos(a) * 200; this.muzzle = 0.1; this.recoil = 1; G.kick(a, 16);
+        break;
+      }
       case 'gatling':
         G.shots.push(new Shot('slug', mx, my, a + rand(-0.07, 0.07), { dmg: dm }));
         this.vx -= Math.cos(a) * 12; this.muzzle = 0.04; this.recoil = 0.35; Sfx.gat(); G.addShake(1.6); G.kick(a, 3.5); flash(48); shell();
@@ -291,7 +308,7 @@ class Player {
         G.shots.push(new Shot('bolt', mx, my, a + rand(-0.035, 0.035), { dmg: 2 * dm, splash: perk }));
         this.vx -= Math.cos(a) * 50; this.muzzle = 0.06; this.recoil = 0.7; Sfx.shot(); G.addShake(2.4); G.kick(a, 7); flash(62, 1); shell();
     }
-    if (W !== 'flamer' && W !== 'arbalest' && W !== 'tesla' && W !== 'sunburst') P({ kind: 'light', x: mx, y: my, life: 0.07, size: W === 'scatter' ? 220 : 140, col: 'rgba(255,200,100,0.7)' });
+    if (W !== 'flamer' && W !== 'arbalest' && W !== 'tesla' && W !== 'sunburst' && W !== 'plasma' && W !== 'bell') P({ kind: 'light', x: mx, y: my, life: 0.07, size: W === 'scatter' ? 220 : 140, col: 'rgba(255,200,100,0.7)' });
   }
   fireLance() {
     const pw = this.charge;
