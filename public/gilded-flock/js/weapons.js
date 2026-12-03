@@ -90,7 +90,7 @@ const MELEE = {
     steps: [
       { dur: 0.5, t0: 0.18, t1: 0.28, from: -2.2, wind: -2.9, to: 0.9, box: [-14, -122, 130, 128], dmg: 8, kx: 480, ky: -260, lunge: 150, hs: 0.08, shake: 9, heavy: true },
       { dur: 0.55, t0: 0.1, t1: 0.42, from: 0.4, wind: 0.7, to: 0.1, ext: 18, box: [0, -80, 136, 60], dmg: 1.6, multi: 0.06, final: 4, kx: 300, ky: -120, lunge: 260, hs: 0.02, shake: 2, thrust: true },
-      { dur: 0.7, t0: 0.26, t1: 0.36, from: 0.3, wind: -3.0, to: 1.2, box: [-10, -140, 150, 146], dmg: 12, kx: 700, ky: -420, lunge: 120, hs: 0.12, shake: 13, heavy: true, slam: { r: 120, dmg: 6 } },
+      { dur: 0.7, t0: 0.26, t1: 0.36, from: 0.3, wind: -3.0, to: 1.2, box: [-10, -140, 150, 146], dmg: 12, kx: 700, ky: -420, lunge: 120, hs: 0.12, shake: 13, heavy: true, slam: { r: 120, dmg: 6, style: 'rend' } },
     ],
   },
   glaive: {

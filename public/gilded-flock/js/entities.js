@@ -386,13 +386,15 @@ class Player {
   }
   hammerSlam(sl) {
     const x = this.cx + this.face * 84, y = this.y + this.h, rage = this.rage > 0 ? 2 : 1;
-    G.fx.push({ type: 'lightning', x, y, t: 0, max: 0.4 });
-    P({ kind: 'ring', x, y: y - 10, life: 0.35, size: sl.r, col: '#bfe8ff' });
-    P({ kind: 'light', x, y: y - 40, life: 0.3, size: 320, col: 'rgba(150,210,255,0.9)' });
-    sparks(x, y - 10, 26, '#bfe8ff', 600); dust(x, y, 14);
+    const plain = sl.style === 'rend'; // a raw chainblade impact: no thunder-hammer lightning
+    if (!plain) G.fx.push({ type: 'lightning', x, y, t: 0, max: 0.4 });
+    P({ kind: 'ring', x, y: y - 10, life: 0.35, size: sl.r, col: plain ? '#ffd0a0' : '#bfe8ff' });
+    P({ kind: 'light', x, y: y - 40, life: 0.3, size: plain ? 220 : 320, col: plain ? 'rgba(255,170,90,0.8)' : 'rgba(150,210,255,0.9)' });
+    sparks(x, y - 10, 26, plain ? '#ffd36a' : '#bfe8ff', 600); dust(x, y, 14);
+    if (plain) blood(x, y - 20, 6);
     for (let i = 0; i < 6; i++) gib(x + rand(-40, 40), y - 6, 'stone', { size: rand(4, 8), life: 1.5 });
     decal(x, y + 1, 26, 'rgba(20,12,8,0.85)');
-    Sfx.thunder(); G.addShake(15); G.freeze = Math.max(G.freeze, 0.08);
+    if (plain) { Sfx.boom(1.1); Sfx.slash(); } else Sfx.thunder(); G.addShake(15); G.freeze = Math.max(G.freeze, 0.08);
     for (const e of G.enemies) if (!e.dead && e.spawnT <= 0 && dist(e.cx, e.cy, x, y - 30) < sl.r + e.w / 2) { e.hurt(sl.dmg * rage, sgn(e.cx - x) * 520, -580, 'heavy'); e.stunned(0.8); }
     if (G.boss && G.boss.alive() && G.boss.hitRect({ x: x - sl.r, y: y - sl.r, w: sl.r * 2, h: sl.r })) G.boss.hurt(sl.dmg * rage);
     for (const pr of [...World.props.values()]) if (dist((pr.tx + 0.5) * TS, (pr.ty + 0.5) * TS, x, y) < sl.r) damageProp(pr, 3);
