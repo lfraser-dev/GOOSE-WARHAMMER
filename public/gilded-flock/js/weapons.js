@@ -241,11 +241,11 @@ class Shot {
     this.dead = true;
     if (this.kind === 'rocket') { explode(this.x, this.y, 115, { enemy: 9, player: 0, boss: 9 }); return; }
     if (this.kind === 'flame') return;
-    if (this.kind === 'micro') { fire(this.x, this.y, 6, 6, 14); sparks(this.x, this.y, 6); Sfx.pop(); for (const e of G.enemies) if (!e.dead && e.spawnT <= 0 && dist(e.cx, e.cy, this.x, this.y) < 50) e.hurt(this.dmg, sgn(e.cx - this.x) * 200, -150, 'boom'); return; }
-    if (this.kind === 'saw') { sparks(this.x, this.y, 14, '#ffe9b0', 400); for (let i = 0; i < 4; i++) gib(this.x, this.y, 'stone', { size: rand(2, 4), col: '#aaa', life: 1 }); return; }
+    if (this.kind === 'micro') { blastFx(this.x, this.y, 34); fire(this.x, this.y, 6, 6, 14); sparks(this.x, this.y, 6); Sfx.pop(); for (const e of G.enemies) if (!e.dead && e.spawnT <= 0 && dist(e.cx, e.cy, this.x, this.y) < 50) e.hurt(this.dmg, sgn(e.cx - this.x) * 200, -150, 'boom'); return; }
+    if (this.kind === 'saw') { impactFx(this.x, this.y, Math.atan2(this.vy, this.vx), 26, '255,230,170', 10); sparks(this.x, this.y, 14, '#ffe9b0', 400); for (let i = 0; i < 4; i++) gib(this.x, this.y, 'stone', { size: rand(2, 4), col: '#aaa', life: 1 }); return; }
     if (this.kind === 'slashwave') { sparks(this.x, this.y, 8, '#fff2cc', 300); return; }
     if (this.kind === 'toll') return;
-    if (this.kind === 'plasma') { explode(this.x, this.y, 90, { enemy: 5 * (this.dm || 1), player: 0, boss: 5 * (this.dm || 1) }); P({ kind: 'light', x: this.x, y: this.y, life: 0.25, size: 260, col: 'rgba(120,200,255,0.9)' }); P({ kind: 'ring', x: this.x, y: this.y, life: 0.3, size: 100, col: '#bfe8ff' }); return; }
+    if (this.kind === 'plasma') { explode(this.x, this.y, 90, { enemy: 5 * (this.dm || 1), player: 0, boss: 5 * (this.dm || 1), col: '120,200,255', hot: '#dff4ff' }); P({ kind: 'light', x: this.x, y: this.y, life: 0.25, size: 260, col: 'rgba(120,200,255,0.9)' }); P({ kind: 'ring', x: this.x, y: this.y, life: 0.3, size: 100, col: '#bfe8ff' }); return; }
     if (this.kind === 'sun') {
       explode(this.x, this.y, this.mini ? 70 : 125, { enemy: this.mini ? 4 : 9, player: 0, boss: this.mini ? 4 : 9 });
       P({ kind: 'light', x: this.x, y: this.y, life: 0.3, size: 300, col: 'rgba(255,240,170,0.9)' });
@@ -255,13 +255,14 @@ class Shot {
     if (this.kind === 'grenade' && this.cluster) for (let i = 0; i < 3; i++) G.shots.push(new Shot('grenade', this.x, this.y - 6, -Math.PI / 2 + (i - 1) * 0.7, { speed: 380, life: 0.55, r: 7, bounces: 0, dm: 3, small: true }));
     if (this.kind === 'grenade') { explode(this.x, this.y, this.small ? 60 : 100, { enemy: this.dm || 7, player: 0, boss: this.small ? 3 : 7 }); P({ kind: 'ring', x: this.x, y: this.y, life: 0.4, size: 120, col: '#f4e6c0' }); smoke(this.x, this.y, 8, 26, 'rgba(220,205,170,'); return; }
     if (this.kind === 'stake') {
-      sparks(this.x, this.y, 12, '#ffd36a', 420); Sfx.clank(); G.addShake(3);
+      impactFx(this.x, this.y, this.a, 34, '255,240,200', 9); sparks(this.x, this.y, 12, '#ffd36a', 420); Sfx.clank(); G.addShake(3);
       if (this.boom && solidPx(this.x, this.y)) explode(this.x, this.y, 85, { enemy: 6, player: 0, boss: 6 });
       if (solidPx(this.x, this.y)) P({ kind: 'gib', gib: 'stake', x: this.x - Math.cos(this.a) * 14, y: this.y - Math.sin(this.a) * 14, rot: this.a, vx: 0, vy: 0, life: 4, grav: 0 });
       return;
     }
     if (this.splash) { fire(this.x, this.y, 5, 6, 14); for (const e of G.enemies) if (!e.dead && e.spawnT <= 0 && dist(e.cx, e.cy, this.x, this.y) < 55 && !this.hit.has(e.id)) e.hurt(1.5, sgn(e.cx - this.x) * 150, -80, 'boom'); }
-    const big = this.kind === 'bolt';
+    const big = this.kind === 'bolt', ang = Math.atan2(this.vy, this.vx);
+    impactFx(this.x, this.y, ang, big ? 30 : this.kind === 'slug' ? 18 : 14, this.kind === 'pellet' ? '255,140,50' : '255,200,100', big ? 8 : 5);
     sparks(this.x, this.y, big ? 10 : 4, '#ffd36a', big ? 380 : 240);
     P({ kind: 'flash', x: this.x, y: this.y, a: Math.atan2(this.vy, this.vx) + Math.PI, life: 0.07, size: big ? 46 : 24, add: true, burst: true });
     if (solidPx(this.x, this.y)) { for (let i = 0; i < (big ? 3 : 1); i++) gib(this.x - sgn(this.vx) * 6, this.y, 'stone', { size: rand(2, 4), life: 0.8, vx: -sgn(this.vx) * rand(80, 260), vy: rand(-300, -100) }); }

@@ -426,6 +426,7 @@ function buildLevel(i) {
   const L = LEVELS[i], d = L.build();
   World.level = i; World.theme = THEMES[L.theme]; World.themeKey = L.theme;
   World.W = d.W; World.H = d.H; World.g = d.g; World.ents = d.ents; World.arenas = d.arenas; World.boss = d.boss;
+  World.set = typeof placeSetpieces === 'function' ? placeSetpieces(i) : [];
   World.chunks.clear(); World.props.clear();
   for (const e of World.ents) if (e.type === 'barrel') World.g[e.y][e.x] = 'B';
   for (let y = 0; y < World.H; y++) for (let x = 0; x < World.W; x++) {

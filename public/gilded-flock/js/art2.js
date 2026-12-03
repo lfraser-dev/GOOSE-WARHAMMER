@@ -2,26 +2,6 @@
 // Weapons, new heretics, minibosses, the Black Swan and the exit gate.
 
 const SMEAR_COL = { chainsword: [255, 236, 190], hammer: [190, 228, 255], halberd: [255, 220, 150], talons: [255, 250, 230], greataxe: [255, 170, 150], sabre: [170, 225, 255], flail: [255, 210, 140], powerfist: [160, 210, 255], eviscerator: [255, 200, 170], glaive: [255, 140, 120] };
-function drawSmear(ctx, p, bob) {
-  const tr = p.trail; if (!tr || tr.length < 2) return;
-  const def = MELEE[p.melee || 'chainsword'], [r0, r1] = def.reach, c = SMEAR_COL[p.melee || 'chainsword'];
-  ctx.save(); ctx.translate(2, -41 + bob);
-  const now = p.anim, life = 0.11;
-  const pt = (e, r) => [Math.cos(e.a) * (r + 16 + e.ext), Math.sin(e.a) * (r + 16 + e.ext)];
-  for (let i = 1; i < tr.length; i++) {
-    const A = tr[i - 1], B = tr[i], age = (now - B.t) / life; if (age >= 1) continue;
-    const a = 1 - age;
-    const p1 = pt(A, r1), p2 = pt(B, r1), p3 = pt(B, r0), p4 = pt(A, r0);
-    ctx.beginPath(); ctx.moveTo(p1[0], p1[1]); ctx.lineTo(p2[0], p2[1]); ctx.lineTo(p3[0], p3[1]); ctx.lineTo(p4[0], p4[1]); ctx.closePath();
-    ctx.fillStyle = `rgba(${c[0]},${c[1]},${c[2]},${0.75 * a})`; ctx.fill();
-  }
-  ctx.beginPath(); let first = true;
-  for (const e of tr) { if ((now - e.t) / life >= 1) continue; const q = pt(e, r1 + 2); if (first) { ctx.moveTo(q[0], q[1]); first = false; } else ctx.lineTo(q[0], q[1]); }
-  ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(20,14,11,0.75)'; ctx.lineCap = 'round'; ctx.stroke();
-  ctx.lineWidth = 2; ctx.strokeStyle = '#ffffff'; ctx.stroke();
-  ctx.restore();
-}
-
 // ---------- new heretics ----------
 function drawBrute(ctx, e) {
   const f = e.face, t = e.t;
