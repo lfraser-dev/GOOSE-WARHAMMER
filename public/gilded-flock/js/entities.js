@@ -106,7 +106,12 @@ class Player {
     const liq = this.inLiquid ? 0.55 : 1;
     if (this.dashT > 0) {
       this.dashT -= dt; this.vx = this.dashDir * 980; this.vy = 0;
-      if (Math.random() < 0.7) P({ kind: 'ghost', x: this.cx, y: this.y + this.h, face: this.face, life: 0.22, snap: { aim: this.aim } });
+      this.sqx = 1.3; this.sqy = 0.82; this.ghostT = (this.ghostT || 0) - dt;
+      if (this.ghostT <= 0) { this.ghostT = 0.025; P({ kind: 'ghost', x: this.cx, y: this.y + this.h, face: this.face, life: 0.28, snap: { aim: this.aim, n: this.ghostN = (this.ghostN || 0) + 1 } }); }
+      for (let k = 0; k < 2; k++) P({ kind: 'streak', x: this.cx - this.dashDir * rand(10, 40), y: this.y + rand(4, this.h - 4), vx: -this.dashDir * rand(200, 500), vy: 0, life: rand(0.12, 0.22), size: rand(40, 110), col: Math.random() < 0.5 ? '#ffe9a8' : '#ffffff', add: true });
+      if (Math.random() < 0.35) feathers(this.cx - this.dashDir * 16, this.y + rand(10, 40), 1);
+      if (this.onGround && Math.random() < 0.5) dust(this.cx - this.dashDir * 14, this.y + this.h, 1);
+      if (this.dashT <= 0) { dust(this.cx, this.y + this.h, 6); P({ kind: 'ring', x: this.cx + this.dashDir * 20, y: this.cy, life: 0.18, size: 34, col: '#ffe9a8' }); }
       for (const e of G.enemies) if (!e.dead && e.spawnT <= 0 && !this.dashHit.has(e.id) && overlap(this, e)) {
         this.dashHit.add(e.id); e.hurt(2 * (this.rage > 0 ? 2 : 1), this.dashDir * 600, -300, 'dash'); e.stunned(0.6); G.freeze = 0.04; G.addShake(5);
       }
@@ -140,7 +145,10 @@ class Player {
     if (I.hit('dash') && this.dashCd <= 0 && (this.onGround || this.airDash)) {
       if (!this.onGround) this.airDash = false;
       this.dashT = 0.19; this.dashCd = 0.5; this.dashDir = ax ? sgn(ax) : this.face; this.face = this.dashDir; this.dashHit.clear();
-      Sfx.dash(); G.addShake(3); dust(this.cx, this.y + this.h, 5);
+      Sfx.dash(); G.addShake(4); dust(this.cx, this.y + this.h, 8); this.ghostT = 0;
+      P({ kind: 'ring', x: this.cx - this.dashDir * 10, y: this.cy, life: 0.25, size: 60, col: '#ffe9a8' });
+      P({ kind: 'light', x: this.cx, y: this.cy, life: 0.2, size: 140, col: 'rgba(255,215,120,0.7)' });
+      for (let k = 0; k < 10; k++) { const a = Math.PI * (this.dashDir > 0 ? 1 : 0) + rand(-0.7, 0.7); P({ kind: 'spark', x: this.cx, y: this.cy + rand(-14, 14), vx: Math.cos(a) * rand(300, 600), vy: Math.sin(a) * rand(300, 600), life: rand(0.15, 0.3), size: 2.5, col: '#ffe27a', add: true }); }
     }
     // the Honk-Bolter
     this.shootCd -= dt; this.coolDelay -= dt; this.muzzle -= dt;
@@ -221,7 +229,7 @@ class Player {
       sparks(e.cx, e.cy, 8, '#ffcf6a');
     }
     if (G.boss && G.boss.alive() && !this.meleeHit.has('boss') && G.boss.hitRect(hb)) {
-      this.meleeHit.add('boss'); G.boss.hurt((big ? 6 : 4) * (rage ? 2 : 1)); G.freeze = 0.04; G.addShake(5); sparks(hb.x + hb.w / 2, hb.y + hb.h / 2, 8);
+      this.meleeHit.add('boss'); G.boss.hurt((big ? 9 : 5) * (rage ? 2 : 1)); G.freeze = 0.04; G.addShake(5); sparks(hb.x + hb.w / 2, hb.y + hb.h / 2, 8);
     }
     for (const pr of World.props.values()) {
       const r = { x: pr.tx * TS, y: pr.ty * TS + pr.py, w: TS, h: TS };
@@ -250,7 +258,7 @@ class Player {
       const dx = s.x - h.x, dy = s.y - h.y, d = Math.hypot(dx, dy);
       if (d < 340 && (d < 70 || Math.abs(angDiff(a, Math.atan2(dy, dx))) < 1.0)) s.reflect(Math.atan2(dy, dx));
     }
-    if (G.boss && G.boss.alive() && dist(h.x, h.y, G.boss.x, G.boss.y) < 400) G.boss.hurt(4);
+    if (G.boss && G.boss.alive() && dist(h.x, h.y, G.boss.x, G.boss.y) < 420) { G.boss.hurt(10); }
   }
   holyHonk() {
     if (this.zeal < 1) { G.text(this.cx, this.y - 40, 'NOT ENOUGH ZEAL', '#9a8f86', 20); return; }
@@ -262,7 +270,7 @@ class Player {
     G.fx.push({ type: 'holy', x: h.x, y: h.y, t: 0, max: 0.9 });
     for (const e of G.enemies) if (!e.dead && e.spawnT <= 0 && dist(e.cx, e.cy, h.x, h.y) < 950) { e.stunned(2); e.hurt(10, sgn(e.cx - h.x) * 700, -450, 'holy'); }
     for (const s of G.eshots) if (s.owner !== 'p' && dist(s.x, s.y, h.x, h.y) < 950) s.dead = true;
-    if (G.boss && G.boss.alive()) { G.boss.hurt(30); G.boss.staggerNow(); }
+    if (G.boss && G.boss.alive()) { G.boss.hurt(45); G.boss.staggerNow(); }
   }
   hurt(d, fromX, ignoreIframes) {
     if (this.dead) return;
@@ -295,7 +303,7 @@ class Bolt {
   }
   check() {
     for (const e of G.enemies) if (!e.dead && e.spawnT <= 0 && ptInRect(this.x, this.y, e, 5)) { e.hurt(this.dmg, sgn(this.vx) * 170, -90, 'bolt'); this.pop(); return true; }
-    if (G.boss && G.boss.alive() && G.boss.hit(this.x, this.y)) { G.boss.hurt(this.dmg); this.pop(); return true; }
+    if (G.boss && G.boss.alive() && G.boss.hit(this.x, this.y)) { G.boss.hurt(this.dmg); this.pop(); gib(this.x, this.y, 'crumb', { size: rand(3, 6), life: 1 }); return true; }
     for (const s of G.eshots) if (s.kind === 'orb' && !s.dead && dist(s.x, s.y, this.x, this.y) < s.r + 6) { s.hp--; if (s.hp <= 0) s.burst(); this.pop(); return true; }
     const tx = Math.floor(this.x / TS), ty = Math.floor(this.y / TS), c = tileAt(tx, ty);
     if (c === 'C' || c === 'B') { const pr = World.props.get(tx + ',' + ty); if (pr) damageProp(pr, 1); this.pop(); return true; }

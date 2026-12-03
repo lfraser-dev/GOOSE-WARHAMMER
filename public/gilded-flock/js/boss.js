@@ -3,7 +3,7 @@
 class Boss {
   constructor(A) {
     this.A = A; this.x = A.spawnX * TS; this.y = -260; this.ty = A.spawnY;
-    this.rx = 128; this.ry = 92; this.hp = this.maxHp = 600;
+    this.rx = 128; this.ry = 92; this.hp = this.maxHp = 520;
     this.state = 'intro'; this.st = 3.2; this.t = 0; this.flash = 0; this.stagger = 0; this.mouth = 0; this.look = 0;
     this.atkCd = 1.2; this.vx = 0; this.vy = 0; this.dead = false; this.deathT = 0; this.last = ''; this.phase = 1; this.phaseShown = 1;
     this.contactCd = 0; this.roared = false; this.boomT = 0;
@@ -13,6 +13,7 @@ class Boss {
   hitRect(r) { return this.hit(clamp(this.x, r.x, r.x + r.w), clamp(this.y, r.y, r.y + r.h)); }
   hurt(d) {
     if (!this.alive()) return;
+    d *= 1.4; // the Gander's weapons bite deep into daemon-crust
     if (this.state === 'stagger') d *= 1.6;
     this.hp -= d; this.flash = 0.07; G.stats.score += Math.round(d * 10);
     if (Math.random() < 0.5) gib(this.x + rand(-60, 60), this.y + rand(-40, 40), 'crumb', { size: rand(3, 7), life: 1.5 });

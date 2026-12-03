@@ -1,7 +1,7 @@
 'use strict';
 // Hand-drawn cartoon look: thick ink outlines, cel shading and "boiling" lines
 // (vertices jitter a few times a second, like hand-animated frames).
-const ART = { boil: 0, flash: false };
+const ART = { boil: 0, flash: false, flashCol: '#fff6e6' };
 const INK = '#140e0b';
 const F_TITLE = "'UnifrakturCook','Pirata One',Georgia,serif";
 const F_HUD = "'Pirata One',Georgia,serif";
@@ -12,7 +12,7 @@ const C = {
   brass: '#c48c3a', brassS: '#7a5420', steel: '#959aa3', steelS: '#565b64', gun: '#36312e', gunS: '#1c1917',
   rust: '#7f4c2c', rustS: '#4a2a18', wood: '#8d5c33', woodS: '#553620', crust: '#c47c3a', crustS: '#7a441e',
 };
-const colr = (c) => (ART.flash ? '#fff6e6' : c);
+const colr = (c) => (ART.flash ? ART.flashCol : c);
 
 function pathPts(ctx, pts, seed, amt, smooth, closed = true) {
   const n = pts.length, P = new Array(n);
@@ -162,12 +162,12 @@ function drawGooseHead(ctx, hx, hy, open, angry = true) {
 function drawGoose(ctx, p, X, Y, S = 1) {
   const t = p.anim, f = p.face;
   ctx.save(); ctx.translate(X, Y); ctx.scale(f * S * (p.sqx || 1), S * (p.sqy || 1));
-  ART.flash = p.hurtFlash > 0;
+  ART.flash = p.hurtFlash > 0; ART.flashCol = p.ghostCol || '#fff6e6';
   const moving = p.onGround && Math.abs(p.vx) > 40;
   const rp = p.runPhase || 0;
   const bob = moving ? -Math.abs(Math.sin(rp)) * 3.5 : Math.sin(t * 2.4) * 1;
   let aa = p.aim; if (f < 0) aa = Math.PI - aa; aa = Math.atan2(Math.sin(aa), Math.cos(aa)); aa = clamp(aa, -1.55, 1.55);
-  ctx.rotate(moving ? 0.07 * Math.sign(p.vx * f) : 0);
+  ctx.rotate(p.dashT > 0 ? 0.28 : moving ? 0.07 * Math.sign(p.vx * f) : 0);
 
   if (p.glide || p.flapT > 0) {
     const fl = p.flapT > 0 ? Math.sin(p.flapT * 28) * 0.75 : Math.sin(t * 5) * 0.1;
