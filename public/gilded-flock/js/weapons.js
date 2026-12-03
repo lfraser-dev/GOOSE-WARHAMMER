@@ -1,0 +1,124 @@
+'use strict';
+// The Armoury. "unlock" = number of levels you need to have cleared.
+const RANGED = {
+  bolter: { name: 'Honk-Bolter', desc: 'Reliable explosive bolts. Steady fire, steady heat.', unlock: 0, stats: [3, 3, 3] },
+  scatter: { name: 'Scatter-Blunderbuss', desc: 'A fan of blessed shrapnel. Brutal up close, knocks you back.', unlock: 0, stats: [5, 1, 2] },
+  flamer: { name: 'Promethium Flamer', desc: 'Short-range holy fire. Sets heretics ablaze and licks around shields.', unlock: 1, stats: [2, 1, 5] },
+  rocket: { name: 'Gander-Rocket', desc: 'Slow, heavy rockets with an enormous blast.', unlock: 2, stats: [5, 4, 1] },
+  lance: { name: 'Las-Lance', desc: 'Hold to charge, release for a beam that pierces everything, shields included.', unlock: 3, stats: [4, 5, 1] },
+  gatling: { name: 'Psalm-Spitter', desc: 'Four barrels. Spins up into a hymn of lead.', unlock: 4, stats: [2, 3, 5] },
+};
+const STAT_NAMES = ['POWER', 'RANGE', 'RATE'];
+// Melee steps: angles are in the goose's local frame (0 = forward, -PI/2 = straight up).
+// from -> wind (anticipation) -> to (the swing). box = [x offset forward, y offset from feet, width, height].
+const MELEE = {
+  chainsword: {
+    name: 'Chainsword', desc: 'Fast 3-hit combo: a chop, a launching uppercut, then a grinding thrust.', unlock: 0, rest: -2.45, reach: [26, 78], stats: [3, 2, 5],
+    steps: [
+      { dur: 0.30, t0: 0.06, t1: 0.15, from: -2.0, wind: -2.6, to: 0.75, box: [-8, -92, 96, 98], dmg: 3, kx: 260, ky: -150, lunge: 160, hs: 0.045, shake: 4 },
+      { dur: 0.30, t0: 0.05, t1: 0.14, from: 0.8, wind: 1.35, to: -1.1, box: [-8, -104, 96, 104], dmg: 3, kx: 180, ky: -460, lunge: 120, hs: 0.045, shake: 4 },
+      { dur: 0.50, t0: 0.10, t1: 0.40, from: 0.3, wind: 0.6, to: 0.02, ext: 22, box: [0, -64, 104, 44], dmg: 1.2, multi: 0.06, final: 5, kx: 600, ky: -260, lunge: 380, hs: 0.025, shake: 2, thrust: true },
+    ],
+  },
+  hammer: {
+    name: 'Thunder Hammer', desc: 'Slow, colossal swings. The overhead finisher calls down lightning.', unlock: 2, rest: -2.25, reach: [44, 92], stats: [5, 3, 1],
+    steps: [
+      { dur: 0.62, t0: 0.24, t1: 0.34, from: -2.25, wind: -2.95, to: 0.95, box: [-12, -110, 112, 116], dmg: 9, kx: 660, ky: -380, lunge: 140, hs: 0.09, shake: 10, heavy: true },
+      { dur: 0.80, t0: 0.30, t1: 0.40, from: 0.6, wind: -3.05, to: 1.0, box: [0, -116, 116, 120], dmg: 7, kx: 320, ky: -320, lunge: 90, hs: 0.1, shake: 9, heavy: true, slam: { r: 140, dmg: 10 } },
+    ],
+  },
+  halberd: {
+    name: 'Relic Halberd', desc: 'Huge reach. A piercing thrust, then a wide sweeping cut.', unlock: 4, rest: -1.75, reach: [70, 120], stats: [4, 5, 3],
+    steps: [
+      { dur: 0.34, t0: 0.08, t1: 0.18, from: -0.25, wind: 0.2, to: -0.04, ext: 40, box: [10, -66, 156, 36], dmg: 4, kx: 400, ky: -120, lunge: 200, hs: 0.04, shake: 4, thrust: true },
+      { dur: 0.46, t0: 0.10, t1: 0.23, from: -1.5, wind: -2.1, to: 0.95, box: [-24, -128, 150, 136], dmg: 5, kx: 440, ky: -260, lunge: 80, hs: 0.05, shake: 6 },
+    ],
+  },
+};
+function unlockedRanged(cleared) { return Object.keys(RANGED).filter((k) => RANGED[k].unlock <= cleared); }
+function unlockedMelee(cleared) { return Object.keys(MELEE).filter((k) => MELEE[k].unlock <= cleared); }
+
+function meleePose(s, t) {
+  let a, ext = 0;
+  if (t < s.t0) { const k = t / s.t0; a = lerp(s.from, s.wind, 1 - (1 - k) * (1 - k)); ext = s.thrust ? -8 * k : 0; }
+  else if (t < s.t1) { const k = (t - s.t0) / (s.t1 - s.t0), e = 1 - Math.pow(1 - k, 3); a = lerp(s.wind, s.to, e); ext = (s.ext || 0) * Math.min(1, k * 2.5); if (s.thrust && s.multi) ext += Math.sin(t * 90) * 3; }
+  else { const k = (t - s.t1) / (s.dur - s.t1); a = s.to + Math.sin(k * Math.PI) * 0.1 * sgn(s.to - s.wind); ext = (s.ext || 0) * (1 - k); }
+  return { a, ext };
+}
+
+// ---------- player projectiles ----------
+class Shot {
+  constructor(kind, x, y, a, o = {}) {
+    const base = {
+      bolt: { speed: 1400, dmg: 2, life: 0.8, r: 5 },
+      pellet: { speed: 1150, dmg: 1.3, life: 0.3, r: 5 },
+      slug: { speed: 1550, dmg: 1, life: 0.6, r: 4 },
+      flame: { speed: 640, dmg: 0.4, life: 0.4, r: 16, pierce: true, burn: 2.2 },
+      rocket: { speed: 420, dmg: 3, life: 2.2, r: 8 },
+    }[kind];
+    Object.assign(this, base, o);
+    this.kind = kind; this.x = x; this.y = y; this.a = a;
+    this.vx = Math.cos(a) * this.speed; this.vy = Math.sin(a) * this.speed;
+    this.dead = false; this.hit = new Set(); this.t = 0; this.size = 6;
+  }
+  update(dt) {
+    this.life -= dt; this.t += dt;
+    if (this.life <= 0) { if (this.kind === 'rocket') this.pop(); this.dead = true; return; }
+    if (this.kind === 'flame') { const k = Math.exp(-dt * 2.6); this.vx *= k; this.vy *= k; this.vy -= 120 * dt; this.size += dt * 70; }
+    if (this.kind === 'rocket') {
+      const sp = Math.min(1350, Math.hypot(this.vx, this.vy) + 2600 * dt);
+      this.vx = Math.cos(this.a) * sp; this.vy = Math.sin(this.a) * sp;
+      P({ kind: 'smoke', x: this.x - this.vx * 0.02, y: this.y - this.vy * 0.02, vx: rand(-20, 20), vy: rand(-30, 10), life: rand(0.5, 0.9), size: rand(8, 13), drag: 2, col: 'rgba(150,140,130,' });
+      if (Math.random() < 0.6) P({ kind: 'fire', x: this.x - this.vx * 0.015, y: this.y - this.vy * 0.015, vx: 0, vy: 0, life: 0.12, size: 10, add: true });
+    }
+    for (let i = 0; i < 4; i++) { this.x += (this.vx * dt) / 4; this.y += (this.vy * dt) / 4; if (this.check()) return; }
+  }
+  check() {
+    for (const e of G.enemies) {
+      if (e.dead || e.spawnT > 0 || this.hit.has(e.id) || !ptInRect(this.x, this.y, e, this.r)) continue;
+      if (e.blocks && e.blocks(this)) { sparks(this.x, this.y, 8, '#fff', 300); Sfx.clank(); this.dead = true; return true; }
+      e.hurt(this.dmg, this.kind === 'flame' ? 0 : sgn(this.vx) * (this.kind === 'pellet' ? 240 : 170), this.kind === 'flame' ? 0 : -90, this.kind);
+      if (this.burn) e.burn = Math.max(e.burn || 0, this.burn);
+      if (this.pierce) { this.hit.add(e.id); continue; }
+      this.pop(); return true;
+    }
+    const B = G.boss;
+    if (B && B.alive() && !this.hit.has('boss') && B.hit(this.x, this.y)) {
+      B.hurt(this.dmg);
+      if (this.pierce) this.hit.add('boss'); else { this.pop(); return true; }
+    }
+    for (const s of G.eshots) if (s.hp && s.shootable && !s.dead && s.owner !== 'p' && dist(s.x, s.y, this.x, this.y) < s.r + 6) { s.hp--; if (s.hp <= 0) s.burst(); if (!this.pierce) { this.pop(); return true; } }
+    const tx = Math.floor(this.x / TS), ty = Math.floor(this.y / TS), c = tileAt(tx, ty);
+    if (c === 'C' || c === 'B') { const pr = World.props.get(tx + ',' + ty); if (pr && !this.hit.has('p' + tx + ',' + ty)) { damageProp(pr, this.kind === 'flame' ? 0.15 : 1); this.hit.add('p' + tx + ',' + ty); } if (this.kind !== 'flame') { this.pop(); return true; } }
+    if (isSolidT(c)) { if (this.kind === 'flame') { this.dead = true; if (Math.random() < 0.3) smoke(this.x, this.y, 1, 10); } else this.pop(); return true; }
+    return false;
+  }
+  pop() {
+    this.dead = true;
+    if (this.kind === 'rocket') { explode(this.x, this.y, 115, { enemy: 9, player: 0, boss: 9 }); return; }
+    if (this.kind === 'flame') return;
+    const big = this.kind === 'bolt';
+    sparks(this.x, this.y, big ? 7 : 3, '#ffd36a', big ? 300 : 200);
+    if (big) { smoke(this.x, this.y, 2, 10); P({ kind: 'light', x: this.x, y: this.y, life: 0.08, size: 70, col: 'rgba(255,190,90,0.6)' }); P({ kind: 'ring', x: this.x, y: this.y, life: 0.18, size: 26, col: '#ffe2a0' }); Sfx.pop(); }
+  }
+}
+function fireBeam(p, a, power) {
+  const sh = p.shoulder(), dmg = 3 + 12 * power;
+  let x = sh.x + Math.cos(a) * 60, y = sh.y + Math.sin(a) * 60;
+  const x0 = x, y0 = y, hit = new Set();
+  for (let d = 0; d < 1500; d += 10) {
+    x += Math.cos(a) * 10; y += Math.sin(a) * 10;
+    if (solidPx(x, y)) {
+      const c = tilePx(x, y);
+      if (c === 'C' || c === 'B') { const pr = World.props.get(Math.floor(x / TS) + ',' + Math.floor(y / TS)); if (pr) damageProp(pr, 3); }
+      sparks(x, y, 12, '#bfe8ff', 400); break;
+    }
+    for (const e of G.enemies) if (!e.dead && e.spawnT <= 0 && !hit.has(e.id) && ptInRect(x, y, e, 8 + power * 8)) { hit.add(e.id); e.hurt(dmg, Math.cos(a) * 300, -150, 'beam'); sparks(x, y, 6, '#bfe8ff'); }
+    if (G.boss && G.boss.alive() && !hit.has('boss') && G.boss.hit(x, y)) { hit.add('boss'); G.boss.hurt(dmg); sparks(x, y, 10, '#bfe8ff'); }
+    for (const s of G.eshots) if (s.shootable && !s.dead && dist(s.x, s.y, x, y) < s.r + 8) s.burst();
+  }
+  G.fx.push({ type: 'beam', x0, y0, x1: x, y1: y, w: 6 + power * 16, t: 0, max: 0.22 });
+  P({ kind: 'light', x: x0, y: y0, life: 0.15, size: 120 + power * 120, col: 'rgba(160,220,255,0.8)' });
+  G.addShake(3 + power * 7);
+  p.vx -= Math.cos(a) * 200 * power;
+}

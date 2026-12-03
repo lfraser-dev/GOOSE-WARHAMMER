@@ -78,8 +78,8 @@ function glow(ctx, x, y, r, c, a = 1) {
 }
 function txt(ctx, s, x, y, size, fill = '#f4e6c0', align = 'center', font = F_HUD, ow) {
   ctx.font = `${size}px ${font}`; ctx.textAlign = align; ctx.textBaseline = 'middle';
-  ctx.lineJoin = 'round'; ctx.lineWidth = ow === undefined ? Math.max(3, size * 0.2) : ow; ctx.strokeStyle = INK;
-  if (ctx.lineWidth > 0) ctx.strokeText(s, x, y);
+  const lw = ow === undefined ? Math.max(3, size * 0.2) : ow;
+  if (lw > 0) { ctx.lineJoin = 'round'; ctx.lineWidth = lw; ctx.strokeStyle = INK; ctx.strokeText(s, x, y); }
   ctx.fillStyle = fill; ctx.fillText(s, x, y);
 }
 function wrapText(ctx, s, maxW) {
@@ -167,7 +167,7 @@ function drawGoose(ctx, p, X, Y, S = 1) {
   const rp = p.runPhase || 0;
   const bob = moving ? -Math.abs(Math.sin(rp)) * 3.5 : Math.sin(t * 2.4) * 1;
   let aa = p.aim; if (f < 0) aa = Math.PI - aa; aa = Math.atan2(Math.sin(aa), Math.cos(aa)); aa = clamp(aa, -1.55, 1.55);
-  ctx.rotate(p.dashT > 0 ? 0.28 : moving ? 0.07 * Math.sign(p.vx * f) : 0);
+  ctx.rotate(p.dashT > 0 ? 0.28 : (p.mLean || 0) + (moving ? 0.07 * Math.sign(p.vx * f) : 0));
 
   if (p.glide || p.flapT > 0) {
     const fl = p.flapT > 0 ? Math.sin(p.flapT * 28) * 0.75 : Math.sin(t * 5) * 0.1;
@@ -189,20 +189,20 @@ function drawGoose(ctx, p, X, Y, S = 1) {
     shp(ctx, [[fx - 5, fy - 2], [fx + 13, fy - 1], [fx + 14, fy + 2], [fx - 6, fy + 2]], C.beak, { seed: front ? 73 : 74, lw: 2.5, j: 0.3 });
   };
   leg(-4, lb, false);
-  // chainsword arm (resting, behind body)
-  const swinging = p.meleeT > 0;
-  let sa = -2.45 + Math.sin(t * 2) * 0.04;
-  if (swinging) {
-    const k = 1 - p.meleeT / 0.24, e = 1 - Math.pow(1 - k, 3);
-    sa = p.meleeStep === 1 ? lerp(1.3, -1.9, e) : lerp(-2.2, 1.4, e);
-  }
-  const drawSword = () => {
-    ctx.save(); ctx.translate(-3, -40 + bob); ctx.rotate(sa);
-    limb(ctx, [[0, 0], [13, 0]], 8, C.armourS, 75);
-    ctx.translate(16, 0); drawChainsword(ctx, p.anim * (swinging ? 4 : 0.3));
+  // melee arm (resting behind the body unless mid-swing)
+  const mk = p.melee || 'chainsword', mActive = !!p.mActive;
+  const sa = p.swordA !== undefined ? p.swordA : MELEE[mk].rest + Math.sin(t * 2) * 0.04;
+  const sext = p.swordExt || 0;
+  const drawMeleeArm = () => {
+    ctx.save(); ctx.translate(mActive ? 2 : -2, -41 + bob); ctx.rotate(sa);
+    limb(ctx, [[0, 0], [13 + sext, 0]], 8, mActive ? C.armour : C.armourS, 75);
+    ctx.translate(16 + sext, 0);
+    if (mActive && (p.mDir || 0) > 0) ctx.scale(1, -1);
+    drawMeleeWeapon(ctx, mk, p.anim * (mActive ? 5 : 0.4), mActive);
+    circ(ctx, 0, 0, 6, C.armourS, 2.6);
     ctx.restore();
   };
-  if (!swinging) drawSword();
+  if (!mActive) drawMeleeArm();
   // torso
   cel(ctx, [[-15, -49 + bob], [8, -51 + bob], [17, -39 + bob], [15, -22 + bob], [5, -16], [-12, -17], [-18, -33 + bob]], C.armour, C.armourS, { seed: 11, smooth: true });
   drawGooseSkull(ctx, 2, -35 + bob, 0.55, C.gold, C.goldS);
@@ -223,22 +223,14 @@ function drawGoose(ctx, p, X, Y, S = 1) {
   cel(ctx, ePts(4, -48 + bob, 10, 5, 8), C.gold, C.goldS, { seed: 15, smooth: true, lw: 2.8 });
   drawGooseHead(ctx, hx, hy, honk);
   // gun arm + pauldron
-  ctx.save(); ctx.translate(1, -40 + bob); ctx.rotate(aa);
+  if (mActive) aa = lerp(aa, 1.15, 0.8);
+  ctx.save(); ctx.translate(1, -40 + bob); ctx.rotate(aa); ctx.translate(-(p.recoil || 0) * 10, 0);
   limb(ctx, [[0, 0], [12, 1]], 9, C.armour, 16);
-  drawBolter(ctx, p.muzzle);
+  drawGun(ctx, p.ranged || 'bolter', p);
   ctx.restore();
   cel(ctx, ePts(-6, -45 + bob, 12, 9, 10, -0.25), C.armour, C.armourS, { seed: 17, smooth: true });
   ctx.beginPath(); ctx.ellipse(-6, -45 + bob, 7.5, 5.5, -0.25, 0, TAU); ctx.lineWidth = 2.4; ctx.strokeStyle = colr(C.gold); ctx.stroke();
-  if (swinging) {
-    // swoosh
-    const k = 1 - p.meleeT / 0.24;
-    ctx.save(); ctx.translate(-3, -40 + bob);
-    const a0 = p.meleeStep === 1 ? 1.3 : -2.2, a1 = sa;
-    ctx.beginPath(); ctx.arc(0, 0, 74, Math.min(a0, a1), Math.max(a0, a1)); ctx.arc(0, 0, 46, Math.max(a0, a1), Math.min(a0, a1), true); ctx.closePath();
-    ctx.fillStyle = `rgba(255,240,200,${0.55 * (1 - k)})`; ctx.fill();
-    ctx.restore();
-    drawSword();
-  }
+  if (mActive) { drawSmear(ctx, p, bob); drawMeleeArm(); }
   ART.flash = false;
   ctx.restore();
 }
