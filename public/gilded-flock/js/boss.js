@@ -582,7 +582,6 @@ class Heron extends BossBase {
   choose() {
     const p = G.player, close = Math.abs(p.cx - this.cx) < 230;
     let opts = close ? ['sweep', 'sweep', 'vanish'] : ['pillars', 'hex', 'vanish'];
-    if (this.phase >= 2 && G.enemies.filter((e) => !e.dead).length < 2) opts.push('summon');
     if (this.phase >= 3) opts.push('pillars');
     opts = opts.filter((o) => o !== this.last); const a = pick(opts); this.last = a;
     if (a === 'sweep') { this.state = 'sweepWind'; this.st = 0.65; this.face = p.cx > this.cx ? 1 : -1; }
