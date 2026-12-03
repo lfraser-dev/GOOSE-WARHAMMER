@@ -14,7 +14,7 @@ const RANGED = {
   plasma: { name: 'Plasma Incinerator', desc: 'Hurls searing orbs of blue sun-fire that burst on impact. Runs very hot.', unlock: 15, stats: [6, 4, 2], perk: 'Orbs punch through a heretic before bursting.' },
   organ: { name: 'Volley Organ', desc: 'Five brass pipes sing at once, a fan of blessed bolts.', unlock: 17, stats: [4, 3, 3], perk: 'Seven pipes. Seven bolts.' },
   bell: { name: 'Bell of Judgement', desc: 'Each toll sends out a crushing shockwave that hurls heretics away and shatters their shots.', unlock: 19, stats: [4, 3, 2], perk: 'The toll rings twice.' },
-  sunburst: { name: 'Sunburst Cannon', desc: 'A captive star. Burns through everything, then detonates.', unlock: 13, stats: [5, 4, 1], perk: 'The star splits into four on detonation.' },
+  melta: { name: 'Meltagun', desc: 'A short, shrieking heat-ray. Turns armour, shields and heretics to slag at close range.', unlock: 13, stats: [6, 2, 2], perk: 'The ray reaches twice as far.' },
 };
 const UP_COST = [120, 240, 400];
 function upLevel(key) { return (Save.d.upg && Save.d.upg[key]) || 0; }
@@ -77,11 +77,12 @@ const MELEE = {
       { dur: 0.7, t0: 0.12, t1: 0.56, from: 1.0, wind: 1.4, to: -5.0, box: [-150, -120, 300, 126], dmg: 2.5, multi: 0.12, final: 4, kx: 480, ky: -300, lunge: 20, hs: 0.03, shake: 3, heavy: true, spin: true },
     ],
   },
-  scythe: {
-    name: "Reaper's Warscythe", desc: 'A great curved reap that drags heretics in, then a rising harvest that hurls them skyward.', unlock: 12, rest: -1.9, reach: [56, 128], stats: [5, 5, 2],
+  powerfist: {
+    name: 'Power Fist', desc: 'A crackling armoured gauntlet. A crushing jab, a skyward haymaker, then a ground-shaking pound.', unlock: 12, rest: 0.55, reach: [6, 70], stats: [6, 2, 3],
     steps: [
-      { dur: 0.5, t0: 0.18, t1: 0.3, from: -1.6, wind: -2.7, to: 1.3, box: [-30, -120, 170, 126], dmg: 6, kx: -320, ky: -120, lunge: 120, hs: 0.06, shake: 7 },
-      { dur: 0.5, t0: 0.14, t1: 0.26, from: 1.2, wind: 1.6, to: -1.7, box: [-20, -150, 160, 156], dmg: 7, kx: 260, ky: -700, lunge: 100, hs: 0.07, shake: 8 },
+      { dur: 0.34, t0: 0.1, t1: 0.18, from: 0.4, wind: 0.6, to: 0.05, ext: 26, box: [0, -76, 110, 52], dmg: 7, kx: 640, ky: -200, lunge: 360, hs: 0.08, shake: 8, thrust: true, heavy: true, zap: true },
+      { dur: 0.42, t0: 0.12, t1: 0.22, from: 0.9, wind: 1.4, to: -1.3, box: [-6, -130, 104, 136], dmg: 8, kx: 220, ky: -760, lunge: 140, hs: 0.09, shake: 9, heavy: true, zap: true },
+      { dur: 0.66, t0: 0.28, t1: 0.36, from: -1.2, wind: -2.6, to: 1.4, box: [-10, -110, 120, 116], dmg: 10, kx: 520, ky: -420, lunge: 80, hs: 0.12, shake: 14, heavy: true, slam: { r: 150, dmg: 9 } },
     ],
   },
   eviscerator: {
@@ -244,6 +245,20 @@ class Shot {
     if (solidPx(this.x, this.y)) { for (let i = 0; i < (big ? 3 : 1); i++) gib(this.x - sgn(this.vx) * 6, this.y, 'stone', { size: rand(2, 4), life: 0.8, vx: -sgn(this.vx) * rand(80, 260), vy: rand(-300, -100) }); }
     if (big) { smoke(this.x, this.y, 3, 12); P({ kind: 'light', x: this.x, y: this.y, life: 0.1, size: 110, col: 'rgba(255,190,90,0.7)' }); P({ kind: 'ring', x: this.x, y: this.y, life: 0.2, size: 34, col: '#ffe2a0' }); Sfx.pop(); }
   }
+}
+function fireMelta(p, a, dmg, range) {
+  const sh = p.shoulder();
+  let x = sh.x + Math.cos(a) * 88, y = sh.y + Math.sin(a) * 88;
+  const x0 = x, y0 = y, hit = new Set();
+  for (let d = 0; d < range; d += 8) {
+    x += Math.cos(a) * 8; y += Math.sin(a) * 8;
+    if (solidPx(x, y)) { const c = tilePx(x, y); if (c === 'C' || c === 'B') { const pr = World.props.get(Math.floor(x / TS) + ',' + Math.floor(y / TS)); if (pr) damageProp(pr, 4); } fire(x, y, 6, 8, 16); sparks(x, y, 10, '#ffb040', 380); break; }
+    for (const e of G.enemies) if (!e.dead && e.spawnT <= 0 && !hit.has(e.id) && ptInRect(x, y, e, 16)) { hit.add(e.id); e.hurt(dmg * (1.15 - d / range * 0.4), Math.cos(a) * 340, -160, 'burn'); e.burn = Math.max(e.burn || 0, 1.2); fire(x, y, 6, 8, 16); }
+    if (G.boss && G.boss.alive() && !hit.has('boss') && G.boss.hit(x, y)) { hit.add('boss'); G.boss.hurt(dmg); fire(x, y, 8, 10, 20); }
+    for (const s of G.eshots) if (!s.dead && s.owner !== 'p' && dist(s.x, s.y, x, y) < (s.r || 8) + 10) { if (s.burst) s.burst(); else s.dead = true; }
+  }
+  G.fx.push({ type: 'melta', x0, y0, x1: x, y1: y, t: 0, max: 0.2 });
+  P({ kind: 'light', x: (x0 + x) / 2, y: (y0 + y) / 2, life: 0.18, size: 260, col: 'rgba(255,150,60,0.85)' });
 }
 function fireBeam(p, a, power) {
   const sh = p.shoulder(), dmg = 3 + 12 * power;

@@ -1,7 +1,7 @@
 'use strict';
 // Weapons, new heretics, minibosses, the Black Swan and the exit gate.
 
-const SMEAR_COL = { chainsword: [255, 236, 190], hammer: [190, 228, 255], halberd: [255, 220, 150], talons: [255, 250, 230], greataxe: [255, 170, 150], sabre: [170, 225, 255], flail: [255, 210, 140], scythe: [200, 160, 255], eviscerator: [255, 200, 170], glaive: [255, 140, 120] };
+const SMEAR_COL = { chainsword: [255, 236, 190], hammer: [190, 228, 255], halberd: [255, 220, 150], talons: [255, 250, 230], greataxe: [255, 170, 150], sabre: [170, 225, 255], flail: [255, 210, 140], powerfist: [160, 210, 255], eviscerator: [255, 200, 170], glaive: [255, 140, 120] };
 function drawSmear(ctx, p, bob) {
   const tr = p.trail; if (!tr || tr.length < 2) return;
   const def = MELEE[p.melee || 'chainsword'], [r0, r1] = def.reach, c = SMEAR_COL[p.melee || 'chainsword'];
