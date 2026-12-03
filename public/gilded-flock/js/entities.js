@@ -5,7 +5,9 @@ const G = {
   texts: [], fx: [], arenas: [], boss: null, bossArena: null, exits: [],
   cam: { x: 0, y: 0 }, camLock: null, shakeAmt: 0, time: 0, freeze: 0, slow: 1, flash: 0, flashCol: '#fff',
   stats: { kills: 0, deaths: 0, time: 0, score: 0, bestCombo: 0 }, combo: 0, comboT: 0, checkpoint: null, bannerObj: null,
-  addShake(a) { this.shakeAmt = Math.min(26, Math.max(this.shakeAmt, a)); },
+  kickX: 0, kickY: 0,
+  kick(a, m) { if (typeof Opts !== 'undefined' && !Opts.d.shake) m *= 0.2; this.kickX -= Math.cos(a) * m; this.kickY -= Math.sin(a) * m; },
+  addShake(a) { if (typeof Opts !== 'undefined' && !Opts.d.shake) a *= 0.15; this.shakeAmt = Math.min(26, Math.max(this.shakeAmt, a)); },
   text(x, y, s, col = '#fff', size = 26, o = {}) { this.texts.push({ x, y, s, col, size, t: 0, max: o.max || 1.1, vy: o.vy === undefined ? -60 : o.vy, rot: o.rot || rand(-0.12, 0.12), font: o.font || F_HUD }); },
   banner(title, sub, dur = 3.2) { this.bannerObj = { title, sub, t: 0, max: dur }; },
 };
@@ -71,7 +73,7 @@ function updateParts(dt) {
 
 // ---------- the Penitent Goose ----------
 class Player {
-  constructor(x, y, lo = {}) { this.w = 28; this.h = 54; this.maxHp = 8; this.hp = 8; this.zeal = 0; this.ranged = lo.ranged || 'bolter'; this.melee = lo.melee || 'chainsword'; this.spawn(x, y); }
+  constructor(x, y, lo = {}) { this.w = 30; this.h = 60; this.maxHp = 8; this.hp = 8; this.zeal = 0; this.ranged = lo.ranged || 'bolter'; this.melee = lo.melee || 'chainsword'; this.spawn(x, y); }
   spawn(x, y) {
     Object.assign(this, {
       x: x - this.w / 2, y: y - this.h, vx: 0, vy: 0, face: 1, onGround: false, coyote: 0, jumpBuf: 0, flaps: 1, glide: false, flapT: 0,
@@ -84,8 +86,8 @@ class Player {
   }
   get cx() { return this.x + this.w / 2; }
   get cy() { return this.y + this.h / 2; }
-  shoulder() { return { x: this.cx + this.face * 1, y: this.y + this.h - 40 }; }
-  head() { return { x: this.cx + this.face * 18, y: this.y + this.h - 74 }; }
+  shoulder() { return { x: this.cx + this.face * 6, y: this.y + this.h - 39 }; }
+  head() { return { x: this.cx + this.face * 21, y: this.y + this.h - 86 }; }
   update(dt) {
     const I = Input;
     this.anim += dt;
@@ -162,7 +164,7 @@ class Player {
       if (trig && !this.overheat) {
         this.charge = Math.min(1, this.charge + dt / 0.85); this.coolDelay = 0.3;
         this.chargeSnd -= dt; if (this.chargeSnd <= 0) { this.chargeSnd = 0.1; Sfx.charge(this.charge); }
-        if (Math.random() < this.charge) { const sh2 = this.shoulder(), a2 = this.aim; P({ kind: 'spark', x: sh2.x + Math.cos(a2) * 74 + rand(-12, 12), y: sh2.y + Math.sin(a2) * 74 + rand(-12, 12), vx: rand(-60, 60), vy: rand(-60, 60), life: 0.15, size: 2, col: '#bfe8ff', add: true }); }
+        if (Math.random() < this.charge) { const sh2 = this.shoulder(), a2 = this.aim; P({ kind: 'spark', x: sh2.x + Math.cos(a2) * 96 + rand(-12, 12), y: sh2.y + Math.sin(a2) * 96 + rand(-12, 12), vx: rand(-60, 60), vy: rand(-60, 60), life: 0.15, size: 2, col: '#bfe8ff', add: true }); }
       } else if (this.charge > 0) { if (this.charge > 0.12) this.fireLance(); this.charge = 0; }
     } else {
       if (W === 'gatling') { this.spin = trig && !this.overheat ? Math.min(1, this.spin + dt * 1.1) : Math.max(0, this.spin - dt * 1.4); this.spinPhase += this.spin * dt * 30; }
@@ -225,18 +227,19 @@ class Player {
     this.coolDelay = 0.35;
     if (this.heat >= 1) { this.heat = 1; this.overheat = true; Sfx.overheat(); G.text(this.cx, this.y - 30, 'OVERHEAT!', '#ff8a3a', 24); smoke(this.cx, this.y, 6); }
     const a = this.aim, dm = rage ? 1.5 : 1;
-    let mx = sh.x + Math.cos(a) * 62, my = sh.y + Math.sin(a) * 62;
+    let mx = sh.x + Math.cos(a) * 82, my = sh.y + Math.sin(a) * 82;
     if (!los(sh.x, sh.y, mx, my)) { mx = sh.x; my = sh.y; }
+    const flash = (size, n = 1) => { P({ kind: 'flash', x: mx, y: my, a, life: 0.06, size, add: true }); smoke(mx + Math.cos(a) * 10, my + Math.sin(a) * 10, n, 9, 'rgba(130,120,110,'); };
     const shell = () => P({ kind: 'gib', gib: 'shell', x: sh.x, y: sh.y, vx: -this.face * rand(80, 180), vy: rand(-320, -200), life: 1.2, rot: 0, vr: rand(-20, 20), grav: 1500, bounce: 0.4 });
     switch (W) {
       case 'scatter':
         for (let i = 0; i < 7; i++) G.shots.push(new Shot('pellet', mx, my, a + rand(-0.26, 0.26), { speed: rand(950, 1300), dmg: 1.3 * dm }));
         this.vx -= Math.cos(a) * 300; if (!this.onGround) this.vy -= Math.sin(a) * 260;
-        this.muzzle = 0.08; this.recoil = 1; Sfx.blunder(); G.addShake(6); smoke(mx, my, 5, 12); shell(); shell();
+        this.muzzle = 0.08; this.recoil = 1; Sfx.blunder(); G.addShake(7); G.kick(a, 18); flash(95, 4); smoke(mx, my, 5, 14); shell(); shell();
         break;
       case 'flamer':
-        G.shots.push(new Shot('flame', mx, my, a + rand(-0.12, 0.12), { speed: rand(560, 700), dmg: 0.4 * dm }));
-        this.recoil = 0.15; this.flameSnd -= 0.035; if (this.flameSnd <= 0) { this.flameSnd = 0.1; Sfx.flame(); }
+        G.shots.push(new Shot('flame', mx, my, a + rand(-0.1, 0.1), { speed: rand(700, 860), dmg: 0.45 * dm }));
+        this.recoil = 0.15; G.kick(a, 1.2); this.flameSnd -= 0.035; if (this.flameSnd <= 0) { this.flameSnd = 0.1; Sfx.flame(); }
         break;
       case 'rocket':
         G.shots.push(new Shot('rocket', mx, my, a, { dmg: 3 * dm }));
@@ -245,20 +248,20 @@ class Player {
         break;
       case 'gatling':
         G.shots.push(new Shot('slug', mx, my, a + rand(-0.07, 0.07), { dmg: dm }));
-        this.vx -= Math.cos(a) * 12; this.muzzle = 0.04; this.recoil = 0.35; Sfx.gat(); G.addShake(1.1); shell();
+        this.vx -= Math.cos(a) * 12; this.muzzle = 0.04; this.recoil = 0.35; Sfx.gat(); G.addShake(1.6); G.kick(a, 3.5); flash(48); shell();
         break;
       default:
         G.shots.push(new Shot('bolt', mx, my, a + rand(-0.035, 0.035), { dmg: rage ? 3 : 2 }));
-        this.vx -= Math.cos(a) * 40; this.muzzle = 0.06; this.recoil = 0.6; Sfx.shot(); G.addShake(1.6); shell();
+        this.vx -= Math.cos(a) * 50; this.muzzle = 0.06; this.recoil = 0.7; Sfx.shot(); G.addShake(2.4); G.kick(a, 7); flash(62, 1); shell();
     }
-    if (W !== 'flamer') P({ kind: 'light', x: mx, y: my, life: 0.06, size: 90, col: 'rgba(255,200,100,0.6)' });
+    if (W !== 'flamer') P({ kind: 'light', x: mx, y: my, life: 0.07, size: W === 'scatter' ? 220 : 140, col: 'rgba(255,200,100,0.7)' });
   }
   fireLance() {
     const pw = this.charge;
     fireBeam(this, this.aim, pw);
     if (this.rage <= 0) this.heat += 0.32 * pw;
     if (this.heat >= 1) { this.heat = 1; this.overheat = true; Sfx.overheat(); }
-    this.coolDelay = 0.4; this.muzzle = 0.1; this.recoil = 1; Sfx.zap(pw);
+    this.coolDelay = 0.4; this.muzzle = 0.1; this.recoil = 1; Sfx.zap(pw); G.kick(this.aim, 8 + pw * 14);
   }
   startMelee(i) {
     const W = MELEE[this.melee];
@@ -309,7 +312,7 @@ class Player {
       this.meleeHit.add('boss'); any = true; G.boss.hurt(dmg * rage * (s.heavy ? 1.2 : 1));
       sparks(hb.x + hb.w / 2, hb.y + hb.h / 2, light ? 3 : 9);
     }
-    if (any) { G.freeze = Math.max(G.freeze, s.hs * (light ? 0.5 : 1)); G.addShake(light ? 1.5 : s.shake); if (light) Sfx.grind(); else Sfx.meleeHit(s.heavy); }
+    if (any) { G.kick(this.face > 0 ? Math.PI : 0, light ? 2 : s.heavy ? 14 : 7); G.freeze = Math.max(G.freeze, s.hs * (light ? 0.5 : 1)); G.addShake(light ? 1.5 : s.shake); if (light) Sfx.grind(); else Sfx.meleeHit(s.heavy); }
     for (const pr of World.props.values()) {
       const key = 'p' + pr.tx + ',' + pr.ty;
       if (!this.meleeHit.has(key) && overlap(hb, { x: pr.tx * TS, y: pr.ty * TS + pr.py, w: TS, h: TS })) { this.meleeHit.add(key); damageProp(pr, s.heavy ? 3 : 2); }

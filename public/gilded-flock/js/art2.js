@@ -11,7 +11,7 @@ function drawGun(ctx, kind, p) {
       cel(ctx, [[33, -7], [52, -13], [56, 7], [33, 2]], C.brass, C.brassS, { seed: 203 });
       ctx.beginPath(); ctx.ellipse(55, -3, 3, 9.5, 0, 0, TAU); ctx.fillStyle = INK; ctx.fill();
       line(ctx, [[12, -8], [32, -8]], 2.4, colr(C.gold), 204, 0.3);
-      circ(ctx, 9, 0, 7, C.armour, 3);
+      circ(ctx, 9, 0, 5.6, C.armour, 3);
       if (mz > 0) { star(ctx, 70, -3, 40 * (mz / 0.08 + 0.3), 12, 9, ART.boil, '#ffe27a'); star(ctx, 66, -3, 18, 7, 7, ART.boil + 0.4, '#fff'); }
       break;
     case 'flamer': {
@@ -19,7 +19,7 @@ function drawGun(ctx, kind, p) {
       line(ctx, [[12, 10], [24, 10]], 2.5, '#e8b630', 212, 0.2);
       cel(ctx, [[6, -6], [40, -6], [40, 3], [6, 3]], C.gun, C.gunS, { seed: 213, lw: 2.8 });
       cel(ctx, [[40, -4.5], [58, -3.5], [58, 0.5], [40, 1.5]], C.steel, C.steelS, { seed: 214, lw: 2.4, j: 0.3 });
-      circ(ctx, 9, 0, 7, C.armour, 3);
+      circ(ctx, 9, 0, 5.6, C.armour, 3);
       const fl = 4 + Math.sin(p.anim * 40) * 1.5;
       star(ctx, 62, -1.5, fl, 2, 5, p.anim * 9, '#7ac8ff');
       star(ctx, 62, -1.5, fl * 0.5, 1, 5, p.anim * 9, '#ffe27a');
@@ -32,7 +32,7 @@ function drawGun(ctx, kind, p) {
       ctx.beginPath(); ctx.ellipse(48, -7.5, 3, 8.5, 0, 0, TAU); ctx.fillStyle = INK; ctx.fill();
       if ((p.shootCd || 0) <= 0.15) shp(ctx, [[48, -13], [60, -7.5], [48, -2]], '#c42a20', { seed: 224, lw: 2.4, j: 0.2 });
       cel(ctx, [[8, 1], [15, 1], [14, 11], [9, 11]], C.gun, C.gunS, { seed: 225, lw: 2.4 });
-      circ(ctx, 11, 4, 6.5, C.armour, 3);
+      circ(ctx, 11, 4, 5.6, C.armour, 3);
       if (mz > 0) { smokeStar(ctx, -14, -7, mz); star(ctx, 64, -7, 20, 6, 7, ART.boil, '#ffd36a'); }
       break;
     case 'lance': {
@@ -43,7 +43,7 @@ function drawGun(ctx, kind, p) {
         const on = ch > i / 3;
         circ(ctx, 20 + i * 11, -3, 4.5, on ? '#bfe8ff' : '#3a5a7a', 2.2);
       }
-      circ(ctx, 9, 0, 7, C.armour, 3);
+      circ(ctx, 9, 0, 5.6, C.armour, 3);
       if (ch > 0.02) { star(ctx, 73, -3, 4 + ch * 12, 2 + ch * 3, 6, p.anim * 12, '#bfe8ff'); circ(ctx, 73, -3, 2 + ch * 4, '#fff', 0); }
       if (mz > 0) star(ctx, 74, -3, 26, 8, 6, ART.boil, '#dff4ff');
       break;
@@ -61,7 +61,7 @@ function drawGun(ctx, kind, p) {
       ctx.restore();
       ctx.lineWidth = 3; ctx.strokeStyle = INK; ctx.strokeRect(27, -11, 32, 17);
       cel(ctx, [[57, -12], [62, -12], [62, 7], [57, 7]], C.gold, C.goldS, { seed: 243, lw: 2.4, j: 0.2 });
-      circ(ctx, 9, 0, 7, C.armour, 3);
+      circ(ctx, 9, 0, 5.6, C.armour, 3);
       if (mz > 0) star(ctx, 68, -2, 18, 5, 6, ART.boil, '#ffd36a');
       break;
     }

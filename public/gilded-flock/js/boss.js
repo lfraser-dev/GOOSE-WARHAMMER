@@ -2,7 +2,7 @@
 // MOR'KRUMB, THE LEAVENED ONE: Daemon-Crust of the Ninefold Bakery.
 class Krumb {
   constructor(A) {
-    this.A = A; this.name = 'Mor\u2019Krumb, the Leavened One'; this.col = ['#d060e0', '#6a1a7a']; this.x = A.spawnX * TS; this.y = -260; this.ty = A.spawnY;
+    this.A = A; this.name = 'Mor\u2019Krumb, the Leavened One'; this.sub = 'Daemon-Crust of the Ninefold Bakery'; this.col = ['#d060e0', '#6a1a7a']; this.x = A.spawnX * TS; this.y = -260; this.ty = A.spawnY;
     this.rx = 128; this.ry = 92; this.hp = this.maxHp = 520;
     this.state = 'intro'; this.st = 3.2; this.t = 0; this.flash = 0; this.stagger = 0; this.mouth = 0; this.look = 0;
     this.atkCd = 1.2; this.vx = 0; this.vy = 0; this.dead = false; this.deathT = 0; this.last = ''; this.phase = 1; this.phaseShown = 1;
@@ -35,7 +35,7 @@ class Krumb {
     const f = this.hp / this.maxHp;
     this.phase = f > 0.6 ? 1 : f > 0.3 ? 2 : 3;
     if (this.alive() && this.phase > this.phaseShown && this.state !== 'slamFall') {
-      this.phaseShown = this.phase; this.state = 'roar'; this.st = 1.3; Sfx.roar(); G.addShake(12);
+      this.phaseShown = this.phase; this.state = 'roar'; this.st = 1.3; Sfx.roar(); G.addShake(16); bossPhaseFx(this.x, this.y);
       G.text(this.x, this.y - this.ry - 40, this.phase === 2 ? 'THE CRUST CRACKS!' : 'IT RISES AGAIN!', '#e07aff', 40, { font: F_TITLE, max: 1.6 });
     }
     switch (this.state) {
@@ -172,6 +172,12 @@ class Krumb {
   }
 }
 
+function bossPhaseFx(x, y) {
+  G.flash = 0.45; G.flashCol = '#fff0e0'; G.slow = 0.35; G.freeze = Math.max(G.freeze, 0.12);
+  G.fx.push({ type: 'phase', x, y, t: 0, max: 0.8 });
+  for (const s of G.eshots) if (s.owner !== 'p') s.dead = true;
+  sparks(x, y, 30, '#e07aff', 700);
+}
 // ---------- shared boss behaviour for the new bosses ----------
 class BossBase {
   constructor(A, hp) {
@@ -200,7 +206,7 @@ class BossBase {
     const f = this.hp / this.maxHp;
     this.phase = f > t2 ? 1 : f > t3 ? 2 : 3;
     if (this.alive() && this.phase > this.phaseShown) {
-      this.phaseShown = this.phase; Sfx.roar(); G.addShake(12);
+      this.phaseShown = this.phase; Sfx.roar(); G.addShake(16); bossPhaseFx(this.cx, this.cy);
       G.text(this.cx, this.y - 50, msgs[this.phase - 2], '#ff5a3a', 38, { font: F_TITLE, max: 1.6 });
       this.onPhase && this.onPhase(this.phase);
     }
@@ -232,7 +238,7 @@ class BossBase {
 // ---------- ABBESS SWANHILDE, the Cleaver Abbess (miniboss) ----------
 class Abbess extends BossBase {
   constructor(A) {
-    super(A, 280); this.name = 'Abbess Swanhilde'; this.col = ['#e0e0e0', '#5a5a64'];
+    super(A, 280); this.name = 'Abbess Swanhilde'; this.sub = 'The Cleaver Abbess'; this.col = ['#e0e0e0', '#5a5a64'];
     this.w = 50; this.h = 104; this.x = A.spawnX * TS - 25; this.y = -200; this.face = -1; this.pose = 'idle'; this.onGround = false;
     this.st = 1.6;
   }
@@ -298,14 +304,14 @@ class Abbess extends BossBase {
     const a = pick(opts); this.last = a;
     if (a === 'dash') { this.state = 'dashWind'; this.st = 0.55; this.combo = this.phase === 2 ? 2 : 0; G.text(this.cx, this.y - 20, '!', '#ff5a3a', 44, { max: 0.5 }); }
     if (a === 'throw') { this.state = 'throw'; this.st = 0.9; this.thrown = false; }
-    if (a === 'leap') { const p = G.player; this.state = 'leap'; this.vy = -1250; this.vx = clamp((p.cx - this.cx) / 0.95, -700, 700); Sfx.jump(); }
+    if (a === 'leap') { const p = G.player; this.state = 'leap'; this.vy = -1250; this.vx = clamp((p.cx - this.cx) / 0.95, -700, 700); this.leapX = clamp(this.cx + this.vx * 0.96, this.left() + 25, this.right() + 25); Sfx.jump(); }
   }
 }
 
 // ---------- THE COO-TTLE WALKER (miniboss) ----------
 class Walker extends BossBase {
   constructor(A) {
-    super(A, 380); this.name = 'The Coo-ttle Walker'; this.col = ['#e0a050', '#7a4a1a'];
+    super(A, 380); this.name = 'The Coo-ttle Walker'; this.sub = 'Piloted by Field-Marshal Coo'; this.col = ['#e0a050', '#7a4a1a'];
     this.w = 150; this.h = 200; this.x = A.spawnX * TS - 75; this.y = A.floorY - this.h; this.face = -1; this.walkPh = 0; this.aimA = Math.PI; this.muzzle = 0; this.gmuzzle = 0; this.spin = 0;
     this.state = 'intro'; this.st = 2.2; this.xFrom = A.x1 * TS + 100; this.xTo = this.x; this.x = this.xFrom;
   }
@@ -342,7 +348,7 @@ class Walker extends BossBase {
           if (this.shots-- <= 0) { this.state = 'idle'; this.atkCd = 1.2; break; }
           this.st = 0.5;
           const mx = this.cx + this.face * 130, my = this.y + 40, dx = p.cx - mx, tFlight = clamp(Math.abs(dx) / 500, 0.6, 1.3);
-          G.eshots.push(new EShot('shell', mx, my, 0, 0, { vx: dx / tFlight, vy: (p.cy - my - 0.5 * 850 * tFlight * tFlight) / tFlight }));
+          G.eshots.push(new EShot('shell', mx, my, 0, 0, { vx: dx / tFlight, vy: (p.cy - my - 0.5 * 850 * tFlight * tFlight) / tFlight, tx: p.cx, ty: groundBelow(p.cx) }));
           this.muzzle = 0.1; Sfx.boom(0.5); G.addShake(5); smoke(mx, my, 5, 16);
         }
         break;
@@ -392,7 +398,7 @@ class Walker extends BossBase {
 // ---------- LORD CYGNAR, THE BLACK SWAN (final boss) ----------
 class BlackSwan extends BossBase {
   constructor(A) {
-    super(A, 950); this.name = 'Lord Cygnar, the Black Swan'; this.col = ['#b04ad0', '#3a0a4a'];
+    super(A, 950); this.name = 'Lord Cygnar, the Black Swan'; this.sub = 'King of the Heretic Flock'; this.col = ['#b04ad0', '#3a0a4a'];
     this.w = 160; this.h = 130; this.x = A.spawnX * TS; this.y = -300; this.ty = 9.2 * TS; this.st = 3.4; this.face = -1;
   }
   box() { return { x: this.x - 70, y: this.y - 52, w: 140, h: 104 }; }
