@@ -221,7 +221,7 @@ class Player {
   }
   fire() {
     const rage = this.rage > 0, W = this.ranged, sh = this.shoulder();
-    const spec = { bolter: [0.135, 0.085], pistols: [0.085, 0.04], scatter: [0.55, 0.2], flamer: [0.035, 0.02], mortar: [0.7, 0.26], arbalest: [0.62, 0.24], gatling: [lerp(0.13, 0.036, this.spin), 0.013], tesla: [0.24, 0.12], swarm: [0.6, 0.22], saw: [0.42, 0.16], sunburst: [0.85, 0.32], plasma: [0.5, 0.3], organ: [0.55, 0.2], bell: [0.8, 0.22] }[W];
+    const spec = { bolter: [0.135, 0.085], pistols: [0.085, 0.04], scatter: [0.55, 0.2], flamer: [0.035, 0.02], mortar: [0.7, 0.26], arbalest: [0.62, 0.24], gatling: [lerp(0.13, 0.036, this.spin), 0.013], tesla: [0.24, 0.12], swarm: [0.6, 0.22], saw: [0.42, 0.16], melta: [0.7, 0.3], plasma: [0.5, 0.3], organ: [0.55, 0.2], bell: [0.8, 0.22] }[W];
     const up = upLevel(W), perk = up >= 3, um = 1 + 0.2 * Math.min(up, 2);
     this.shootCd = spec[0] * (rage ? 0.55 : 1) * (1 - 0.05 * Math.min(up, 2));
     if (!rage && !(perk && W === 'gatling' && this.spin > 0.9)) this.heat += spec[1] * (1 - 0.12 * Math.min(up, 2));
@@ -278,10 +278,9 @@ class Player {
         G.shots.push(new Shot('saw', mx, my, a, { dmg: 2.5 * dm, bounces: perk ? 6 : 3 }));
         this.vx -= Math.cos(a) * 60; this.muzzle = 0.05; this.recoil = 0.7; Sfx.sawShot(); G.addShake(2.5); G.kick(a, 6);
         break;
-      case 'sunburst':
-        G.shots.push(new Shot('sun', mx, my, a, { dmg: 3 * dm, split: perk }));
-        this.vx -= Math.cos(a) * 180; this.muzzle = 0.12; this.recoil = 1; Sfx.sunShot(); G.addShake(8); G.kick(a, 18); flash(110, 3);
-        P({ kind: 'light', x: mx, y: my, life: 0.2, size: 320, col: 'rgba(255,230,150,0.9)' });
+      case 'melta':
+        fireMelta(this, a, 9 * dm, perk ? 640 : 330);
+        this.vx -= Math.cos(a) * 160; this.muzzle = 0.12; this.recoil = 1; Sfx.flame(); Sfx.zap(0.7); G.addShake(7); G.kick(a, 16);
         break;
       case 'plasma':
         G.shots.push(new Shot('plasma', mx, my, a, perk ? { dmg: 4 * dm, dm, pierce: true, maxHits: 2 } : { dmg: 4 * dm, dm }));
@@ -308,7 +307,7 @@ class Player {
         G.shots.push(new Shot('bolt', mx, my, a + rand(-0.035, 0.035), { dmg: 2 * dm, splash: perk }));
         this.vx -= Math.cos(a) * 50; this.muzzle = 0.06; this.recoil = 0.7; Sfx.shot(); G.addShake(2.4); G.kick(a, 7); flash(62, 1); shell();
     }
-    if (W !== 'flamer' && W !== 'arbalest' && W !== 'tesla' && W !== 'sunburst' && W !== 'plasma' && W !== 'bell') P({ kind: 'light', x: mx, y: my, life: 0.07, size: W === 'scatter' ? 220 : 140, col: 'rgba(255,200,100,0.7)' });
+    if (W !== 'flamer' && W !== 'arbalest' && W !== 'tesla' && W !== 'melta' && W !== 'plasma' && W !== 'bell') P({ kind: 'light', x: mx, y: my, life: 0.07, size: W === 'scatter' ? 220 : 140, col: 'rgba(255,200,100,0.7)' });
   }
   fireLance() {
     const pw = this.charge;

@@ -22,7 +22,7 @@ function resize() {
   DPR = Math.min(window.devicePixelRatio || 1, 2);
   canvas.width = Math.floor(innerWidth * DPR); canvas.height = Math.floor(innerHeight * DPR);
   S = Math.min(canvas.width / VW, canvas.height / VH);
-  OX = (canvas.width - VW * S) / 2; OY = (canvas.height - VH * S) / 2;
+  OX = Math.floor((canvas.width - VW * S) / 2); OY = Math.floor((canvas.height - VH * S) / 2);
 }
 const toLogical = (cx, cy) => ({ x: (cx * DPR - OX) / S, y: (cy * DPR - OY) / S });
 
@@ -205,14 +205,27 @@ function updateCam(dt) {
 }
 
 // ---------- rendering ----------
+// No clip() here on purpose: clipping to the scaled play area makes Chrome split the clip into two
+// triangles, and pixels along that diagonal seam miss the tint/vignette, showing as pale slivers.
+// Instead the letterbox margins are painted over with solid black bars after the frame is drawn.
 function render() {
   ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
   ctx.fillStyle = '#000'; ctx.fillRect(0, 0, canvas.width, canvas.height);
   ctx.setTransform(S, 0, 0, S, OX, OY);
-  ctx.save(); ctx.beginPath(); ctx.rect(0, 0, VW, VH); ctx.clip();
-  if (Game.state === 'map') { drawMap(); ctx.restore(); return; }
-  if (Game.state === 'armoury') { drawArmoury(); ctx.restore(); return; }
-  if (Game.state === 'title') { drawTitle(); ctx.restore(); return; }
+  ctx.save();
+  renderFrame();
+  ctx.restore();
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over'; ctx.fillStyle = '#000';
+  const w = Math.ceil(VW * S), h = Math.ceil(VH * S);
+  if (OX > 0) { ctx.fillRect(0, 0, OX, canvas.height); ctx.fillRect(OX + w, 0, canvas.width - OX - w, canvas.height); }
+  if (OY > 0) { ctx.fillRect(0, 0, canvas.width, OY); ctx.fillRect(0, OY + h, canvas.width, canvas.height - OY - h); }
+}
+function renderFrame() {
+  if (Game.state === 'map') { drawMap(); return; }
+  if (Game.state === 'armoury') { drawArmoury(); return; }
+  if (Game.state === 'title') { drawTitle(); return; }
   ART.boil = Math.floor(G.time * 9);
   const cx = G.cam.x, cy = G.cam.y;
   drawBackground(cx, cy);
@@ -229,7 +242,7 @@ function render() {
     if (Game.state === 'dead') drawDead();
     if (Game.state === 'clear') drawClear();
   }
-  ctx.restore();
+
 }
 function drawLayer(img, fx, fy, yo, cx, cy) {
   const w = img.width;
@@ -636,6 +649,16 @@ function drawFx(t) {
     } else if (f.type === 'hit') {
       const r = 6 + k * 8;
       for (const [lw, c] of [[5, INK], [2.5, '#ffffff']]) { ctx.beginPath(); ctx.moveTo(f.x - r, f.y - r); ctx.lineTo(f.x - r * 0.4, f.y - r * 0.4); ctx.moveTo(f.x + r, f.y - r); ctx.lineTo(f.x + r * 0.4, f.y - r * 0.4); ctx.moveTo(f.x - r, f.y + r); ctx.lineTo(f.x - r * 0.4, f.y + r * 0.4); ctx.moveTo(f.x + r, f.y + r); ctx.lineTo(f.x + r * 0.4, f.y + r * 0.4); ctx.lineWidth = lw; ctx.strokeStyle = c; ctx.lineCap = 'round'; ctx.stroke(); }
+    } else if (f.type === 'melta') {
+      const w = 26 * (1 - k * 0.7), n = 14, dx = (f.x1 - f.x0) / n, dy = (f.y1 - f.y0) / n, L = Math.hypot(f.x1 - f.x0, f.y1 - f.y0) || 1, px = -(f.y1 - f.y0) / L, py = (f.x1 - f.x0) / L;
+      ctx.save(); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+      ctx.beginPath(); ctx.moveTo(f.x0, f.y0); for (let i = 1; i <= n; i++) { const wob = i < n ? Math.sin(i * 1.7 + G.time * 60) * 5 : 0; ctx.lineTo(f.x0 + dx * i + px * wob, f.y0 + dy * i + py * wob); }
+      ctx.lineWidth = w + 8; ctx.strokeStyle = INK; ctx.stroke();
+      ctx.lineWidth = w; ctx.strokeStyle = '#ff6a1a'; ctx.stroke();
+      ctx.lineWidth = w * 0.55; ctx.strokeStyle = '#ffd36a'; ctx.stroke();
+      ctx.lineWidth = w * 0.2; ctx.strokeStyle = '#ffffff'; ctx.stroke();
+      ctx.globalCompositeOperation = 'lighter'; ctx.lineWidth = w * 3; ctx.strokeStyle = `rgba(255,120,40,${0.35 * (1 - k)})`; ctx.stroke();
+      ctx.restore();
     } else if (f.type === 'beam') {
       const w = f.w * (1 - k);
       ctx.save(); ctx.lineCap = 'round';

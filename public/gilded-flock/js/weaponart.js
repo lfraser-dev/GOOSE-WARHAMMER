@@ -148,18 +148,24 @@ function drawGun(ctx, kind, p) {
       if (mz > 0) flash(ctx, 66, -2, mz, 0.6);
       break;
     }
-    case 'sunburst': {
-      mt(ctx, [[-8, -14], [36, -16], [44, -10], [44, 8], [36, 12], [-8, 10]], 'bone', 371, { lw: 3.2 });
-      for (const x of [4, 16, 28]) line(ctx, [[x, -15], [x, 11]], 3, colr(C.gold), 372 + x, 0.2);
-      mt(ctx, [[42, -14], [58, -16], [62, -10], [62, 8], [58, 12], [42, 10]], 'gold', 373, { lw: 3, rim: 'rgba(255,255,230,0.8)' });
-      // sun emblem
-      const gl = 5 + Math.sin(t * 8) * 1.6;
-      aura(ctx, 52, -2, 34, 'rgba(255,230,140,0.75)');
-      for (let i = 0; i < 8; i++) { const a = (i / 8) * TAU + t * 1.5; shp(ctx, [[52 + Math.cos(a) * 6, -2 + Math.sin(a) * 6], [52 + Math.cos(a + 0.2) * 13, -2 + Math.sin(a + 0.2) * 13], [52 + Math.cos(a + 0.4) * 6, -2 + Math.sin(a + 0.4) * 6]], C.gold, { seed: 374 + i, lw: 1.2, j: 0.1 }); }
-      circ(ctx, 52, -2, gl + 2, '#fff2b0', 2); circ(ctx, 52, -2, gl, '#ffffff', 0);
-      tinySeal(ctx, 14, 10, t, 375);
-      gunGrip(ctx, 376);
-      if (mz > 0) flash(ctx, 72, -2, mz, 1.6, '#fff2b0');
+    case 'melta': {
+      // the classic: stubby receiver, fuel flasks, a flared heat-sink barrel glowing at the mouth
+      mt(ctx, ePts(18, 13, 11, 7, 10), ['#ffb050', '#c8701a', '#6a3008'], 371, { smooth: true, lw: 2.6 });
+      line(ctx, [[10, 13], [26, 13]], 2, colr('#3a2010'), 372, 0.2);
+      mt(ctx, [[-6, -13], [30, -14], [34, -9], [34, 7], [-6, 8]], 'gun', 373, { lw: 3.2, rim: 'rgba(220,220,240,0.35)' });
+      cel(ctx, [[2, -16], [22, -17], [22, -13], [2, -13]], '#b3261e', '#6a120c', { seed: 374, lw: 2, j: 0.2 });
+      drawGooseSkull(ctx, 16, -3, 0.45, C.bone, C.boneS);
+      // finned barrel
+      mt(ctx, [[34, -9], [58, -11], [58, 8], [34, 7]], 'steel', 375, { lw: 2.8 });
+      for (const x of [38, 44, 50]) cel(ctx, [[x, -15], [x + 3.4, -15], [x + 3.4, 12], [x, 12]], '#4a4a52', '#22222a', { seed: 376 + x, lw: 1.6, j: 0.1 });
+      mt(ctx, [[56, -12], [68, -16], [70, 13], [56, 9]], ['#8a8f98', '#4a4f58', '#22262e'], 379, { lw: 3 });
+      const heat = 0.55 + Math.sin(t * 9) * 0.2 + (mz > 0 ? 0.5 : 0);
+      ctx.beginPath(); ctx.ellipse(69, -1.5, 4, 14, 0, 0, TAU); ctx.fillStyle = colr('#1a0a04'); ctx.fill();
+      ctx.beginPath(); ctx.ellipse(69, -1.5, 2.6, 10 * heat, 0, 0, TAU); ctx.fillStyle = colr('#ff8a2a'); ctx.fill();
+      aura(ctx, 69, -2, 26 + heat * 14, `rgba(255,120,40,${0.55 * heat})`);
+      tinySeal(ctx, 4, 8, t, 380);
+      gunGrip(ctx, 381);
+      if (mz > 0 && !ART.flash) { ctx.save(); ctx.globalAlpha = 0.5; circ(ctx, 74, -16, 7, '#8a7a6a', 0); ctx.restore(); }
       break;
     }
     case 'plasma': {
@@ -275,14 +281,21 @@ function drawMeleeWeapon(ctx, kind, rev, active) {
     aura(ctx, 0, 0, 30, 'rgba(255,170,80,0.55)');
     ctx.restore();
     if (!ART.flash) { ctx.save(); ctx.globalAlpha = 0.45; for (let i = 0; i < 3; i++) circ(ctx, 98 - i * 10, -10 - i * 8 - (t * 8) % 8, 5 + i * 3, '#c8b8a8', 0); ctx.restore(); }
-  } else if (kind === 'scythe') {
-    mt(ctx, [[-36, -3.6], [104, -3.6], [104, 3.6], [-36, 3.6]], ['#4a3438', '#2e2024', '#160e10'], 401);
-    for (const x of [-24, 30, 84]) cel(ctx, [[x, -5.4], [x + 5, -5.4], [x + 5, 5.4], [x, 5.4]], C.bone, C.boneS, { seed: 402 + x, lw: 1.6, j: 0.2 });
-    drawGooseSkull(ctx, 96, -2, 0.7, C.bone, C.boneS);
-    gfill(ctx, [[96, -6], [108, -6], [116, -22], [110, -50], [86, -72], [40, -82], [10, -78], [44, -66], [76, -50], [92, -30], [94, -16]], ['#dfe4ee', '#8a90a0', '#3e4250'], 40, -82, 116, -6, { seed: 405, lw: 3.2, rim: 'rgba(255,255,255,0.7)', rdx: 3, rdy: 3 });
-    line(ctx, [[112, -40], [90, -68], [44, -80], [14, -77]], 2.4, colr('#ffffff'), 406, 0.3);
-    drawSigil(ctx, 102, -14, 0.65, '#c0302a', 1.6);
-    aura(ctx, 70, -50, active ? 60 : 0, 'rgba(180,120,255,0.45)');
+  } else if (kind === 'powerfist') {
+    // an armoured gauntlet wreathed in a crackling power field
+    mt(ctx, [[-14, -12], [20, -14], [22, 14], [-14, 12]], 'gun', 421, { lw: 3 });
+    for (const x of [-8, 4]) line(ctx, [[x, -12], [x, 12]], 2.4, colr(C.gold), 422 + x, 0.2);
+    // power cables
+    line(ctx, [[-12, -12], [-4, -20], [14, -18]], 5, INK, 424, 0.3); line(ctx, [[-12, -12], [-4, -20], [14, -18]], 2.6, colr('#3a6aa0'), 425, 0.3);
+    // knuckle housing
+    mt(ctx, [[18, -22], [48, -24], [56, -16], [56, 18], [48, 24], [18, 22]], ['#8a8f98', '#5a5f68', '#2a2e36'], 426, { lw: 3.6, rim: 'rgba(200,230,255,0.6)' });
+    drawSigil(ctx, 34, 0, 0.9, '#b3261e', 2);
+    // four armoured fingers curled into a fist
+    for (let i = 0; i < 4; i++) { const y = -20 + i * 11; mt(ctx, [[54, y], [70, y - 1], [74, y + 4], [70, y + 10], [54, y + 10]], ['#9aa0aa', '#5a5f68', '#2a2e36'], 430 + i, { lw: 2.4 }); line(ctx, [[64, y], [64, y + 9]], 1.4, INK, 434 + i, 0.1); }
+    mt(ctx, [[30, 20], [50, 24], [54, 32], [34, 30]], ['#9aa0aa', '#4a4f58'], 438, { lw: 2.4 }); // thumb
+    // the power field
+    aura(ctx, 60, 0, active ? 66 : 34, 'rgba(120,190,255,0.55)');
+    for (let i = 0; i < (active ? 4 : 2); i++) { const a = hash(ART.boil * 5 + i) * Math.PI * 2, r = active ? 36 : 24; line(ctx, [[60, 0], [60 + Math.cos(a) * r * 0.5 + hash(i + ART.boil) * 6, Math.sin(a) * r * 0.5], [60 + Math.cos(a) * r, Math.sin(a) * r]], 2, '#dff4ff', 439 + i + ART.boil, 2); }
   } else if (kind === 'talons') {
     mt(ctx, [[-10, -11], [14, -12], [16, 12], [-10, 11]], 'gold', 311, { lw: 3 });
     drawGooseSkull(ctx, 2, 0, 0.42, C.white, C.whiteS);
