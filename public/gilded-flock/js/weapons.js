@@ -1,15 +1,23 @@
 'use strict';
 // The Armoury. "unlock" = number of levels you need to have cleared.
 const RANGED = {
-  bolter: { name: 'Honk-Bolter', desc: 'Reliable explosive bolts. Steady fire, steady heat.', unlock: 0, stats: [3, 3, 3] },
-  pistols: { name: 'Twin Hymnal Pistols', desc: 'A pair of blessed pistols. Fast, light and cool-running.', unlock: 1, stats: [2, 3, 5] },
-  scatter: { name: 'Scatter-Blunderbuss', desc: 'A fan of blessed shrapnel. Brutal up close, knocks you back.', unlock: 1, stats: [5, 1, 2] },
-  flamer: { name: 'Promethium Flamer', desc: 'Holy fire that sets heretics ablaze and licks around shields.', unlock: 2, stats: [2, 2, 5] },
-  mortar: { name: 'Censer Mortar', desc: 'Lobs bouncing incense bombs that burst in a sacred blast.', unlock: 3, stats: [5, 3, 2] },
-  arbalest: { name: 'Penitent Arbalest', desc: 'Iron stakes that punch through rows of heretics and shields alike.', unlock: 4, stats: [5, 5, 1] },
-  gatling: { name: 'Psalm-Spitter', desc: 'Four barrels. Spins up into a hymn of lead.', unlock: 5, stats: [2, 3, 5] },
+  bolter: { name: 'Honk-Bolter', desc: 'Reliable explosive bolts. Steady fire, steady heat.', unlock: 0, stats: [3, 3, 3], perk: 'Bolts burst in a small blast on impact.' },
+  pistols: { name: 'Twin Hymnal Pistols', desc: 'A pair of blessed pistols. Fast, light and cool-running.', unlock: 1, stats: [2, 3, 5], perk: 'Rounds pierce through a second heretic.' },
+  scatter: { name: 'Scatter-Blunderbuss', desc: 'A fan of blessed shrapnel. Brutal up close, knocks you back.', unlock: 1, stats: [5, 1, 2], perk: 'Incendiary shot sets heretics ablaze.' },
+  flamer: { name: 'Promethium Flamer', desc: 'Holy fire that sets heretics ablaze and licks around shields.', unlock: 2, stats: [2, 2, 5], perk: 'Hotter, longer flames that burn twice as long.' },
+  mortar: { name: 'Censer Mortar', desc: 'Lobs bouncing incense bombs that burst in a sacred blast.', unlock: 3, stats: [5, 3, 2], perk: 'Bombs scatter three bomblets when they burst.' },
+  arbalest: { name: 'Penitent Arbalest', desc: 'Iron stakes that punch through rows of heretics and shields alike.', unlock: 4, stats: [5, 5, 1], perk: 'Stakes detonate when they strike stone.' },
+  gatling: { name: 'Psalm-Spitter', desc: 'Four barrels. Spins up into a hymn of lead.', unlock: 5, stats: [2, 3, 5], perk: 'Generates no heat at full spin.' },
+  tesla: { name: 'Tesla Thurible', desc: 'A crackling censer that arcs lightning from heretic to heretic.', unlock: 7, stats: [3, 3, 4], perk: 'Lightning jumps to two more heretics.' },
+  swarm: { name: 'Hymnal Swarm', desc: 'A volley of tiny homing missiles, each singing a different psalm.', unlock: 9, stats: [3, 4, 3], perk: 'Two extra missiles per volley.' },
+  saw: { name: 'Saw-Launcher', desc: 'Spinning blades that ricochet off walls and carve through crowds.', unlock: 11, stats: [4, 4, 3], perk: 'Blades bounce twice as often.' },
+  sunburst: { name: 'Sunburst Cannon', desc: 'A captive star. Burns through everything, then detonates.', unlock: 13, stats: [5, 4, 1], perk: 'The star splits into four on detonation.' },
 };
+const UP_COST = [120, 240, 400];
+function upLevel(key) { return (Save.d.upg && Save.d.upg[key]) || 0; }
+function upText(lvl, melee) { return lvl < 3 ? (melee ? '+20% damage, faster swings' : '+20% damage, -12% heat') : 'RELIC PERK'; }
 const STAT_NAMES = ['POWER', 'RANGE', 'RATE'];
+const MELEE_PERK = 'Combo finishers unleash a flying blade-wave.';
 // Melee steps: angles are in the goose's local frame (0 = forward, -PI/2 = straight up).
 // from -> wind (anticipation) -> to (the swing). box = [x offset forward, y offset from feet, width, height].
 const MELEE = {
@@ -50,6 +58,28 @@ const MELEE = {
       { dur: 0.56, t0: 0.22, t1: 0.32, from: -2.0, wind: -2.95, to: 1.15, box: [-16, -124, 130, 130], dmg: 9, kx: 620, ky: -320, lunge: 160, hs: 0.09, shake: 11, heavy: true },
       { dur: 0.78, t0: 0.14, t1: 0.62, from: 1.0, wind: 1.5, to: -4.8, box: [-140, -110, 280, 116], dmg: 2.4, multi: 0.1, final: 5, kx: 520, ky: -360, lunge: 40, hs: 0.03, shake: 3, heavy: true, spin: true },
     ],
+  },
+  sabre: {
+    name: 'Lightning Sabre', desc: 'A crackling duelling blade. Two lightning-fast cuts, then a dashing impale.', unlock: 8, rest: -2.2, reach: [26, 82], stats: [3, 3, 5],
+    steps: [
+      { dur: 0.22, t0: 0.04, t1: 0.11, from: -1.6, wind: -2.2, to: 0.7, box: [-6, -96, 96, 100], dmg: 3, kx: 200, ky: -120, lunge: 180, hs: 0.035, shake: 3, zap: true },
+      { dur: 0.22, t0: 0.04, t1: 0.11, from: 0.7, wind: 1.2, to: -1.0, box: [-6, -104, 96, 104], dmg: 3, kx: 200, ky: -220, lunge: 180, hs: 0.035, shake: 3, zap: true },
+      { dur: 0.42, t0: 0.08, t1: 0.26, from: 0.2, wind: 0.5, to: 0, ext: 26, box: [0, -70, 130, 46], dmg: 6, kx: 520, ky: -200, lunge: 620, hs: 0.06, shake: 6, thrust: true, zap: true },
+    ],
+  },
+  flail: {
+    name: 'Censer Flail', desc: 'A spiked censer on a chain. A crushing overhead, then a wide incense-trailing spin.', unlock: 10, rest: 1.3, reach: [60, 128], stats: [4, 5, 2],
+    steps: [
+      { dur: 0.5, t0: 0.16, t1: 0.3, from: 1.2, wind: -2.6, to: 1.1, box: [-10, -140, 150, 146], dmg: 7, kx: 460, ky: -300, lunge: 100, hs: 0.07, shake: 9, heavy: true },
+      { dur: 0.7, t0: 0.12, t1: 0.56, from: 1.0, wind: 1.4, to: -5.0, box: [-150, -120, 300, 126], dmg: 2.5, multi: 0.12, final: 4, kx: 480, ky: -300, lunge: 20, hs: 0.03, shake: 3, heavy: true, spin: true },
+    ],
+  },
+  scythe: {
+    name: "Reaper's Warscythe", desc: 'A great curved reap that drags heretics in, then a rising harvest that hurls them skyward.', unlock: 12, rest: -1.9, reach: [56, 128], stats: [5, 5, 2],
+    steps: [
+      { dur: 0.5, t0: 0.18, t1: 0.3, from: -1.6, wind: -2.7, to: 1.3, box: [-30, -120, 170, 126], dmg: 6, kx: -320, ky: -120, lunge: 120, hs: 0.06, shake: 7 },
+      { dur: 0.5, t0: 0.14, t1: 0.26, from: 1.2, wind: 1.6, to: -1.7, box: [-20, -150, 160, 156], dmg: 7, kx: 260, ky: -700, lunge: 100, hs: 0.07, shake: 8 },
+    ],
   }
 };
 function unlockedRanged(cleared) { return Object.keys(RANGED).filter((k) => RANGED[k].unlock <= cleared); }
@@ -72,6 +102,10 @@ class Shot {
       slug: { speed: 1550, dmg: 1, life: 0.6, r: 4 },
       flame: { speed: 780, dmg: 0.45, life: 0.55, r: 18, pierce: true, burn: 2.2 },
       grenade: { speed: 760, dmg: 0, life: 1.5, r: 9, grav: 1400, bounces: 3 },
+      micro: { speed: 380, dmg: 1.5, life: 1.8, r: 7 },
+      saw: { speed: 950, dmg: 2.5, life: 2.4, r: 15, pierce: true, bounces: 3 },
+      sun: { speed: 620, dmg: 3, life: 1.3, r: 20, pierce: true },
+      slashwave: { speed: 980, dmg: 4, life: 0.38, r: 30, pierce: true },
       stake: { speed: 1850, dmg: 6, life: 0.7, r: 7, pierce: true, maxHits: 4 },
         }[kind];
     Object.assign(this, base, o);
@@ -82,6 +116,30 @@ class Shot {
   update(dt) {
     this.life -= dt; this.t += dt;
     if (this.life <= 0) { if (this.kind === 'rocket') this.pop(); this.dead = true; return; }
+    if (this.kind === 'micro') {
+      this.seekT = (this.seekT || 0) - dt;
+      if (this.seekT <= 0) { this.seekT = 0.1; let best = null, bd = 650; for (const e of G.enemies) { if (e.dead || e.spawnT > 0) continue; const d = dist(e.cx, e.cy, this.x, this.y); if (d < bd) { bd = d; best = { x: e.cx, y: e.cy }; } } if (G.boss && G.boss.alive()) { const bx = G.boss.cx !== undefined ? G.boss.cx : G.boss.x, by = G.boss.cy !== undefined ? G.boss.cy : G.boss.y; if (dist(bx, by, this.x, this.y) < bd) best = { x: bx, y: by }; } this.tgt = best; }
+      const sp = Math.min(1150, Math.hypot(this.vx, this.vy) + 1800 * dt);
+      let a = Math.atan2(this.vy, this.vx);
+      if (this.tgt && this.t > 0.12) a += clamp(angDiff(a, Math.atan2(this.tgt.y - this.y, this.tgt.x - this.x)), -7 * dt, 7 * dt);
+      this.vx = Math.cos(a) * sp; this.vy = Math.sin(a) * sp; this.a = a;
+      if (Math.random() < 0.7) P({ kind: 'smoke', x: this.x, y: this.y, vx: 0, vy: -10, life: 0.4, size: 5, drag: 2, col: 'rgba(200,190,180,' });
+    }
+    if (this.kind === 'saw') {
+      this.spin = (this.spin || 0) + dt * 30;
+      for (let i = 0; i < 4; i++) {
+        const nx = this.x + (this.vx * dt) / 4, ny = this.y + (this.vy * dt) / 4;
+        if (solidPx(nx, ny)) {
+          if (solidPx(nx, this.y)) this.vx *= -1; else this.vy *= -1;
+          if (--this.bounces < 0) { this.pop(); return; }
+          this.hit.clear(); sparks(this.x, this.y, 8, '#ffe9b0', 350); Sfx.clank(); break;
+        }
+        this.x = nx; this.y = ny;
+        for (const e of G.enemies) if (!e.dead && e.spawnT <= 0 && !this.hit.has(e.id) && ptInRect(this.x, this.y, e, this.r)) { this.hit.add(e.id); e.hurt(this.dmg, sgn(this.vx) * 220, -120, 'saw'); sparks(this.x, this.y, 6, '#ffd36a'); G.fx.push({ type: 'hit', x: this.x, y: this.y, t: 0, max: 0.12 }); }
+        if (G.boss && G.boss.alive() && G.boss.hit(this.x, this.y)) { this.bossT = (this.bossT || 0) - dt / 4; if (this.bossT <= 0) { this.bossT = 0.15; G.boss.hurt(this.dmg); sparks(this.x, this.y, 6, '#ffd36a'); } }
+      }
+      return;
+    }
     if (this.kind === 'grenade') {
       this.vy += this.grav * dt; this.rot = (this.rot || 0) + this.vx * dt * 0.05;
       if (Math.random() < 0.5) P({ kind: 'smoke', x: this.x, y: this.y, vx: rand(-15, 15), vy: -30, life: 0.7, size: 7, drag: 1.5, col: 'rgba(220,205,170,' });
@@ -106,6 +164,7 @@ class Shot {
       P({ kind: 'smoke', x: this.x - this.vx * 0.02, y: this.y - this.vy * 0.02, vx: rand(-20, 20), vy: rand(-30, 10), life: rand(0.5, 0.9), size: rand(8, 13), drag: 2, col: 'rgba(150,140,130,' });
       if (Math.random() < 0.6) P({ kind: 'fire', x: this.x - this.vx * 0.015, y: this.y - this.vy * 0.015, vx: 0, vy: 0, life: 0.12, size: 10, add: true });
     }
+    if (this.kind === 'sun' && Math.random() < 0.8) P({ kind: 'fire', x: this.x + rand(-8, 8), y: this.y + rand(-8, 8), vx: -this.vx * 0.1, vy: -this.vy * 0.1, life: 0.3, size: this.mini ? 10 : 18, drag: 2, add: true });
     if (this.kind === 'bolt' && Math.random() < 0.5) P({ kind: 'smoke', x: this.x, y: this.y, vx: 0, vy: -10, life: 0.3, size: 5, drag: 2, col: 'rgba(160,150,140,' });
     for (let i = 0; i < 4; i++) { this.x += (this.vx * dt) / 4; this.y += (this.vy * dt) / 4; if (this.check()) return; }
   }
@@ -116,6 +175,7 @@ class Shot {
       e.hurt(this.dmg, this.kind === 'flame' ? 0 : sgn(this.vx) * (this.kind === 'pellet' ? 260 : 200), this.kind === 'flame' ? 0 : -110, this.kind);
       if (this.kind !== 'flame') G.fx.push({ type: 'hit', x: this.x, y: this.y, t: 0, max: 0.12 });
       if (this.burn) e.burn = Math.max(e.burn || 0, this.burn);
+      if (this.kind === 'sun' || this.kind === 'slashwave') sparks(this.x, this.y, 6, '#ffe9b0', 260);
       if (this.pierce) { this.hit.add(e.id); if (this.maxHits && this.hit.size >= this.maxHits) { this.pop(); return true; } continue; }
       this.pop(); return true;
     }
@@ -134,12 +194,24 @@ class Shot {
     this.dead = true;
     if (this.kind === 'rocket') { explode(this.x, this.y, 115, { enemy: 9, player: 0, boss: 9 }); return; }
     if (this.kind === 'flame') return;
-    if (this.kind === 'grenade') { explode(this.x, this.y, 100, { enemy: this.dm || 7, player: 0, boss: 7 }); P({ kind: 'ring', x: this.x, y: this.y, life: 0.4, size: 120, col: '#f4e6c0' }); smoke(this.x, this.y, 8, 26, 'rgba(220,205,170,'); return; }
+    if (this.kind === 'micro') { fire(this.x, this.y, 6, 6, 14); sparks(this.x, this.y, 6); Sfx.pop(); for (const e of G.enemies) if (!e.dead && e.spawnT <= 0 && dist(e.cx, e.cy, this.x, this.y) < 50) e.hurt(this.dmg, sgn(e.cx - this.x) * 200, -150, 'boom'); return; }
+    if (this.kind === 'saw') { sparks(this.x, this.y, 14, '#ffe9b0', 400); for (let i = 0; i < 4; i++) gib(this.x, this.y, 'stone', { size: rand(2, 4), col: '#aaa', life: 1 }); return; }
+    if (this.kind === 'slashwave') { sparks(this.x, this.y, 8, '#fff2cc', 300); return; }
+    if (this.kind === 'sun') {
+      explode(this.x, this.y, this.mini ? 70 : 125, { enemy: this.mini ? 4 : 9, player: 0, boss: this.mini ? 4 : 9 });
+      P({ kind: 'light', x: this.x, y: this.y, life: 0.3, size: 300, col: 'rgba(255,240,170,0.9)' });
+      if (this.split) for (let i = 0; i < 4; i++) G.shots.push(new Shot('sun', this.x, this.y, -Math.PI / 4 - i * Math.PI / 2 + Math.PI, { speed: 420, life: 0.45, r: 12, dmg: 2, mini: true }));
+      return;
+    }
+    if (this.kind === 'grenade' && this.cluster) for (let i = 0; i < 3; i++) G.shots.push(new Shot('grenade', this.x, this.y - 6, -Math.PI / 2 + (i - 1) * 0.7, { speed: 380, life: 0.55, r: 7, bounces: 0, dm: 3, small: true }));
+    if (this.kind === 'grenade') { explode(this.x, this.y, this.small ? 60 : 100, { enemy: this.dm || 7, player: 0, boss: this.small ? 3 : 7 }); P({ kind: 'ring', x: this.x, y: this.y, life: 0.4, size: 120, col: '#f4e6c0' }); smoke(this.x, this.y, 8, 26, 'rgba(220,205,170,'); return; }
     if (this.kind === 'stake') {
       sparks(this.x, this.y, 12, '#ffd36a', 420); Sfx.clank(); G.addShake(3);
+      if (this.boom && solidPx(this.x, this.y)) explode(this.x, this.y, 85, { enemy: 6, player: 0, boss: 6 });
       if (solidPx(this.x, this.y)) P({ kind: 'gib', gib: 'stake', x: this.x - Math.cos(this.a) * 14, y: this.y - Math.sin(this.a) * 14, rot: this.a, vx: 0, vy: 0, life: 4, grav: 0 });
       return;
     }
+    if (this.splash) { fire(this.x, this.y, 5, 6, 14); for (const e of G.enemies) if (!e.dead && e.spawnT <= 0 && dist(e.cx, e.cy, this.x, this.y) < 55 && !this.hit.has(e.id)) e.hurt(1.5, sgn(e.cx - this.x) * 150, -80, 'boom'); }
     const big = this.kind === 'bolt';
     sparks(this.x, this.y, big ? 10 : 4, '#ffd36a', big ? 380 : 240);
     P({ kind: 'flash', x: this.x, y: this.y, a: Math.atan2(this.vy, this.vx) + Math.PI, life: 0.07, size: big ? 46 : 24, add: true, burst: true });
@@ -166,4 +238,28 @@ function fireBeam(p, a, power) {
   P({ kind: 'light', x: x0, y: y0, life: 0.15, size: 120 + power * 120, col: 'rgba(160,220,255,0.8)' });
   G.addShake(3 + power * 7);
   p.vx -= Math.cos(a) * 200 * power;
+}
+
+function fireTesla(p, x0, y0, a, jumps, dmg) {
+  const pts = [[x0, y0]], hitIds = new Set();
+  let cx = x0, cy = y0, target = null, bd = 420;
+  const consider = (tx, ty, ref, range, cone) => {
+    const d = dist(cx, cy, tx, ty); if (d > range) return;
+    if (cone && Math.abs(angDiff(a, Math.atan2(ty - cy, tx - cx))) > 0.55) return;
+    if (!los(cx, cy, tx, ty)) return;
+    if (d < bd) { bd = d; target = { x: tx, y: ty, ref }; }
+  };
+  for (let j = 0; j <= jumps; j++) {
+    target = null; bd = j === 0 ? 420 : 240;
+    for (const e of G.enemies) if (!e.dead && e.spawnT <= 0 && !hitIds.has(e.id)) consider(e.cx, e.cy, e, bd, j === 0);
+    if (G.boss && G.boss.alive() && !hitIds.has('boss')) consider(G.boss.cx !== undefined ? G.boss.cx : G.boss.x, G.boss.cy !== undefined ? G.boss.cy : G.boss.y, 'boss', bd, j === 0);
+    if (!target) break;
+    pts.push([target.x, target.y]);
+    if (target.ref === 'boss') { hitIds.add('boss'); G.boss.hurt(dmg); }
+    else { hitIds.add(target.ref.id); target.ref.hurt(dmg, 0, 0, 'tesla'); if (!target.ref.dead) target.ref.stunned(0.25); }
+    sparks(target.x, target.y, 8, '#bfe8ff', 300); P({ kind: 'light', x: target.x, y: target.y, life: 0.12, size: 120, col: 'rgba(150,210,255,0.8)' });
+    cx = target.x; cy = target.y; dmg *= 0.85;
+  }
+  if (pts.length === 1) { let x = x0, y = y0; for (let d = 0; d < 260 && !solidPx(x, y); d += 10) { x += Math.cos(a) * 10; y += Math.sin(a) * 10; } pts.push([x, y]); }
+  G.fx.push({ type: 'zap', pts, t: 0, max: 0.14 });
 }

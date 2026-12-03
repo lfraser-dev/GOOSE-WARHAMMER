@@ -140,6 +140,8 @@ const Sfx = {
   arbalest() { this.tone(320, 0.25, { type: 'triangle', to: 110, vol: 0.35 }); this.noise(0.12, { type: 'bandpass', f: 1500, q: 2, vol: 0.35 }); this.tone(70, 0.2, { to: 40, vol: 0.4 }); },
   hex() { this.tone(500, 0.3, { type: 'sawtooth', to: 200, vol: 0.06, filter: 'bandpass', ff: 900, q: 3, verb: true }); },
   chant() { [220, 233, 196].forEach((f, i) => this.tone(f, 0.6, { type: 'sawtooth', vol: 0.04, filter: 'lowpass', ff: 700, delay: i * 0.15, verb: true })); },
+  sawShot() { this.tone(900, 0.3, { type: 'sawtooth', to: 1600, vol: 0.08, filter: 'bandpass', ff: 2000, q: 2 }); this.noise(0.15, { type: 'highpass', f: 3000, vol: 0.2 }); },
+  sunShot() { this.tone(200, 0.6, { type: 'sawtooth', to: 60, vol: 0.3, filter: 'lowpass', ff: 1200, verb: true }); this.noise(0.5, { f: 3000, to: 200, vol: 0.4, verb: true }); this.tone(1200, 0.3, { type: 'sine', to: 300, vol: 0.15 }); },
   click() { this.tone(900, 0.04, { type: 'square', vol: 0.05 }); },
   sting() { [293.7, 349.2, 440, 587.3].forEach((f) => this.tone(f, 2.5, { type: 'sawtooth', vol: 0.05, filter: 'lowpass', ff: 1600, verb: true })); },
 };

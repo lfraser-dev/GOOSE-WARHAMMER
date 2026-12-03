@@ -221,24 +221,25 @@ class Player {
   }
   fire() {
     const rage = this.rage > 0, W = this.ranged, sh = this.shoulder();
-    const spec = { bolter: [0.135, 0.085], pistols: [0.085, 0.04], scatter: [0.55, 0.2], flamer: [0.035, 0.02], mortar: [0.7, 0.26], arbalest: [0.62, 0.24], gatling: [lerp(0.13, 0.036, this.spin), 0.013] }[W];
-    this.shootCd = spec[0] * (rage ? 0.55 : 1);
-    if (!rage) this.heat += spec[1];
+    const spec = { bolter: [0.135, 0.085], pistols: [0.085, 0.04], scatter: [0.55, 0.2], flamer: [0.035, 0.02], mortar: [0.7, 0.26], arbalest: [0.62, 0.24], gatling: [lerp(0.13, 0.036, this.spin), 0.013], tesla: [0.24, 0.12], swarm: [0.6, 0.22], saw: [0.42, 0.16], sunburst: [0.85, 0.32] }[W];
+    const up = upLevel(W), perk = up >= 3, um = 1 + 0.2 * Math.min(up, 2);
+    this.shootCd = spec[0] * (rage ? 0.55 : 1) * (1 - 0.05 * Math.min(up, 2));
+    if (!rage && !(perk && W === 'gatling' && this.spin > 0.9)) this.heat += spec[1] * (1 - 0.12 * Math.min(up, 2));
     this.coolDelay = 0.35;
     if (this.heat >= 1) { this.heat = 1; this.overheat = true; Sfx.overheat(); G.text(this.cx, this.y - 30, 'OVERHEAT!', '#ff8a3a', 24); smoke(this.cx, this.y, 6); }
-    const a = this.aim, dm = rage ? 1.5 : 1;
+    const a = this.aim, dm = (rage ? 1.5 : 1) * um;
     let mx = sh.x + Math.cos(a) * 82, my = sh.y + Math.sin(a) * 82;
     if (!los(sh.x, sh.y, mx, my)) { mx = sh.x; my = sh.y; }
     const flash = (size, n = 1) => { P({ kind: 'flash', x: mx, y: my, a, life: 0.06, size, add: true }); smoke(mx + Math.cos(a) * 10, my + Math.sin(a) * 10, n, 9, 'rgba(130,120,110,'); };
     const shell = () => P({ kind: 'gib', gib: 'shell', x: sh.x, y: sh.y, vx: -this.face * rand(80, 180), vy: rand(-320, -200), life: 1.2, rot: 0, vr: rand(-20, 20), grav: 1500, bounce: 0.4 });
     switch (W) {
       case 'scatter':
-        for (let i = 0; i < 7; i++) G.shots.push(new Shot('pellet', mx, my, a + rand(-0.26, 0.26), { speed: rand(950, 1300), dmg: 1.3 * dm }));
+        for (let i = 0; i < 7; i++) G.shots.push(new Shot('pellet', mx, my, a + rand(-0.26, 0.26), { speed: rand(950, 1300), dmg: 1.3 * dm, burn: perk ? 1.6 : 0 }));
         this.vx -= Math.cos(a) * 300; if (!this.onGround) this.vy -= Math.sin(a) * 260;
         this.muzzle = 0.08; this.recoil = 1; Sfx.blunder(); G.addShake(7); G.kick(a, 18); flash(95, 4); smoke(mx, my, 5, 14); shell(); shell();
         break;
       case 'flamer':
-        G.shots.push(new Shot('flame', mx, my, a + rand(-0.1, 0.1), { speed: rand(700, 860), dmg: 0.45 * dm }));
+        G.shots.push(new Shot('flame', mx, my, a + rand(-0.1, 0.1), perk ? { speed: rand(760, 920), dmg: 0.45 * dm, life: 0.72, burn: 4.4 } : { speed: rand(700, 860), dmg: 0.45 * dm }));
         this.recoil = 0.15; G.kick(a, 1.2); this.flameSnd -= 0.035; if (this.flameSnd <= 0) { this.flameSnd = 0.1; Sfx.flame(); }
         break;
       case 'rocket':
@@ -249,28 +250,48 @@ class Player {
       case 'pistols': {
         this.alt = !this.alt; const off = this.alt ? -5 : 5;
         const px = mx + Math.cos(a + Math.PI / 2) * off, py = my + Math.sin(a + Math.PI / 2) * off;
-        G.shots.push(new Shot('slug', px, py, a + rand(-0.04, 0.04), { dmg: 1.25 * dm, speed: 1500 }));
+        G.shots.push(new Shot('slug', px, py, a + rand(-0.04, 0.04), perk ? { dmg: 1.25 * dm, speed: 1500, pierce: true, maxHits: 2 } : { dmg: 1.25 * dm, speed: 1500 }));
         this.vx -= Math.cos(a) * 20; this.muzzle = 0.05; this.recoil = 0.45; Sfx.pistol(); G.addShake(1.6); G.kick(a, 4);
         P({ kind: 'flash', x: px, y: py, a, life: 0.05, size: 40, add: true }); shell();
         break;
       }
       case 'mortar':
-        G.shots.push(new Shot('grenade', mx, my, a - 0.18, { dm: 7 * dm }));
+        G.shots.push(new Shot('grenade', mx, my, a - 0.18, { dm: 7 * dm, cluster: perk }));
         this.vx -= Math.cos(a) * 90; this.muzzle = 0.09; this.recoil = 1; Sfx.mortar(); G.addShake(4); G.kick(a, 10); flash(70, 3);
         break;
       case 'arbalest':
-        G.shots.push(new Shot('stake', mx, my, a, { dmg: 6 * dm }));
+        G.shots.push(new Shot('stake', mx, my, a, { dmg: 6 * dm, boom: perk }));
         this.vx -= Math.cos(a) * 120; this.muzzle = 0.05; this.recoil = 1; Sfx.arbalest(); G.addShake(5); G.kick(a, 14);
+        break;
+      case 'tesla':
+        fireTesla(this, mx, my, a, perk ? 5 : 3, 2.4 * dm);
+        this.muzzle = 0.05; this.recoil = 0.5; Sfx.zap(0.5); G.addShake(2.5); G.kick(a, 5);
+        P({ kind: 'light', x: mx, y: my, life: 0.1, size: 160, col: 'rgba(150,210,255,0.8)' });
+        break;
+      case 'swarm': {
+        const n = perk ? 5 : 3;
+        for (let i = 0; i < n; i++) G.shots.push(new Shot('micro', mx, my, a + (i - (n - 1) / 2) * 0.28 + rand(-0.05, 0.05), { dmg: 1.6 * dm, speed: rand(320, 420) }));
+        this.vx -= Math.cos(a) * 80; this.muzzle = 0.08; this.recoil = 0.8; Sfx.rocket(); G.addShake(3); G.kick(a, 7); flash(60, 4);
+        break;
+      }
+      case 'saw':
+        G.shots.push(new Shot('saw', mx, my, a, { dmg: 2.5 * dm, bounces: perk ? 6 : 3 }));
+        this.vx -= Math.cos(a) * 60; this.muzzle = 0.05; this.recoil = 0.7; Sfx.sawShot(); G.addShake(2.5); G.kick(a, 6);
+        break;
+      case 'sunburst':
+        G.shots.push(new Shot('sun', mx, my, a, { dmg: 3 * dm, split: perk }));
+        this.vx -= Math.cos(a) * 180; this.muzzle = 0.12; this.recoil = 1; Sfx.sunShot(); G.addShake(8); G.kick(a, 18); flash(110, 3);
+        P({ kind: 'light', x: mx, y: my, life: 0.2, size: 320, col: 'rgba(255,230,150,0.9)' });
         break;
       case 'gatling':
         G.shots.push(new Shot('slug', mx, my, a + rand(-0.07, 0.07), { dmg: dm }));
         this.vx -= Math.cos(a) * 12; this.muzzle = 0.04; this.recoil = 0.35; Sfx.gat(); G.addShake(1.6); G.kick(a, 3.5); flash(48); shell();
         break;
       default:
-        G.shots.push(new Shot('bolt', mx, my, a + rand(-0.035, 0.035), { dmg: rage ? 3 : 2 }));
+        G.shots.push(new Shot('bolt', mx, my, a + rand(-0.035, 0.035), { dmg: 2 * dm, splash: perk }));
         this.vx -= Math.cos(a) * 50; this.muzzle = 0.06; this.recoil = 0.7; Sfx.shot(); G.addShake(2.4); G.kick(a, 7); flash(62, 1); shell();
     }
-    if (W !== 'flamer' && W !== 'arbalest') P({ kind: 'light', x: mx, y: my, life: 0.07, size: W === 'scatter' ? 220 : 140, col: 'rgba(255,200,100,0.7)' });
+    if (W !== 'flamer' && W !== 'arbalest' && W !== 'tesla' && W !== 'sunburst') P({ kind: 'light', x: mx, y: my, life: 0.07, size: W === 'scatter' ? 220 : 140, col: 'rgba(255,200,100,0.7)' });
   }
   fireLance() {
     const pw = this.charge;
@@ -289,8 +310,8 @@ class Player {
     Sfx.swing(this.melee, this.mIdx);
   }
   updateMelee(dt) {
-    const s = this.mstep, W = MELEE[this.melee];
-    this.mT += dt; const t = this.mT;
+    const s = this.mstep, W = MELEE[this.melee], mup = upLevel(this.melee);
+    this.mT += dt * (1 + 0.08 * Math.min(mup, 2)); const t = this.mT;
     const pose = meleePose(s, t); this.swordA = pose.a; this.swordExt = pose.ext;
     const leanT = s.spin ? 0 : s.thrust ? 0.16 : 0.13 * this.mDir;
     if (t < s.t0) { this.sqy = lerp(this.sqy, 0.9, 0.3); this.sqx = lerp(this.sqx, 1.07, 0.3); } else if (t < s.t1) { this.sqx = lerp(this.sqx, 1.1, 0.4); this.sqy = lerp(this.sqy, 0.96, 0.4); }
@@ -302,6 +323,12 @@ class Player {
       if (s.leap) { this.vy = s.leap; this.onGround = false; }
       if (this.onGround) dust(this.cx - this.face * 10, this.y + this.h, s.heavy ? 8 : 4);
       if (s.heavy) { G.addShake(3); Sfx.whoosh(true); } else Sfx.whoosh(false);
+      if (s.zap) { sparks(this.cx + this.face * 40, this.cy - 10, 8, '#bfe8ff', 300); Sfx.zap(0.2); }
+      if (upLevel(this.melee) >= 3 && this.mIdx === W.steps.length - 1) {
+        const dirs = s.spin ? [0, Math.PI] : [this.face > 0 ? 0 : Math.PI];
+        for (const d of dirs) G.shots.push(new Shot('slashwave', this.cx + Math.cos(d) * 30, this.y + this.h - 40, d, { dmg: 5 * (1 + 0.4) }));
+        Sfx.slash();
+      }
     }
     if (t >= s.t0 - 0.02 && t <= s.t1 + 0.07) { this.trail.push({ a: pose.a, ext: pose.ext, t: this.anim }); if (this.trail.length > 24) this.trail.shift(); }
     if (t >= s.t0 && t <= s.t1 + 0.03) {
@@ -318,7 +345,7 @@ class Player {
   }
   meleeRect(s) { const [bx, by, w, h] = s.box, feet = this.y + this.h; if (s.spin) return { x: this.cx - w / 2, y: feet + by, w, h }; return { x: this.face > 0 ? this.cx + bx : this.cx - bx - w, y: feet + by, w, h }; }
   meleeHits(s, dmg, kx, ky, light) {
-    const hb = this.meleeRect(s), rage = this.rage > 0 ? 2 : 1, src = s.heavy ? 'heavy' : 'melee';
+    const hb = this.meleeRect(s), rage = (this.rage > 0 ? 2 : 1) * (1 + 0.2 * Math.min(upLevel(this.melee), 2)), src = s.heavy ? 'heavy' : 'melee';
     let any = false;
     for (const e of G.enemies) if (!e.dead && e.spawnT <= 0 && !this.meleeHit.has(e.id) && overlap(hb, e)) {
       this.meleeHit.add(e.id); any = true;
@@ -415,7 +442,7 @@ class EShot {
     const k = {
       crumb: { r: 11, grav: 260 }, orb: { r: 15, hp: 2, shootable: true, life: 6.5, turn: 1.8 }, missile: { r: 11, hp: 1, shootable: true, life: 5, turn: 2.6 },
       wave: { reflectable: false, r: 0 }, rock: { reflectable: false, r: 20, warn: 0.75, life: 5 }, bomb: { r: 10, grav: 900, life: 4 },
-      cleaver: { r: 17, life: 3.2 }, hex: { r: 9, hp: 1, shootable: true, life: 4.5, turn: 1.3 }, shell: { r: 11, grav: 850, life: 4 }, feather: { r: 9, life: 3.5 }, ring: { reflectable: false, r: 0, life: 2.4, rad: 20 }, flamepatch: { reflectable: false, r: 0, life: 1.6 }, pillar: { reflectable: false, r: 0, life: 2.4, warn: 0.95 },
+      cleaver: { r: 17, life: 3.2 }, hex: { r: 9, hp: 1, shootable: true, life: 4.5, turn: 1.3 }, shell: { r: 11, grav: 850, life: 4 }, feather: { r: 9, life: 3.5 }, ring: { reflectable: false, r: 0, life: 2.4, rad: 20 }, flamepatch: { reflectable: false, r: 0, life: 1.6 }, gas: { reflectable: false, r: 0, life: 3.2 }, bile: { r: 10, grav: 900, life: 3 }, pillar: { reflectable: false, r: 0, life: 2.4, warn: 0.95 },
     }[kind];
     Object.assign(this, k || {}, o);
   }
@@ -453,6 +480,12 @@ class EShot {
       if (this.kind === 'missile' && Math.random() < 0.5) P({ kind: 'smoke', x: this.x, y: this.y, vx: 0, vy: -20, life: 0.5, size: 6, drag: 2, col: 'rgba(130,120,110,' });
     }
     if (this.kind === 'rock' && this.warn > 0) { this.warn -= dt; return; }
+    if (this.kind === 'gas') {
+      this.gT = (this.gT || 0) - dt;
+      if (Math.random() < 0.4) P({ kind: 'smoke', x: this.x + rand(-60, 60), y: this.y + rand(-50, 20), vx: rand(-20, 20), vy: -rand(5, 25), life: 1.2, size: rand(14, 24), drag: 1, col: 'rgba(140,190,60,' });
+      if (!p.dead && dist(p.cx, p.cy, this.x, this.y) < 75 && this.gT <= 0 && p.dashT <= 0) { this.gT = 0.6; p.hurt(1, this.x, true); }
+      return;
+    }
     if (this.kind === 'flamepatch') {
       if (Math.random() < 0.5) P({ kind: 'fire', x: this.x + rand(-16, 16), y: this.y - rand(0, 10), vx: rand(-10, 10), vy: -rand(80, 160), life: rand(0.3, 0.5), size: rand(8, 13), drag: 1, add: true });
       if (!p.dead && Math.abs(p.cx - this.x) < 22 && p.y + p.h > this.y - 30) p.hurt(1, this.x);
@@ -491,6 +524,7 @@ class EShot {
       if (isSolidT(c) || ((this.kind === 'rock' || this.kind === 'bomb' || this.kind === 'shell') && c === '=' && this.vy > 0)) {
         if (this.kind === 'cleaver' && this.owner !== 'p') { this.t = Math.max(this.t, 0.6); this.x -= (this.vx * dt) / 3; this.y -= (this.vy * dt) / 3; sparks(this.x, this.y, 4, '#fff', 200); Sfx.clank(); break; }
         if (this.kind === 'bomb' || this.kind === 'shell') { this.boom(this.kind === 'shell' ? 85 : 70, 1, 6); return; }
+        if (this.kind === 'bile') { this.dead = true; G.eshots.push(new EShot('gas', this.x, this.y - 30, 0, 0, { life: 2.2 })); Sfx.squelch(); return; }
         this.dead = true; sparks(this.x, this.y, 5, '#ffb060', 200);
         if (this.kind === 'rock') { for (let k = 0; k < 6; k++) gib(this.x, this.y - 6, this.style === 'dark' ? 'stone' : 'crumb', { size: rand(4, 8), life: 1.2 }); G.addShake(4); Sfx.pop(); dust(this.x, this.y, 5); }
         if (c === 'C' || c === 'B') { const pr = World.props.get(Math.floor(this.x / TS) + ',' + Math.floor(this.y / TS)); if (pr) damageProp(pr, 1); }
@@ -546,11 +580,14 @@ class Enemy {
       if (Math.random() < 0.5) P({ kind: 'fire', x: this.cx + rand(-this.w / 2, this.w / 2), y: this.y + rand(0, this.h), vx: rand(-20, 20), vy: -rand(60, 140), life: rand(0.25, 0.5), size: rand(8, 14), drag: 1, add: true });
       if (this.burnT <= 0) { this.burnT = 0.3; this.hurt(0.6, 0, 0, 'burn'); if (this.dead) return; }
     }
+    this.frenzyT = (this.frenzyT || 0) - dt;
+    const fz = this.frenzyT > 0 ? 1.35 : 1;
     if (this.stun > 0) { this.stun -= dt; if (this.knockT <= 0) this.vx = approach(this.vx, 0, 1400 * dt); if (!this.grav) this.vy = approach(this.vy, 0, 1400 * dt); }
-    else this.ai(dt);
+    else this.ai(dt * fz);
+    if (fz > 1 && Math.random() < 0.15) P({ kind: 'spark', x: this.cx + rand(-10, 10), y: this.y + rand(0, this.h), vx: 0, vy: -80, life: 0.4, size: 2, col: '#ff5a3a', add: true });
     if (this.knockT > 0 && this.onGround) this.vx = approach(this.vx, 0, 900 * dt);
     if (this.grav) this.vy = Math.min(this.vy + 2300 * dt, 1000);
-    moveBody(this, dt);
+    moveBody(this, dt * (this.frenzyT > 0 ? 1.2 : 1));
     const feet = tilePx(this.cx, this.y + this.h - 4);
     if (feet === '^' && this.y + this.h > Math.floor((this.y + this.h - 4) / TS) * TS + 20) { this.hurt(99, 0, -300, 'spikes'); }
     else if (this.grav && (feet === '~' || tilePx(this.cx, this.y + this.h - 10) === '~')) { this.liquidT -= dt; if (this.liquidT <= 0) { this.liquidT = 0.4; this.hurt(2, 0, -200, 'sludge'); } }
@@ -840,6 +877,84 @@ class Zealot extends Enemy {
   }
   gibs() { feathers(this.cx, this.cy, 14); blood(this.cx, this.cy, 20, 0); gib(this.cx, this.y, 'swanhead', { vy: -700 }); gib(this.cx, this.cy, 'chunk'); gib(this.cx, this.cy, 'chunk', { col: '#e8d0c0' }); }
 }
+const BEARER_BARKS = ['RALLY TO THE BROKEN HALO!', 'Fight, ye wretches!', 'For the Heresiarch!'];
+class Bloater extends Enemy {
+  constructor(x, y) { super(x, y, 44, 60, 14); this.type = 'bloater'; this.score = 260; this.knockMul = 0.25; this.spitCd = rand(1.5, 2.5); this.face = -1; }
+  contact() { return true; }
+  ai(dt) {
+    const p = G.player, dx = p.cx - this.cx, ad = Math.abs(dx);
+    if (!this.aggro && this.canSee(p, 520, 200)) { this.aggro = true; Sfx.grunt(); }
+    if (p.dead) this.aggro = false;
+    if (this.knockT > 0) return;
+    if (!this.aggro) { this.vx = this.face * 30; if (!safeFloorAhead(this, this.face) || wallAhead(this, this.face)) this.face *= -1; return; }
+    this.face = sgn(dx) || this.face;
+    this.vx = safeFloorAhead(this, this.face) && !wallAhead(this, this.face) ? this.face * 55 : 0;
+    this.spitCd -= dt;
+    if (this.spitCd <= 0 && ad < 340 && ad > 70) {
+      this.spitCd = rand(2.2, 3); const tF = 0.7;
+      G.eshots.push(new EShot('bile', this.cx + this.face * 20, this.y + 10, 0, 0, { vx: dx / tF, vy: (p.cy - this.y - 0.5 * 900 * tF * tF) / tF }));
+      Sfx.squelch();
+    }
+    if (ad < 56 && Math.abs(p.cy - this.cy) < 60) this.hurt(99, 0, 0, 'pop');
+  }
+  kill(src) { if (this.dead) return; super.kill(src); G.eshots.push(new EShot('gas', this.cx, this.cy, 0, 0)); }
+  gibs() { blood(this.cx, this.cy, 30, 0, '#6a8a20'); for (let i = 0; i < 5; i++) gib(this.cx, this.cy, 'chunk', { col: i % 2 ? '#8aa030' : C.robe, size: rand(6, 10) }); feathers(this.cx, this.cy, 10); G.addShake(5); Sfx.boom(0.5); }
+}
+class Marksman extends Enemy {
+  constructor(x, y) { super(x, y, 34, 44, 4); this.type = 'marksman'; this.score = 220; this.cd = rand(1, 2); this.aimT = 0; this.aimA = Math.PI; this.face = -1; }
+  ai(dt) {
+    const p = G.player;
+    const sees = !p.dead && Math.abs(p.cx - this.cx) < 950 && los(this.cx, this.y + 16, p.cx, p.cy);
+    if (sees && !this.aggro) { this.aggro = true; Sfx.coo(); }
+    if (p.dead) this.aggro = false;
+    if (this.knockT <= 0) this.vx = approach(this.vx, 0, 1600 * dt);
+    if (!this.aggro) return;
+    this.face = sgn(p.cx - this.cx) || this.face;
+    if (this.state === 'aim') {
+      this.aimT -= dt;
+      const want = Math.atan2(p.cy - (this.y + 16), p.cx - this.cx);
+      if (this.aimT > 0.3) this.aimA = this.aimA + angDiff(this.aimA, want) * Math.min(1, dt * 6);
+      if (!sees && this.aimT > 0.3) { this.state = 'patrol'; this.cd = 1; }
+      if (this.aimT <= 0) {
+        this.state = 'patrol'; this.cd = rand(2.2, 3);
+        const mx = this.cx + Math.cos(this.aimA) * 40, my = this.y + 16 + Math.sin(this.aimA) * 40;
+        G.eshots.push(new EShot('bullet', mx, my, this.aimA, 1400, { dmg: 2, r: 7 })); this.muzzle = 0.08; Sfx.shot(); G.addShake(2);
+        P({ kind: 'light', x: mx, y: my, life: 0.1, size: 120, col: 'rgba(255,90,60,0.8)' });
+      }
+    } else { this.cd -= dt; if (this.cd <= 0 && sees) { this.state = 'aim'; this.aimT = 1.15; this.aimA = Math.atan2(p.cy - (this.y + 16), p.cx - this.cx); } }
+  }
+  gibs() { feathers(this.cx, this.cy, 16, '#9aa2b0'); blood(this.cx, this.cy, 14, 0); gib(this.cx, this.y, 'pighead', { vy: -600 }); gib(this.cx, this.cy, 'gun'); }
+}
+class Gargoyle extends Enemy {
+  constructor(x, y) { super(x, y, 40, 36, 8); this.type = 'gargoyle'; this.grav = true; this.score = 260; this.state = 'perch'; this.st = 0; this.knockMul = 0.3; this.face = -1; this.bloodCol = '#6a6a70'; }
+  hurt(d, kx, ky, src) { if (this.state === 'perch' && src !== 'heavy' && src !== 'boom') { d *= 0.25; sparks(this.cx, this.cy, 5, '#ddd', 200); if (src !== 'burn') Sfx.clank(); } super.hurt(d, this.state === 'perch' ? 0 : kx, this.state === 'perch' ? 0 : ky, src); }
+  contact() { return this.state === 'dive'; }
+  ai(dt) {
+    const p = G.player, d = dist(this.cx, this.cy, p.cx, p.cy);
+    this.contactDmg = 2;
+    switch (this.state) {
+      case 'perch': this.grav = true; this.vx = 0; this.st -= dt; if (!p.dead && d < 430 && this.st <= 0 && los(this.cx, this.cy, p.cx, p.cy)) { this.state = 'rise'; this.st = 0.5; this.grav = false; this.vy = -380; Sfx.whirr(); this.aggro = true; } break;
+      case 'rise': this.grav = false; this.vy = approach(this.vy, 0, 900 * dt); this.vx = 0; this.st -= dt; this.face = sgn(p.cx - this.cx) || this.face; if (this.st <= 0) { const a = Math.atan2(p.cy - this.cy, p.cx - this.cx); this.vx = Math.cos(a) * 640; this.vy = Math.sin(a) * 640; this.state = 'dive'; this.st = 0.9; Sfx.dash(); } break;
+      case 'dive': this.grav = false; this.st -= dt; if (Math.random() < 0.6) P({ kind: 'streak', x: this.cx, y: this.cy, vx: -this.vx * 0.3, vy: 0, life: 0.15, size: 50, col: '#c8c8d0', add: true }); if (this.st <= 0 || this.hitWall || (this.vy > 0 && this.onGround)) { this.state = 'perch'; this.st = 1.4; this.grav = true; this.vx = 0; this.stunned(0.8); G.addShake(4); dust(this.cx, this.y + this.h, 8); } break;
+    }
+  }
+  gibs() { for (let i = 0; i < 6; i++) gib(this.cx, this.cy, 'stone', { size: rand(5, 9), col: '#7a7a82' }); dust(this.cx, this.cy, 10); Sfx.boom(0.4); }
+}
+class Bearer extends Enemy {
+  constructor(x, y) { super(x, y, 32, 62, 8); this.type = 'bearer'; this.score = 280; this.face = -1; }
+  ai(dt) {
+    const p = G.player, dx = p.cx - this.cx, ad = Math.abs(dx);
+    if (!this.aggro && this.canSee(p, 560, 220)) { this.aggro = true; this.say(BEARER_BARKS, 0.8); Sfx.chant(); }
+    if (p.dead) this.aggro = false;
+    for (const e of G.enemies) if (e !== this && !e.dead && dist(e.cx, e.cy, this.cx, this.cy) < 260) e.frenzyT = 0.25;
+    if (this.knockT > 0) return;
+    if (!this.aggro) { this.vx = 0; return; }
+    this.face = sgn(dx) || this.face;
+    const want = ad < 220 ? -this.face : ad > 420 ? this.face : 0;
+    this.vx = want && safeFloorAhead(this, want) && !wallAhead(this, want) ? want * 80 : 0;
+  }
+  gibs() { feathers(this.cx, this.cy, 14); blood(this.cx, this.cy, 16, 0); gib(this.cx, this.y, 'swanhead', { vy: -600 }); gib(this.cx, this.y, 'wood', { size: 14 }); gib(this.cx, this.y, 'chunk', { col: C.robe, size: 12 }); }
+}
 function spawnEnemy(type, x, y) {
   const out = [];
   if (type === 'swan') out.push(new Swan(x, y));
@@ -852,6 +967,10 @@ function spawnEnemy(type, x, y) {
   else if (type === 'duck') out.push(new Duck(x, y));
   else if (type === 'preacher') out.push(new Preacher(x, y));
   else if (type === 'zealot') out.push(new Zealot(x, y));
+  else if (type === 'bloater') out.push(new Bloater(x, y));
+  else if (type === 'marksman') out.push(new Marksman(x, y));
+  else if (type === 'gargoyle') out.push(new Gargoyle(x, y));
+  else if (type === 'bearer') out.push(new Bearer(x, y));
   G.enemies.push(...out);
   return out;
 }

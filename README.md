@@ -33,13 +33,15 @@ Ways to play:
 
 ## 🪿 Bonus game: The Gilded Flock
 
-A grimdark 2D run-and-gun platformer in `public/gilded-flock/`. You play a Penitent Goose in power armour on a six-level crusade through a gothic hive-shrine.
+A grimdark 2D run-and-gun platformer in `public/gilded-flock/`. You play a Penitent Goose in power armour on an 18-level crusade in three acts, from a gothic hive-shrine down into the underhive and up the Spire of Heresy.
 
-- **Main menu** with Continue / New Crusade / Controls / Options (sound, music, screen shake).
-- **Campaign:** level 1 is the tutorial, and the crusade map and armoury open once you clear it. There are nine themed levels (cathedral, forge, bakery, sewer, frozen spire, throne room, crypt, burning scriptorium, heretic sanctum), chosen from a crusade map. There's a boss every 3 levels and a champion miniboss in levels 2, 5 and 8. Progress and best ranks are saved.
-- **Armoury:** pick a loadout before each level. Guns: Honk-Bolter, Twin Hymnal Pistols, Scatter-Blunderbuss, Promethium Flamer, Censer Mortar, Penitent Arbalest and Psalm-Spitter gatling. Melee: Chainsword, Saintly Talons, Thunder Hammer, Relic Halberd and Executioner's Greataxe. Clearing levels unlocks more.
-- **Heretics:** horned cultist swans, pigeon gunners, rats, servo-pigeons, shield Brutes, Crow Bombers, Bomb-Ducks, warding Preachers and leaping Flagellants.
-- **Bosses:** Abbess Swanhilde, Mor'Krumb the Leavened One, the Coo-ttle Walker, Lord Cygnar the Black Swan, Sister Ignatia and Heresiarch Heronimus.
+- **Main menu** with Continue / The Armoury / New Crusade / Controls / Options (sound, music, screen shake).
+- **Campaign:** level 1 is the tutorial. After it, the crusade map opens, split into three acts (I The Hive-Shrine, II The Underhive, III The Spire of Heresy) with six levels each. There's a boss every 3 levels and a champion miniboss between them. Themes include cathedral, forge, bakery, sewer, frozen spire, crypt, burning scriptorium, heretic sanctum, rust gardens, drowned docks, the void and the throne. Progress, best ranks and tithes are saved.
+- **Armoury:** a dedicated screen with a weapon grid, stats, a live preview of the goose wielding the weapon, and upgrades. Clearing levels earns **tithes**. Each weapon has three Sanctification levels: the first two add damage plus fire rate or swing speed, and the third unlocks a relic perk (exploding bolts, chain lightning, homing hymns, blade-waves on melee finishers…).
+  - **Guns (11):** Honk-Bolter, Twin Hymnal Pistols, Scatter-Blunderbuss, Promethium Flamer, Censer Mortar, Penitent Arbalest, Psalm-Spitter gatling, Tesla Thurible (chain lightning), Hymnal Swarm (homing micro-missiles), Saw-Launcher (ricocheting saw blades) and the Sunburst Cannon.
+  - **Melee (8):** Chainsword, Thunder Hammer, Saintly Talons, Relic Halberd, Executioner's Greataxe, Lightning Sabre, Censer Flail and Reaper's Warscythe.
+- **Heretics:** horned cultist swans, pigeon gunners, rats, servo-pigeons, shield Brutes, Crow Bombers, Bomb-Ducks, warding Preachers, leaping Zealots, Bloaters, laser-sighted Marksmen, perching Gargoyles and frenzy-banner Bearers.
+- **Bosses and champions:** Abbess Swanhilde, Mor'Krumb the Leavened One, the Coo-ttle Walker (and its Mk. II), Lord Cygnar the Black Swan, Sister Ignatia, Heresiarch Heronimus (and his Echo), Gorehorn the Warlord, the Organ of Unmaking, the Cleaver Sisters and the Hollow God-Gander.
 - **Controls:** **A/D** move, **Space** jump/flap/glide, **mouse** aim, **left click / K** shoot, **right click / J** melee combo (parries bullets), **Shift / L** dash, **E** HONK, **Q** HOLY HONK, **Esc** pause, **M** mute. Gamepads work too.
 - There are no image or sound files. Everything is drawn and synthesised in code (plain canvas plus WebAudio).
 

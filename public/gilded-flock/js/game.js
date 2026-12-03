@@ -7,10 +7,11 @@ const weather = Array.from({ length: 70 }, () => ({ x: rand(VW), y: rand(VH), s:
 
 // ---------- save data ----------
 const Save = {
-  d: { cleared: 0, best: {}, ranged: 'bolter', melee: 'chainsword' },
+  d: { cleared: 0, best: {}, ranged: 'bolter', melee: 'chainsword', tithes: 0, upg: {} },
   load() {
     try { Object.assign(this.d, JSON.parse(localStorage.getItem('gf-save') || '{}')); } catch (e) { /* fresh save */ }
-    if (new URLSearchParams(location.search).has('unlockall')) this.d.cleared = 9;
+    if (new URLSearchParams(location.search).has('unlockall')) { this.d.cleared = LEVELS.length; this.d.tithes = Math.max(this.d.tithes || 0, 3000); }
+    if (typeof this.d.tithes !== 'number') this.d.tithes = 0; if (!this.d.upg || typeof this.d.upg !== 'object') this.d.upg = {};
     if (!RANGED[this.d.ranged] || RANGED[this.d.ranged].unlock > this.d.cleared) this.d.ranged = 'bolter';
     if (!MELEE[this.d.melee] || MELEE[this.d.melee].unlock > this.d.cleared) this.d.melee = 'chainsword';
   },
@@ -77,11 +78,13 @@ function completeLevel() {
   const prev = Save.d.best[i];
   const order = 'CBAS';
   if (!prev || s.score > prev.score || order.indexOf(rank) > order.indexOf(prev.rank)) Save.d.best[i] = { rank: !prev || order.indexOf(rank) > order.indexOf(prev.rank) ? rank : prev.rank, score: Math.max(s.score, prev ? prev.score : 0) };
+  const tithe = Math.round((i >= before ? 1 : 0.4) * (60 + i * 6 + s.kills * 2 + { S: 80, A: 50, B: 25, C: 0 }[rank] + (LEVELS[i].boss ? 100 : 0)));
+  Save.d.tithes = (Save.d.tithes || 0) + tithe;
   Save.write();
   const unlocks = before === 0 ? ['The Armoury'] : [];
   for (const [k, w] of Object.entries(RANGED)) if (w.unlock > before && w.unlock <= Save.d.cleared) unlocks.push(w.name);
   for (const [k, w] of Object.entries(MELEE)) if (w.unlock > before && w.unlock <= Save.d.cleared) unlocks.push(w.name);
-  Game.clearInfo = { rank, unlocks, final: i === LEVELS.length - 1, stats: Object.assign({}, s) };
+  Game.clearInfo = { rank, unlocks, tithe, final: i === LEVELS.length - 1, stats: Object.assign({}, s) };
   Game.state = 'clear'; Game.endT = 0; Game.sel = Math.min(i + 1, LEVELS.length - 1);
   Sfx.fanfare(); Music.target = 0;
 }
@@ -108,6 +111,7 @@ function update(dt) {
   switch (Game.state) {
     case 'title': updateTitle(dt); break;
     case 'map': updateMap(dt); break;
+    case 'armoury': updateArmoury(dt); break;
     case 'play': updatePlay(dt); break;
     case 'pause':
       if (Input.hit('pause') || Input.hit('confirm')) Game.state = 'play';
@@ -160,7 +164,7 @@ function updatePlay(dt) {
     G.boss = new BOSS_TYPES[B.type](B); Music.boss = true;
     G.cine = { t: 0, max: 3.1, b: G.boss }; Sfx.roar(); Sfx.sting();
   }
-  for (const ex of G.exits) if (!p.dead && Math.abs(p.cx - ex.x) < 50 && Math.abs(p.y + p.h - ex.y) < 100 && G.exitT <= 0) {
+  for (const ex of G.exits) if (!p.dead && p.cx > ex.x - 50 && p.y + p.h > ex.y - 320 && p.y + p.h < ex.y + 60 && G.exitT <= 0) {
     G.exitT = 1.2; Sfx.bell(); G.banner('ONWARD', 'The path is cleansed', 1.4);
     for (let i = 0; i < 30; i++) P({ kind: 'spark', x: ex.x + rand(-40, 40), y: ex.y - rand(0, 180), vx: rand(-60, 60), vy: -rand(80, 240), life: rand(0.6, 1.2), size: 2.5, col: '#ffe27a', add: true });
   }
@@ -207,6 +211,7 @@ function render() {
   ctx.setTransform(S, 0, 0, S, OX, OY);
   ctx.save(); ctx.beginPath(); ctx.rect(0, 0, VW, VH); ctx.clip();
   if (Game.state === 'map') { drawMap(); ctx.restore(); return; }
+  if (Game.state === 'armoury') { drawArmoury(); ctx.restore(); return; }
   if (Game.state === 'title') { drawTitle(); ctx.restore(); return; }
   ART.boil = Math.floor(G.time * 9);
   const cx = G.cam.x, cy = G.cam.y;
@@ -261,13 +266,17 @@ function visRange() {
   const cx = G.cam.x, cy = G.cam.y;
   return { tx0: Math.max(0, Math.floor(cx / TS) - 1), tx1: Math.min(World.W - 1, Math.floor((cx + VW) / TS) + 1), ty0: Math.max(0, Math.floor(cy / TS) - 1), ty1: Math.min(World.H - 1, Math.floor((cy + VH) / TS) + 1) };
 }
-const ENEMY_DRAW = { swan: drawSwan, pigeon: drawPigeon, rat: drawRat, servo: drawServo, brute: drawBrute, crow: drawCrow, duck: drawDuck, preacher: drawPreacher, zealot: drawZealot };
+const ENEMY_DRAW = { swan: drawSwan, pigeon: drawPigeon, rat: drawRat, servo: drawServo, brute: drawBrute, crow: drawCrow, duck: drawDuck, preacher: drawPreacher, zealot: drawZealot, bloater: drawBloater, marksman: drawMarksman, gargoyle: drawGargoyle, bearer: drawBearer };
 function drawBossAny(b) {
   if (b instanceof Krumb) drawBoss(ctx, b);
   else if (b instanceof Abbess) drawAbbess(ctx, b);
   else if (b instanceof Walker) drawWalker(ctx, b);
   else if (b instanceof BlackSwan) drawBlackSwan(ctx, b);
   else if (b instanceof Heron) drawHeron(ctx, b);
+  else if (b instanceof Warlord) drawWarlord(ctx, b);
+  else if (b instanceof Organ) drawOrgan(ctx, b);
+  else if (b instanceof GodGander) drawGodGander(ctx, b);
+  else if (b instanceof Twins) for (const s of b.subs) if (!s.dead) drawAbbess(ctx, s);
 }
 function drawWorld() {
   const t = G.time, V = visRange(), T = World.theme;
@@ -334,10 +343,10 @@ function drawWorld() {
   for (const pk of G.pickups) glow(ctx, pk.x, pk.y - 6, 60, 'rgba(255,210,110,0.5)');
   for (const s of G.shots) {
     if (s.kind === 'flame') { const k = s.life / 0.55; glow(ctx, s.x, s.y, s.size * 2.2, `rgba(255,${(110 + k * 120) | 0},40,${0.7 * k})`); }
-    else glow(ctx, s.x, s.y, s.kind === 'rocket' ? 70 : s.kind === 'bolt' ? 46 : 24, 'rgba(255,190,80,0.7)');
+    else if (s.kind === 'sun') glow(ctx, s.x, s.y, s.mini ? 70 : 150, 'rgba(255,220,120,0.8)'); else glow(ctx, s.x, s.y, s.kind === 'rocket' ? 70 : s.kind === 'bolt' ? 46 : s.kind === 'saw' ? 30 : 24, 'rgba(255,190,80,0.7)');
   }
   for (const s of G.eshots) {
-    if (s.kind === 'wave' || s.kind === 'ring' || s.kind === 'pillar' || s.kind === 'flamepatch' || (s.kind === 'rock' && s.warn > 0)) continue;
+    if (s.kind === 'wave' || s.kind === 'ring' || s.kind === 'pillar' || s.kind === 'flamepatch' || s.kind === 'gas' || (s.kind === 'rock' && s.warn > 0)) continue;
     glow(ctx, s.x, s.y, s.kind === 'orb' ? 60 : 34, s.owner === 'p' ? 'rgba(120,220,255,0.7)' : s.kind === 'orb' || s.kind === 'feather' || s.kind === 'hex' ? 'rgba(220,80,255,0.6)' : 'rgba(255,140,50,0.6)');
   }
   for (const e of G.enemies) if (e.spawnT <= 0 && Math.abs(e.cx - G.cam.x - VW / 2) < 760) {
@@ -353,6 +362,8 @@ function drawWorld() {
     if (b instanceof Krumb) { glow(ctx, b.x, b.y, 300, `rgba(190,60,220,${0.16 + b.phase * 0.07})`); glow(ctx, b.x, b.y + 22, 70 + b.mouth * 60, 'rgba(255,90,230,0.5)'); }
     else if (b instanceof BlackSwan) { glow(ctx, b.x, b.y - 20, 380, `rgba(170,60,230,${0.32 + b.phase * 0.06})`); glow(ctx, b.x + b.face * 60, b.y - 106, 36, 'rgba(255,40,20,0.8)'); }
     else if (b instanceof Walker) { glow(ctx, b.cx + b.face * 18, b.y + 28, 50, 'rgba(255,160,60,0.4)'); }
+    else if (b instanceof GodGander) { glow(ctx, b.x, b.y, 420, `rgba(255,200,90,${0.18 + b.phase * 0.05})`); glow(ctx, b.x, b.y - 15, 60, 'rgba(200,100,255,0.8)'); }
+    else if (b instanceof Organ) { glow(ctx, b.cx, b.y + 225, 160, 'rgba(200,90,255,0.3)'); }
     else if (b instanceof Heron) { const st = b.staffTip(); glow(ctx, st.x, st.y, 90 * b.alpha, 'rgba(220,90,255,0.6)'); glow(ctx, b.cx, b.cy, 220 * b.alpha, 'rgba(160,40,120,0.25)'); }
     else glow(ctx, b.cx, b.cy - 30, 120, 'rgba(255,60,40,0.25)');
   }
@@ -381,12 +392,21 @@ function drawWorld() {
   }
 }
 function drawTelegraphs(b, t) {
+  if (b instanceof Twins) { for (const s of b.subs) if (!s.dead) drawTelegraphs(s, t); return; }
   const A = b.A, fl = A.floorY, pulse = 0.45 + Math.sin(t * 25) * 0.25;
   const band = (y, h, dir, x0) => { const g = ctx.createLinearGradient(x0, 0, x0 + dir * 900, 0); g.addColorStop(0, `rgba(255,40,30,${0.4 * pulse})`); g.addColorStop(1, 'rgba(255,40,30,0)'); ctx.fillStyle = g; ctx.fillRect(Math.min(x0, x0 + dir * 1400), y - h / 2, 1400, h); ctx.strokeStyle = `rgba(255,80,60,${pulse})`; ctx.lineWidth = 3; ctx.setLineDash([16, 10]); ctx.strokeRect(Math.min(x0, x0 + dir * 1400), y - h / 2, 1400, h); ctx.setLineDash([]); };
   const ring = (x, w) => { ctx.beginPath(); ctx.ellipse(x, fl - 3, w, w * 0.18, 0, 0, TAU); ctx.fillStyle = `rgba(255,40,30,${0.25 * pulse})`; ctx.fill(); ctx.lineWidth = 4; ctx.strokeStyle = `rgba(255,70,50,${pulse})`; ctx.stroke(); };
   if (b instanceof Krumb && (b.state === 'slamRise' || b.state === 'slamFall')) ring(b.x, b.rx * 1.1);
   if (b instanceof Abbess) { if (b.state === 'dashWind') band(b.y + b.h * 0.55, 60, b.face, b.cx); if (b.state === 'leap' && b.leapX) ring(b.leapX, 70); }
   if (b instanceof Walker && b.state === 'stomp' && !b.stomped) ring(b.cx, 140 + (0.9 - b.st) * 120);
+  if (b instanceof Warlord) { if (b.state === 'chargeWind') band(b.y + b.h * 0.6, 100, b.face, b.cx); if (b.state === 'leap' && b.leapX) ring(b.leapX, 90); if (b.state === 'smashWind') ring(b.cx + b.face * 80, 120); }
+  if (b instanceof GodGander) {
+    for (const h of b.hands) { if (h.state === 'slamUp') ring(h.x, 90); if (h.state === 'sweepSet') band(fl - 45, 90, -h.s, h.s < 0 ? b.left() - 40 : b.right() + 40); }
+    if (b.beam) { const bm = b.beam, L = 1600; ctx.save(); ctx.lineCap = 'round';
+      if (!bm.fired) { ctx.globalAlpha = 0.4 + pulse * 0.5; ctx.setLineDash([14, 10]); ctx.beginPath(); ctx.moveTo(bm.x0, bm.y0); ctx.lineTo(bm.x0 + Math.cos(bm.a) * L, bm.y0 + Math.sin(bm.a) * L); ctx.lineWidth = bm.t > bm.charge - 0.3 ? 6 : 3; ctx.strokeStyle = '#ff4a2a'; ctx.stroke(); ctx.setLineDash([]); }
+      else { for (const [lw, c] of [[70, 'rgba(120,40,160,0.5)'], [44, '#c070ff'], [18, '#ffffff']]) { ctx.beginPath(); ctx.moveTo(bm.x0, bm.y0); ctx.lineTo(bm.x0 + Math.cos(bm.a) * L, bm.y0 + Math.sin(bm.a) * L); ctx.lineWidth = lw; ctx.strokeStyle = c; ctx.stroke(); } }
+      ctx.restore(); }
+  }
   if (b instanceof Heron && b.state === 'sweepWind') { ctx.save(); ctx.beginPath(); ctx.moveTo(b.cx, b.y + 40); ctx.arc(b.cx, b.y + 40, 220, b.face > 0 ? -0.6 : Math.PI - 0.9, b.face > 0 ? 0.9 : Math.PI + 0.6); ctx.closePath(); ctx.fillStyle = `rgba(255,40,30,${0.22 * pulse})`; ctx.fill(); ctx.lineWidth = 3; ctx.strokeStyle = `rgba(255,80,60,${pulse})`; ctx.stroke(); ctx.restore(); }
   if (b instanceof BlackSwan) { if (b.state === 'diveWind') band(fl - 70, 120, b.face, b.x); if (b.state === 'hymn' && !b.sang) { ctx.save(); ctx.globalCompositeOperation = 'lighter'; glow(ctx, b.x, b.y, 260 + Math.sin(t * 20) * 30, 'rgba(200,80,255,0.5)'); ctx.restore(); } }
 }
@@ -397,6 +417,32 @@ function drawShot(s) {
     ctx.beginPath(); ctx.arc(s.x, s.y, s.size * (0.6 + (1 - k)), 0, TAU);
     ctx.fillStyle = k > 0.6 ? 'rgba(255,240,180,0.9)' : k > 0.3 ? 'rgba(255,150,40,0.8)' : 'rgba(120,60,40,0.5)'; ctx.fill();
     return;
+  }
+  if (s.kind === 'micro') {
+    ctx.save(); ctx.translate(s.x, s.y); ctx.rotate(s.a);
+    cel(ctx, [[-10, -3], [5, -3], [10, 0], [5, 3], [-10, 3]], '#c42a20', '#7a120c', { seed: 271, lw: 2, j: 0.2 });
+    star(ctx, -13, 0, 6 + Math.random() * 3, 2.5, 5, Math.random() * 6, '#ffd36a');
+    ctx.restore(); return;
+  }
+  if (s.kind === 'saw') {
+    ctx.save(); ctx.translate(s.x, s.y); ctx.rotate(s.spin || 0);
+    star(ctx, 0, 0, 16, 11, 12, 0, '#d0d4dc'); ctx.lineWidth = 2.6; ctx.strokeStyle = INK; ctx.stroke();
+    circ(ctx, 0, 0, 4, C.gold, 1.8);
+    ctx.globalAlpha = 0.35; ctx.beginPath(); ctx.arc(0, 0, 20, 0, TAU); ctx.lineWidth = 3; ctx.strokeStyle = '#fff'; ctx.stroke();
+    ctx.restore(); return;
+  }
+  if (s.kind === 'sun') {
+    const r = (s.mini ? 9 : 17) + Math.sin(s.t * 30) * 2;
+    star(ctx, s.x, s.y, r * 1.8, r * 0.8, 10, s.t * 4, '#ffcf6a');
+    circ(ctx, s.x, s.y, r, '#fff6d0', 3); circ(ctx, s.x, s.y, r * 0.5, '#ffffff', 0);
+    return;
+  }
+  if (s.kind === 'slashwave') {
+    const k = s.life / 0.38, d = sgn(s.vx);
+    ctx.save(); ctx.translate(s.x, s.y); ctx.scale(d, 1); ctx.globalAlpha = Math.min(1, k * 2);
+    ctx.beginPath(); ctx.arc(-20, 0, 38, -1.1, 1.1); ctx.arc(-34, 0, 34, 1.0, -1.0, true); ctx.closePath();
+    ctx.fillStyle = '#fff6dc'; ctx.fill(); ctx.lineWidth = 3; ctx.strokeStyle = INK; ctx.stroke();
+    ctx.restore(); return;
   }
   if (s.kind === 'grenade') {
     ctx.save(); ctx.translate(s.x, s.y); ctx.rotate(s.rot || 0);
@@ -505,9 +551,11 @@ function drawEShot(s, t) {
       ctx.restore(); break;
     case 'feather':
       ctx.save(); ctx.translate(s.x, s.y); ctx.rotate(Math.atan2(s.vy, s.vx));
-      ctx.beginPath(); ctx.ellipse(0, 0, 16, 5, 0, 0, TAU); ctx.fillStyle = mine ? '#9fe6ff' : '#2a222c'; ctx.fill(); ctx.lineWidth = 2.5; ctx.strokeStyle = mine ? INK : '#c070e0'; ctx.stroke();
+      ctx.beginPath(); ctx.ellipse(0, 0, 16, 5, 0, 0, TAU); ctx.fillStyle = mine ? '#9fe6ff' : s.style === 'gold' ? C.gold : '#2a222c'; ctx.fill(); ctx.lineWidth = 2.5; ctx.strokeStyle = mine ? INK : s.style === 'gold' ? INK : '#c070e0'; ctx.stroke();
       ctx.beginPath(); ctx.moveTo(-18, 0); ctx.lineTo(14, 0); ctx.lineWidth = 1.5; ctx.stroke();
       ctx.restore(); break;
+    case 'gas': { const k = Math.min(1, s.life / 0.6); ctx.save(); ctx.globalAlpha = 0.22 * k; ctx.beginPath(); ctx.arc(s.x, s.y, 75, 0, TAU); ctx.fillStyle = '#8ac040'; ctx.fill(); ctx.globalAlpha = 0.5 * k; ctx.lineWidth = 2; ctx.setLineDash([6, 6]); ctx.strokeStyle = '#c8ff5a'; ctx.stroke(); ctx.setLineDash([]); ctx.restore(); break; }
+    case 'bile': circ(ctx, s.x, s.y, 9, mine ? '#9fe6ff' : '#9ac040', 2.4); circ(ctx, s.x - 2, s.y - 2, 3, '#e0ff9a', 0); break;
     case 'flamepatch': { const k = Math.min(1, s.life / 0.4); ctx.save(); ctx.globalAlpha = k; ctx.beginPath(); ctx.ellipse(s.x, s.y - 2, 22, 6, 0, 0, TAU); ctx.fillStyle = '#ff7a2a'; ctx.fill(); ctx.restore(); break; }
     case 'pillar':
       if (s.warn > 0) {
@@ -552,6 +600,18 @@ function drawFx(t) {
       ctx.beginPath(); ctx.ellipse(f.x, f.y - 2, 30 + k * 10, 7, 0, 0, TAU); ctx.lineWidth = 3; ctx.strokeStyle = '#e07aff'; ctx.stroke();
     } else if (f.type === 'phase') {
       for (let i = 0; i < 3; i++) { const r = Math.max(1, k * 1100 - i * 90); ctx.beginPath(); ctx.arc(f.x, f.y, r, 0, TAU); ctx.lineWidth = 30 * (1 - k); ctx.strokeStyle = i === 1 ? 'rgba(255,240,220,0.9)' : 'rgba(224,90,255,0.8)'; ctx.stroke(); }
+    } else if (f.type === 'zap') {
+      ctx.save(); ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+      for (const [lw, c] of [[9 * (1 - k) + 2, INK], [5 * (1 - k) + 1, '#7ac8ff'], [2, '#ffffff']]) {
+        ctx.beginPath();
+        for (let i = 0; i < f.pts.length - 1; i++) {
+          const [ax, ay] = f.pts[i], [bx, by] = f.pts[i + 1], n = 6;
+          if (i === 0) ctx.moveTo(ax, ay);
+          for (let j = 1; j <= n; j++) { const q = j / n, jit = j < n ? 14 : 0; ctx.lineTo(lerp(ax, bx, q) + hash(ART.boil * 13 + i * 7 + j) * jit, lerp(ay, by, q) + hash(ART.boil * 17 + i * 5 + j + 3) * jit); }
+        }
+        ctx.lineWidth = lw; ctx.strokeStyle = c; ctx.stroke();
+      }
+      ctx.restore();
     } else if (f.type === 'slash') {
       const l = f.len * (0.4 + k * 0.6), w = 14 * (1 - k), ca = Math.cos(f.a), sa = Math.sin(f.a);
       ctx.save(); ctx.translate(f.x, f.y);
