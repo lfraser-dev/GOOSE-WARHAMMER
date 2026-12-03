@@ -18,6 +18,7 @@ function miniFoe(type, x, y, s) {
 function drawHUD() {
   const p = G.player, t = G.time;
   ART.boil = Math.floor(t * 9);
+  if (G.cine) { drawCine(); return; }
   ctx.save();
   circ(ctx, 62, 62, 44, '#2a1c18', 5);
   ctx.beginPath(); ctx.arc(62, 62, 39, 0, TAU); ctx.lineWidth = 4; ctx.strokeStyle = C.gold; ctx.stroke();
@@ -69,11 +70,18 @@ function drawHUD() {
   }
   const b = G.boss;
   if (b && !b.dead && b.state !== 'intro') {
-    const bx = 560, by = 50, bw = 400, bh = 16, f = Math.max(0, b.hp / b.maxHp);
-    txt(ctx, b.name, bx + bw / 2, by - 20, 26, '#f0d8f4', 'center', F_TITLE);
-    cel(ctx, [[bx - 5, by - 5], [bx + bw + 5, by - 5], [bx + bw + 5, by + bh + 5], [bx - 5, by + bh + 5]], '#2a1c18', '#1a100c', { seed: 360, lw: 4, j: 0.4 });
-    const bg = ctx.createLinearGradient(0, by, 0, by + bh); bg.addColorStop(0, b.col[0]); bg.addColorStop(1, b.col[1]);
+    const bx = 470, by = 52, bw = 580, bh = 18, f = Math.max(0, b.hp / b.maxHp);
+    b.hpLag = b.hpLag === undefined ? f : (b.hpLag > f ? Math.max(f, b.hpLag - 0.004) : f);
+    txt(ctx, b.name, bx + bw / 2, by - 24, 28, '#f0d8f4', 'center', F_TITLE);
+    cel(ctx, [[bx - 8, by - 7], [bx + bw + 8, by - 7], [bx + bw + 8, by + bh + 7], [bx - 8, by + bh + 7]], '#3a2a20', '#1a100c', { seed: 360, lw: 4, j: 0.4 });
+    ctx.fillStyle = '#120a08'; ctx.fillRect(bx, by, bw, bh);
+    ctx.fillStyle = '#f4e6c0'; ctx.fillRect(bx, by, bw * b.hpLag, bh);
+    const bg = ctx.createLinearGradient(0, by, 0, by + bh); bg.addColorStop(0, lighten(b.col[0]) || b.col[0]); bg.addColorStop(0.5, b.col[0]); bg.addColorStop(1, b.col[1]);
     ctx.fillStyle = bg; ctx.fillRect(bx, by, bw * f, bh);
+    if (b.flash > 0) { ctx.fillStyle = 'rgba(255,255,255,0.5)'; ctx.fillRect(bx, by, bw * f, bh); }
+    for (const m of b instanceof BlackSwan ? [0.65, 0.3] : b instanceof Krumb ? [0.6, 0.3] : [0.5]) { ctx.fillStyle = INK; ctx.fillRect(bx + bw * m - 2, by - 3, 4, bh + 6); }
+    ctx.lineWidth = 3; ctx.strokeStyle = C.gold; ctx.strokeRect(bx - 3, by - 3, bw + 6, bh + 6);
+    for (const [sx, m] of [[bx - 26, 1], [bx + bw + 26, -1]]) { ctx.save(); ctx.translate(sx, by + bh / 2); ctx.scale(m, 1); drawGooseSkull(ctx, -4, 0, 1.15, C.gold, C.goldS); ctx.restore(); }
   }
   const bn = G.bannerObj;
   if (bn) {
@@ -103,30 +111,143 @@ function controlsList(x, y, size = 20) {
   ];
   rows.forEach(([k, v], i) => { txt(ctx, k, x, y + i * (size + 7), size, '#ffd36a', 'right'); txt(ctx, v, x + 16, y + i * (size + 7), size, '#e6d6b6', 'left'); });
 }
-function drawTitle() {
-  const t = Game.t;
-  ctx.fillStyle = 'rgba(8,4,4,0.45)'; ctx.fillRect(0, 0, VW, VH);
-  ART.boil = Math.floor(t * 9);
-  ctx.save(); ctx.globalCompositeOperation = 'lighter'; glow(ctx, 300, 420, 300, 'rgba(255,190,90,0.25)'); ctx.restore();
-  cel(ctx, [[190, 720], [410, 720], [390, 600], [210, 600]], '#6b5d4e', '#3e342b', { seed: 1, lw: 5 });
-  cel(ctx, [[170, 610], [430, 610], [430, 586], [170, 586]], '#857462', '#4e4236', { seed: 2, lw: 5 });
-  const hero = { anim: t, face: 1, vx: 0, vy: 0, onGround: true, runPhase: 0, aim: -0.35 + Math.sin(t * 0.7) * 0.08, sqx: 1, sqy: 1, glide: false, flapT: 0, honkT: Math.sin(t * 0.5) > 0.96 ? 1 : 0, muzzle: 0, hurtFlash: 0, ranged: Save.d.ranged, melee: Save.d.melee };
-  drawGoose(ctx, hero, 300, 588, 3.1);
-  ctx.save(); ctx.translate(820, 150); ctx.rotate(-0.02);
-  txt(ctx, 'The Gilded Flock', 0, 0, 104, '#f2d27a', 'center', F_TITLE, 12);
+// ---------- main menu ----------
+const Opts = { d: { music: true, shake: true }, load() { try { Object.assign(this.d, JSON.parse(localStorage.getItem('gf-opts') || '{}')); } catch (e) { /* defaults */ } }, write() { try { localStorage.setItem('gf-opts', JSON.stringify(this.d)); } catch (e) { /* private */ } } };
+function menuItems() {
+  const has = Save.d.cleared > 0, it = [{ id: 'go', label: has ? 'Continue the Crusade' : 'Begin the Crusade' }];
+  if (has) it.push({ id: 'new', label: 'New Crusade' });
+  it.push({ id: 'controls', label: 'Controls' }, { id: 'options', label: 'Options' });
+  return it;
+}
+function menuAct(id) {
+  Sfx.init(); Sfx.click();
+  if (id === 'go') { if (Save.d.cleared === 0) { Sfx.bell(); startLevel(0); } else { Game.state = 'map'; Game.sel = Math.min(Save.d.cleared, LEVELS.length - 1); Game.t = 0; } }
+  else if (id === 'new') Game.panel = 'confirm';
+  else Game.panel = id;
+}
+function updateTitle(dt) {
+  G.time += dt;
+  const I = Input;
+  if (Game.panel) {
+    if (Game.panel === 'options') {
+      const n = 3;
+      if (I.hit('up')) { Game.optSel = (Game.optSel + n - 1) % n; Sfx.click(); }
+      if (I.hit('down')) { Game.optSel = (Game.optSel + 1) % n; Sfx.click(); }
+      let act = I.hit('confirm') || I.hit('left') || I.hit('right') ? Game.optSel : -1;
+      for (const r of uiRects) if (clickIn(r) && r.act === 'opt') act = r.i;
+      if (act === 0) { Sfx.init(); Sfx.toggleMute(); }
+      if (act === 1) { Opts.d.music = !Opts.d.music; Sfx.setMusic(Opts.d.music); }
+      if (act === 2) { Opts.d.shake = !Opts.d.shake; G.addShake(10); }
+      if (act >= 0) { Opts.write(); Sfx.click(); }
+    }
+    if (Game.panel === 'confirm') {
+      if (I.hits.has('KeyY') || uiRects.some((r) => r.act === 'yes' && clickIn(r))) { Save.d.cleared = 0; Save.d.best = {}; Save.d.ranged = 'bolter'; Save.d.melee = 'chainsword'; Save.write(); Game.panel = null; Sfx.bell(); startLevel(0); return; }
+      if (I.hits.has('KeyN') || uiRects.some((r) => r.act === 'no' && clickIn(r))) { Game.panel = null; Sfx.click(); return; }
+    }
+    if (I.hits.has('Escape') || I.hits.has('Backspace') || I.padHits.has(1) || (Game.panel !== 'options' && Game.panel !== 'confirm' && (I.hit('confirm') || I.mLHit))) { Game.panel = null; Sfx.click(); }
+    return;
+  }
+  const items = menuItems();
+  Game.menuSel = clamp(Game.menuSel || 0, 0, items.length - 1);
+  if (I.hit('up')) { Game.menuSel = (Game.menuSel + items.length - 1) % items.length; Sfx.init(); Sfx.click(); }
+  if (I.hit('down')) { Game.menuSel = (Game.menuSel + 1) % items.length; Sfx.init(); Sfx.click(); }
+  for (const r of uiRects) if (r.act === 'menu') { if (hoverIn(r) && Game.lastMx !== I.mx + ',' + I.my) Game.menuSel = r.i; if (clickIn(r)) { menuAct(items[r.i].id); return; } }
+  Game.lastMx = I.mx + ',' + I.my;
+  if (I.hits.has('Enter') || I.hits.has('Space') || I.padHits.has(0) || I.padHits.has(9)) menuAct(items[Game.menuSel].id);
+}
+function logo(x, y, s) {
+  ctx.save(); ctx.translate(x, y); ctx.scale(s, s);
+  ctx.save(); ctx.globalCompositeOperation = 'lighter'; glow(ctx, 0, 30, 330, 'rgba(255,190,90,0.22)'); ctx.restore();
+  ctx.save(); ctx.globalAlpha = 0.55; drawHeraldry(ctx, 0, 40, 3.2, '#5a3a14', '#3a240a'); ctx.restore();
+  const lineTxt = (str, yy, size) => {
+    ctx.font = `${size}px ${F_TITLE}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round';
+    ctx.lineWidth = size * 0.2; ctx.strokeStyle = INK; ctx.strokeText(str, 4, yy + 5); ctx.strokeText(str, 0, yy);
+    const g = ctx.createLinearGradient(0, yy - size * 0.5, 0, yy + size * 0.5);
+    g.addColorStop(0, '#fff4c8'); g.addColorStop(0.45, '#f2c45a'); g.addColorStop(0.55, '#b8822a'); g.addColorStop(1, '#f7d27a');
+    ctx.fillStyle = g; ctx.fillText(str, 0, yy);
+    ctx.lineWidth = 1.5; ctx.strokeStyle = 'rgba(255,250,220,0.7)'; ctx.strokeText(str, -1, yy - 1);
+  };
+  lineTxt('The Gilded', -44, 88); lineTxt('Flock', 58, 108);
+  line(ctx, [[-250, 120], [-40, 120]], 4, C.gold, 3, 0.5); line(ctx, [[40, 120], [250, 120]], 4, C.gold, 4, 0.5);
+  drawGooseSkull(ctx, -6, 120, 1.1, C.gold, C.goldS);
+  txt(ctx, 'A  PENITENT’S  CRUSADE', 0, 152, 26, '#e6d6b6');
   ctx.restore();
-  txt(ctx, 'A  PENITENT’S  CRUSADE', 820, 222, 30, '#e6d6b6');
-  line(ctx, [[600, 250], [1040, 250]], 3, C.gold, 5, 0.6);
-  controlsList(800, 300, 21);
-  if (Math.sin(t * 4) > -0.4) txt(ctx, 'CLICK  or  PRESS  SPACE  to begin thy crusade', 820, 620, 30, '#ffffff');
-  txt(ctx, 'Gamepad supported  •  M to mute' + (Sfx.muted ? ' (muted)' : ''), 820, 662, 18, '#9a8f86');
+}
+function drawTitle() {
+  const t = Game.t; uiRects = [];
+  ART.boil = Math.floor(t * 8);
+  World.theme = THEMES.cathedral; setBackgrounds('cathedral');
+  drawBackground(200 + t * 14, 336);
+  // the cliff + the hero
+  ctx.fillStyle = 'rgba(10,5,5,0.35)'; ctx.fillRect(0, 0, VW, VH);
+  ctx.save(); ctx.globalCompositeOperation = 'lighter'; glow(ctx, 330, 400, 380, 'rgba(255,180,80,0.28)'); ctx.restore();
+  cel(ctx, [[-20, 730], [-20, 560], [80, 520], [190, 540], [300, 506], [420, 520], [520, 560], [600, 610], [640, 730]], '#3e3228', '#1e1814', { seed: 3, lw: 6, j: 1.5, dx: 8, dy: -10 });
+  cel(ctx, [[140, 560], [260, 540], [380, 548], [470, 572], [300, 584]], '#5a4b3c', '#3e3228', { seed: 4, lw: 4, j: 1 });
+  for (let i = 0; i < 5; i++) drawGooseSkull(ctx, 60 + i * 110 + hash(i) * 20, 600 + Math.abs(hash(i + 3)) * 60, 0.9, '#8a7a62', '#5a4b3c');
+  const hero = { anim: t, face: 1, vx: 120 + Math.sin(t) * 40, vy: 0, onGround: true, runPhase: 0, aim: -0.3 + Math.sin(t * 0.7) * 0.06, sqx: 1, sqy: 1 + Math.sin(t * 2.2) * 0.01, glide: false, flapT: 0, honkT: Math.sin(t * 0.45) > 0.97 ? 1 : 0, muzzle: 0, hurtFlash: 0, ranged: Save.d.ranged, melee: Save.d.melee, wind: 1 };
+  drawGoose(ctx, hero, 300, 552, 2.6);
+  for (let i = 0; i < 18; i++) { const k = (t * 0.25 + i / 18) % 1; ctx.save(); ctx.translate(-40 + k * 1400, 120 + ((i * 97) % 500) + Math.sin(t * 2 + i) * 20); ctx.rotate(t * 3 + i); ctx.globalAlpha = 0.7 * Math.sin(k * Math.PI); ctx.beginPath(); ctx.ellipse(0, 0, 7, 2.5, 0, 0, TAU); ctx.fillStyle = '#f4efe2'; ctx.fill(); ctx.restore(); }
+  // right side: logo + menu
+  const g = ctx.createLinearGradient(640, 0, VW, 0); g.addColorStop(0, 'rgba(8,4,4,0)'); g.addColorStop(0.35, 'rgba(8,4,4,0.55)'); g.addColorStop(1, 'rgba(8,4,4,0.75)');
+  ctx.fillStyle = g; ctx.fillRect(640, 0, 640, VH);
+  logo(930, 150 + Math.sin(t * 1.2) * 3, 1);
+  if (!Game.panel) {
+    const items = menuItems();
+    items.forEach((it, i) => {
+      const y = 372 + i * 66, sel = i === Game.menuSel, R = { x: 730, y: y - 28, w: 400, h: 56, act: 'menu', i };
+      uiRects.push(R);
+      if (sel) {
+        const wv = Math.sin(t * 6) * 2;
+        cel(ctx, [[R.x - 10, R.y + 6], [R.x + R.w + 10, R.y + 2], [R.x + R.w - 6, R.y + R.h / 2], [R.x + R.w + 14, R.y + R.h - 2], [R.x - 14, R.y + R.h + 2], [R.x + 4, R.y + R.h / 2]], '#a5241a', '#5e130e', { seed: 900 + i, lw: 4, j: 1 });
+        drawGooseSkull(ctx, R.x - 34 + wv, y, 1, C.gold, C.goldS);
+        ctx.save(); ctx.scale(-1, 1); drawGooseSkull(ctx, -(R.x + R.w + 34) - wv, y, 1, C.gold, C.goldS); ctx.restore();
+      }
+      txt(ctx, it.label, R.x + R.w / 2, y + 2, sel ? 42 : 36, sel ? '#fff2d0' : '#c9b48a', 'center', F_TITLE);
+    });
+    txt(ctx, '↑ ↓  or  mouse to choose   •   ENTER  /  click  to select', 930, 660, 17, '#9a8f86');
+    if (Save.d.cleared > 0) txt(ctx, `Levels cleansed: ${Save.d.cleared} / ${LEVELS.length}`, 930, 690, 17, '#c9b48a');
+  } else drawMenuPanel();
+  ctx.save(); ctx.translate(Input.mx, Input.my); shp(ctx, [[0, 0], [18, 8], [8, 10], [6, 20]], C.gold, { seed: 780, lw: 2.5, j: 0.2 }); ctx.restore();
+}
+function parchment(x, y, w, h, seed) {
+  cel(ctx, [[x, y + 4], [x + w, y], [x + w + 4, y + h], [x - 2, y + h + 3]], '#e0cc9a', '#a8915e', { seed, lw: 5, j: 1.5, dx: -5, dy: -7 });
+  circ(ctx, x + w - 18, y + h - 14, 13, C.red, 3);
+}
+function drawMenuPanel() {
+  const t = Game.t;
+  if (Game.panel === 'controls') {
+    parchment(700, 250, 480, 410, 950);
+    txt(ctx, 'The Rites of War', 940, 284, 38, '#3a2410', 'center', F_TITLE, 0);
+    const rows = [['A / D', 'March'], ['SPACE', 'Jump, flap, hold to glide'], ['S + SPACE', 'Drop through girders'], ['MOUSE', 'Aim'], ['LEFT CLICK / K', 'Fire'], ['RIGHT CLICK / J', 'Melee combo, parries'], ['SHIFT / L', 'Dash'], ['E', 'HONK'], ['Q', 'HOLY HONK'], ['ESC', 'Pause']];
+    rows.forEach(([k, v], i) => { txt(ctx, k, 920, 326 + i * 30, 20, '#7a1a12', 'right', F_HUD, 0); txt(ctx, v, 936, 326 + i * 30, 20, '#2a180c', 'left', F_HUD, 0); });
+    txt(ctx, 'Gamepad works too', 940, 632, 17, '#5a4020', 'center', F_HUD, 0);
+  } else if (Game.panel === 'options') {
+    parchment(720, 300, 440, 300, 951);
+    txt(ctx, 'Options', 940, 336, 40, '#3a2410', 'center', F_TITLE, 0);
+    const rows = [['Sound', !Sfx.muted], ['Music', Opts.d.music], ['Screen shake', Opts.d.shake]];
+    Game.optSel = Game.optSel || 0;
+    rows.forEach(([k, on], i) => {
+      const y = 400 + i * 58, R = { x: 760, y: y - 24, w: 360, h: 48, act: 'opt', i }; uiRects.push(R);
+      if (i === Game.optSel || hoverIn(R)) { ctx.fillStyle = 'rgba(165,36,26,0.18)'; ctx.fillRect(R.x, R.y, R.w, R.h); }
+      txt(ctx, k, 790, y, 28, '#2a180c', 'left', F_HUD, 0);
+      cel(ctx, [[1010, y - 16], [1090, y - 16], [1090, y + 16], [1010, y + 16]], on ? '#5a8a2a' : '#6a2a20', on ? '#3a5a1a' : '#3a1410', { seed: 960 + i, lw: 3, j: 0.4 });
+      txt(ctx, on ? 'ON' : 'OFF', 1050, y + 1, 22, '#fff2d0');
+    });
+    txt(ctx, 'ESC to return', 940, 580, 17, '#5a4020', 'center', F_HUD, 0);
+  } else if (Game.panel === 'confirm') {
+    parchment(720, 330, 440, 230, 952);
+    txt(ctx, 'Abandon thy crusade?', 940, 376, 36, '#3a2410', 'center', F_TITLE, 0);
+    txt(ctx, 'All progress and unlocked weapons will be lost.', 940, 420, 19, '#5a2a10', 'center', F_HUD, 0);
+    const yes = { x: 770, y: 460, w: 160, h: 50, act: 'yes' }, no = { x: 950, y: 460, w: 160, h: 50, act: 'no' }; uiRects.push(yes, no);
+    for (const [r, l, c] of [[yes, 'YES (Y)', '#a5241a'], [no, 'NO (N)', '#4a3a2a']]) { cel(ctx, [[r.x, r.y], [r.x + r.w, r.y], [r.x + r.w, r.y + r.h], [r.x, r.y + r.h]], hoverIn(r) ? '#d04a3a' : c, '#2a1410', { seed: r.x, lw: 3.5, j: 0.6 }); txt(ctx, l, r.x + r.w / 2, r.y + r.h / 2, 24, '#fff2d0'); }
+  }
 }
 function drawPause() {
   ctx.fillStyle = 'rgba(8,4,4,0.78)'; ctx.fillRect(0, 0, VW, VH);
   txt(ctx, 'Paused', VW / 2, 110, 80, '#f2d27a', 'center', F_TITLE);
   txt(ctx, LEVELS[Game.level].name, VW / 2, 170, 26, '#e6d6b6');
   controlsList(VW / 2 - 10, 230, 22);
-  txt(ctx, 'ESC  resume   •   R  restart level   •   X  quit to the map   •   M  sound ' + (Sfx.muted ? 'OFF' : 'ON'), VW / 2, 640, 22, '#ffffff');
+  txt(ctx, 'ESC  resume   •   R  restart level   •   X  quit   •   M  sound ' + (Sfx.muted ? 'OFF' : 'ON'), VW / 2, 640, 22, '#ffffff');
 }
 function drawDead() {
   const k = Math.min(1, Game.endT * 2);
@@ -160,6 +281,20 @@ function drawClear() {
   ctx.restore();
 }
 
+function drawCine() {
+  const c = G.cine, b = c.b, k = c.t / c.max;
+  const bars = Math.min(1, c.t / 0.35, (c.max - c.t) / 0.35) * 78;
+  ctx.fillStyle = '#000'; ctx.fillRect(0, 0, VW, bars); ctx.fillRect(0, VH - bars, VW, bars);
+  const inT = clamp((c.t - 0.5) / 0.45, 0, 1), outT = clamp((c.max - c.t) / 0.4, 0, 1), a = Math.min(inT, outT);
+  if (a <= 0) return;
+  const slide = (1 - easeOutBack(inT)) * -500;
+  ctx.save(); ctx.globalAlpha = a; ctx.translate(slide, 0);
+  cel(ctx, [[60, 130], [760, 114], [740, 210], [40, 220]], '#8a1a14', '#4a0a08', { seed: 990, lw: 5, j: 3 });
+  txt(ctx, (G.bossArena && G.bossArena.endsLevel ? '\u2620  BOSS  \u2620' : '\u2694  CHAMPION  \u2694'), 90, 98, 22, '#ffb0a0', 'left');
+  txt(ctx, b.name, 90, 158, b.name.length > 22 ? 46 : 56, '#fff2d0', 'left', F_TITLE, 10);
+  txt(ctx, b.sub || '', 96, 200, 24, '#f4d0b0', 'left');
+  ctx.restore();
+}
 // ---------- crusade map + armoury ----------
 function cycleWeapon(kind, dir) {
   const list = kind === 'ranged' ? Object.keys(RANGED) : Object.keys(MELEE), defs = kind === 'ranged' ? RANGED : MELEE;
@@ -257,9 +392,11 @@ function drawMap() {
     const n = Object.keys(defs).filter((k) => defs[k].unlock <= Save.d.cleared).length, tot = Object.keys(defs).length;
     txt(ctx, `${n}/${tot} unlocked`, px + 70, y + 98, 13, '#9a8f86', 'center', F_HUD, 2);
   };
-  card('ranged', 398, RANGED, Save.d.ranged);
-  line(ctx, [[px + 20, 516], [px + pw - 20, 516]], 2, 'rgba(220,174,66,0.5)', 9, 0.4);
-  card('melee', 520, MELEE, Save.d.melee);
+  if (Save.d.cleared > 0) {
+    card('ranged', 398, RANGED, Save.d.ranged);
+    line(ctx, [[px + 20, 516], [px + pw - 20, 516]], 2, 'rgba(220,174,66,0.5)', 9, 0.4);
+    card('melee', 520, MELEE, Save.d.melee);
+  } else { txt(ctx, 'Sealed until The Narthex is cleansed', px + pw / 2, 500, 24, '#9a8f86'); drawGooseSkull(ctx, px + pw / 2 - 10, 560, 2, '#5a4b3c', '#3e3228'); }
   // begin
   const go = { x: px + 40, y: 656, w: pw - 80, h: 50, act: 'go' }; uiRects.push(go);
   const gh = hoverIn(go);

@@ -195,7 +195,7 @@ const LEVELS = [
 
 function buildLevel(i) {
   const L = LEVELS[i], d = L.build();
-  World.level = i; World.theme = THEMES[L.theme];
+  World.level = i; World.theme = THEMES[L.theme]; World.themeKey = L.theme;
   World.W = d.W; World.H = d.H; World.g = d.g; World.ents = d.ents; World.arenas = d.arenas; World.boss = d.boss;
   World.chunks.clear(); World.props.clear();
   for (const e of World.ents) if (e.type === 'barrel') World.g[e.y][e.x] = 'B';
@@ -334,7 +334,9 @@ function tileEdges(x, tx, ty) {
       x.fillStyle = T.moss;
       for (let k = 0; k < 3; k++) { const gx = X + 8 + k * 15 + hash(sd + k) * 4; x.beginPath(); x.ellipse(gx, Y - 3, 6, 3, 0, Math.PI, TAU); x.fill(); }
       if (hash(sd + 40) > 0.2) { const dx = X + 12 + Math.abs(hash(sd + 41)) * 24, len = 8 + Math.abs(hash(sd + 42)) * 14; x.fillStyle = T.drip; x.fillRect(dx, Y + 10, 3, len); x.beginPath(); x.arc(dx + 1.5, Y + 10 + len, 2.5, 0, TAU); x.fill(); }
+      if (tileAt(tx, ty - 1) === ' ' && Math.abs(hash(sd + 77)) < 0.3) drawDecor(x, X + 8 + Math.abs(hash(sd + 78)) * 30, Y - 3, sd);
     }
+    if (!d && World.themeKey === 'spire' && tileAt(tx, ty + 1) === ' ') for (let k = 0; k < 3; k++) { const ix = X + 8 + k * 14 + hash(sd + k) * 4, il = 8 + Math.abs(hash(sd + k + 5)) * 16; x.beginPath(); x.moveTo(ix - 4, Y + TS); x.lineTo(ix, Y + TS + il); x.lineTo(ix + 4, Y + TS); x.fillStyle = '#cfe6ff'; x.fill(); x.lineWidth = 2; x.strokeStyle = INK; x.stroke(); }
   } else if (c === '=') {
     const lft = tileAt(tx - 1, ty) !== '=', rgt = tileAt(tx + 1, ty) !== '=';
     x.strokeStyle = INK; x.lineWidth = 3;
@@ -355,5 +357,31 @@ function tileEdges(x, tx, ty) {
       x.fillStyle = World.theme === THEMES.spire ? '#cfe6ff' : '#80828a'; x.fill(); x.lineWidth = 2.5; x.strokeStyle = INK; x.stroke();
       x.beginPath(); x.moveTo(sx - 2, Y + 24); x.lineTo(sx + hash(sd + k) * 2, Y + 14); x.lineTo(sx + 2, Y + 24); x.fillStyle = '#7a1a12'; x.fill();
     }
+  }
+}
+
+// little props on top of exposed ground (baked into the chunk canvases)
+function drawDecor(x, X, Y, sd) {
+  const k = World.themeKey, r = Math.abs(hash(sd + 91)), pickT = (arr) => arr[Math.floor(r * arr.length) % arr.length];
+  const kinds = { cathedral: ['skulls', 'candles', 'rubble', 'moss'], forge: ['gear', 'rubble', 'pipe', 'skulls'], bakery: ['crumbs', 'candles', 'rubble', 'skulls'], sewer: ['shrooms', 'bones', 'moss', 'rubble'], spire: ['snow', 'snow', 'rubble', 'skulls'], throne: ['feathers', 'candles', 'skulls', 'rubble'] }[k] || ['rubble'];
+  const kind = pickT(kinds);
+  switch (kind) {
+    case 'skulls': drawGooseSkull(x, X, Y - 7, 0.75, C.bone, C.boneS); if (r > 0.5) drawGooseSkull(x, X + 14, Y - 6, 0.6, C.bone, C.boneS); break;
+    case 'candles':
+      for (let i = 0; i < 3; i++) { const cx = X + i * 7, h = 8 + (i % 2) * 6; cel(x, [[cx - 2.5, Y], [cx + 2.5, Y], [cx + 2.5, Y - h], [cx - 2.5, Y - h]], '#efe3c4', '#b5a681', { seed: sd + i, lw: 1.8, j: 0.2 }); x.beginPath(); x.ellipse(cx, Y - h - 4, 2.2, 4, 0, 0, TAU); x.fillStyle = '#ffd36a'; x.fill(); }
+      x.save(); x.globalCompositeOperation = 'lighter'; glow(x, X + 7, Y - 14, 30, 'rgba(255,190,90,0.35)'); x.restore();
+      break;
+    case 'rubble': for (let i = 0; i < 3; i++) cel(x, ePts(X + i * 9, Y - 3, 5 + hash(sd + i) * 2, 4, 5), World.theme.ledge, World.theme.stone[1], { seed: sd + i, lw: 2, j: 0.8 }); break;
+    case 'moss': for (let i = 0; i < 4; i++) { x.beginPath(); x.moveTo(X + i * 5, Y); x.quadraticCurveTo(X + i * 5 - 3, Y - 8, X + i * 5 + 2, Y - 12 - (i % 2) * 4); x.lineWidth = 2.2; x.strokeStyle = World.theme.moss; x.stroke(); } break;
+    case 'gear': x.save(); x.beginPath(); x.rect(X - 14, Y - 30, 30, 30); x.clip(); star(x, X, Y, 13, 10, 8, 0.2, C.brass); x.lineWidth = 2.4; x.strokeStyle = INK; x.stroke(); circ(x, X, Y, 4, INK, 0); x.restore(); break;
+    case 'pipe': cel(x, [[X - 4, Y], [X + 4, Y], [X + 4, Y - 22], [X - 4, Y - 22]], C.rust, C.rustS, { seed: sd, lw: 2.4 }); cel(x, [[X - 6, Y - 22], [X + 6, Y - 22], [X + 6, Y - 27], [X - 6, Y - 27]], C.steel, C.steelS, { seed: sd + 1, lw: 2.2 }); break;
+    case 'crumbs': for (let i = 0; i < 4; i++) cel(x, ePts(X + i * 7, Y - 3, 3.5, 3, 5), C.crust, C.crustS, { seed: sd + i, lw: 1.8, j: 0.6 }); break;
+    case 'shrooms':
+      for (let i = 0; i < 3; i++) { const sx = X + i * 8, h = 6 + (i % 2) * 5; x.fillStyle = '#d8e8c0'; x.fillRect(sx - 1.5, Y - h, 3, h); cel(x, [[sx - 6, Y - h], [sx, Y - h - 6], [sx + 6, Y - h]], '#9ae070', '#4a8a2a', { seed: sd + i, lw: 1.8, j: 0.2 }); }
+      x.save(); x.globalCompositeOperation = 'lighter'; glow(x, X + 8, Y - 10, 26, 'rgba(150,255,120,0.35)'); x.restore();
+      break;
+    case 'bones': cel(x, [[X - 8, Y - 3], [X + 8, Y - 5], [X + 8, Y - 2], [X - 8, Y]], C.bone, C.boneS, { seed: sd, lw: 1.8, j: 0.2 }); drawGooseSkull(x, X + 12, Y - 6, 0.55, C.bone, C.boneS); break;
+    case 'snow': x.fillStyle = '#e8f0ff'; for (let i = 0; i < 3; i++) { x.beginPath(); x.ellipse(X + i * 10, Y - 1, 9, 6, 0, Math.PI, TAU); x.fill(); } x.lineWidth = 1.6; x.strokeStyle = 'rgba(20,14,11,0.6)'; x.stroke(); break;
+    case 'feathers': for (let i = 0; i < 3; i++) { x.save(); x.translate(X + i * 8, Y - 2); x.rotate(-0.3 + i * 0.4); x.beginPath(); x.ellipse(0, 0, 8, 2.5, 0, 0, TAU); x.fillStyle = '#2a222c'; x.fill(); x.lineWidth = 1.4; x.strokeStyle = '#7a4a8a'; x.stroke(); x.restore(); } break;
   }
 }

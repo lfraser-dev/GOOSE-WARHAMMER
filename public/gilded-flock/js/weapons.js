@@ -2,9 +2,8 @@
 // The Armoury. "unlock" = number of levels you need to have cleared.
 const RANGED = {
   bolter: { name: 'Honk-Bolter', desc: 'Reliable explosive bolts. Steady fire, steady heat.', unlock: 0, stats: [3, 3, 3] },
-  scatter: { name: 'Scatter-Blunderbuss', desc: 'A fan of blessed shrapnel. Brutal up close, knocks you back.', unlock: 0, stats: [5, 1, 2] },
-  flamer: { name: 'Promethium Flamer', desc: 'Short-range holy fire. Sets heretics ablaze and licks around shields.', unlock: 1, stats: [2, 1, 5] },
-  rocket: { name: 'Gander-Rocket', desc: 'Slow, heavy rockets with an enormous blast.', unlock: 2, stats: [5, 4, 1] },
+  scatter: { name: 'Scatter-Blunderbuss', desc: 'A fan of blessed shrapnel. Brutal up close, knocks you back.', unlock: 1, stats: [5, 1, 2] },
+  flamer: { name: 'Promethium Flamer', desc: 'Short-range holy fire. Sets heretics ablaze and licks around shields.', unlock: 2, stats: [2, 1, 5] },
   lance: { name: 'Las-Lance', desc: 'Hold to charge, release for a beam that pierces everything, shields included.', unlock: 3, stats: [4, 5, 1] },
   gatling: { name: 'Psalm-Spitter', desc: 'Four barrels. Spins up into a hymn of lead.', unlock: 4, stats: [2, 3, 5] },
 };
@@ -53,9 +52,8 @@ class Shot {
       bolt: { speed: 1400, dmg: 2, life: 0.8, r: 5 },
       pellet: { speed: 1150, dmg: 1.3, life: 0.3, r: 5 },
       slug: { speed: 1550, dmg: 1, life: 0.6, r: 4 },
-      flame: { speed: 640, dmg: 0.4, life: 0.4, r: 16, pierce: true, burn: 2.2 },
-      rocket: { speed: 420, dmg: 3, life: 2.2, r: 8 },
-    }[kind];
+      flame: { speed: 780, dmg: 0.45, life: 0.55, r: 18, pierce: true, burn: 2.2 },
+        }[kind];
     Object.assign(this, base, o);
     this.kind = kind; this.x = x; this.y = y; this.a = a;
     this.vx = Math.cos(a) * this.speed; this.vy = Math.sin(a) * this.speed;
@@ -71,13 +69,15 @@ class Shot {
       P({ kind: 'smoke', x: this.x - this.vx * 0.02, y: this.y - this.vy * 0.02, vx: rand(-20, 20), vy: rand(-30, 10), life: rand(0.5, 0.9), size: rand(8, 13), drag: 2, col: 'rgba(150,140,130,' });
       if (Math.random() < 0.6) P({ kind: 'fire', x: this.x - this.vx * 0.015, y: this.y - this.vy * 0.015, vx: 0, vy: 0, life: 0.12, size: 10, add: true });
     }
+    if (this.kind === 'bolt' && Math.random() < 0.5) P({ kind: 'smoke', x: this.x, y: this.y, vx: 0, vy: -10, life: 0.3, size: 5, drag: 2, col: 'rgba(160,150,140,' });
     for (let i = 0; i < 4; i++) { this.x += (this.vx * dt) / 4; this.y += (this.vy * dt) / 4; if (this.check()) return; }
   }
   check() {
     for (const e of G.enemies) {
       if (e.dead || e.spawnT > 0 || this.hit.has(e.id) || !ptInRect(this.x, this.y, e, this.r)) continue;
       if (e.blocks && e.blocks(this)) { sparks(this.x, this.y, 8, '#fff', 300); Sfx.clank(); this.dead = true; return true; }
-      e.hurt(this.dmg, this.kind === 'flame' ? 0 : sgn(this.vx) * (this.kind === 'pellet' ? 240 : 170), this.kind === 'flame' ? 0 : -90, this.kind);
+      e.hurt(this.dmg, this.kind === 'flame' ? 0 : sgn(this.vx) * (this.kind === 'pellet' ? 260 : 200), this.kind === 'flame' ? 0 : -110, this.kind);
+      if (this.kind !== 'flame') G.fx.push({ type: 'hit', x: this.x, y: this.y, t: 0, max: 0.12 });
       if (this.burn) e.burn = Math.max(e.burn || 0, this.burn);
       if (this.pierce) { this.hit.add(e.id); continue; }
       this.pop(); return true;
@@ -98,13 +98,15 @@ class Shot {
     if (this.kind === 'rocket') { explode(this.x, this.y, 115, { enemy: 9, player: 0, boss: 9 }); return; }
     if (this.kind === 'flame') return;
     const big = this.kind === 'bolt';
-    sparks(this.x, this.y, big ? 7 : 3, '#ffd36a', big ? 300 : 200);
-    if (big) { smoke(this.x, this.y, 2, 10); P({ kind: 'light', x: this.x, y: this.y, life: 0.08, size: 70, col: 'rgba(255,190,90,0.6)' }); P({ kind: 'ring', x: this.x, y: this.y, life: 0.18, size: 26, col: '#ffe2a0' }); Sfx.pop(); }
+    sparks(this.x, this.y, big ? 10 : 4, '#ffd36a', big ? 380 : 240);
+    P({ kind: 'flash', x: this.x, y: this.y, a: Math.atan2(this.vy, this.vx) + Math.PI, life: 0.07, size: big ? 46 : 24, add: true, burst: true });
+    if (solidPx(this.x, this.y)) { for (let i = 0; i < (big ? 3 : 1); i++) gib(this.x - sgn(this.vx) * 6, this.y, 'stone', { size: rand(2, 4), life: 0.8, vx: -sgn(this.vx) * rand(80, 260), vy: rand(-300, -100) }); }
+    if (big) { smoke(this.x, this.y, 3, 12); P({ kind: 'light', x: this.x, y: this.y, life: 0.1, size: 110, col: 'rgba(255,190,90,0.7)' }); P({ kind: 'ring', x: this.x, y: this.y, life: 0.2, size: 34, col: '#ffe2a0' }); Sfx.pop(); }
   }
 }
 function fireBeam(p, a, power) {
   const sh = p.shoulder(), dmg = 3 + 12 * power;
-  let x = sh.x + Math.cos(a) * 60, y = sh.y + Math.sin(a) * 60;
+  let x = sh.x + Math.cos(a) * 92, y = sh.y + Math.sin(a) * 92;
   const x0 = x, y0 = y, hit = new Set();
   for (let d = 0; d < 1500; d += 10) {
     x += Math.cos(a) * 10; y += Math.sin(a) * 10;

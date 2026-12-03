@@ -12,7 +12,7 @@ const Sfx = {
     comp.threshold.value = -16; comp.ratio.value = 4; comp.connect(c.destination);
     this.out = c.createGain(); this.out.gain.value = this.muted ? 0 : 0.85; this.out.connect(comp);
     this.sfx = c.createGain(); this.sfx.gain.value = 0.75; this.sfx.connect(this.out);
-    this.mus = c.createGain(); this.mus.gain.value = 0.3; this.mus.connect(this.out);
+    this.mus = c.createGain(); this.mus.gain.value = (typeof Opts === 'undefined' || Opts.d.music) ? 0.3 : 0; this.mus.connect(this.out);
     const len = c.sampleRate;
     const b = c.createBuffer(1, len, c.sampleRate), d = b.getChannelData(0);
     for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
@@ -28,6 +28,7 @@ const Sfx = {
     for (let ch = 0; ch < 2; ch++) { const d = b.getChannelData(ch); for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 2.6); }
     return b;
   },
+  setMusic(on) { if (this.mus) this.mus.gain.setTargetAtTime(on ? 0.3 : 0, this.ctx.currentTime, 0.1); },
   toggleMute() {
     this.muted = !this.muted;
     try { localStorage.setItem('gf-muted', this.muted ? '1' : '0'); } catch (e) { /* private mode */ }
@@ -88,7 +89,7 @@ const Sfx = {
       [440, 554, 659, 880].forEach((f, i) => this.tone(f, 1.6, { type: 'triangle', vol: 0.06, delay: 0.05 * i, verb: true }));
     }
   },
-  shot() { this.noise(0.12, { f: 3600, to: 400, vol: 0.32 }); this.tone(170, 0.12, { to: 50, vol: 0.38, type: 'triangle' }); },
+  shot() { this.noise(0.16, { f: 3200, to: 300, vol: 0.38 }); this.tone(150, 0.16, { to: 40, vol: 0.5, type: 'triangle' }); this.tone(60, 0.18, { to: 30, vol: 0.4 }); this.noise(0.05, { type: 'highpass', f: 5000, vol: 0.15 }); },
   boom(s = 1) { this.noise(0.5 * s, { f: 1500, to: 70, vol: 0.55 * Math.min(1.4, s), verb: true }); this.tone(95, 0.45 * s, { to: 28, vol: 0.6 }); },
   pop() { this.noise(0.1, { f: 1800, to: 300, vol: 0.22 }); this.tone(130, 0.1, { to: 60, vol: 0.22 }); },
   chain() { this.tone(92, 0.24, { type: 'sawtooth', to: 150, vol: 0.22, filter: 'lowpass', ff: 1800 }); this.noise(0.2, { type: 'bandpass', f: 2600, q: 2, vol: 0.18 }); },
@@ -124,10 +125,10 @@ const Sfx = {
   fuse() { this.noise(0.4, { type: 'highpass', f: 4000, vol: 0.15 }); this.tone(1200, 0.4, { type: 'square', to: 2400, vol: 0.05 }); },
   charge(k) { this.tone(200 + k * 900, 0.12, { type: 'sawtooth', vol: 0.04 + k * 0.04, filter: 'lowpass', ff: 2000 }); },
   zap(k) { this.noise(0.3, { type: 'bandpass', f: 3000, to: 600, q: 1, vol: 0.3 + k * 0.2 }); this.tone(1800, 0.35, { type: 'sawtooth', to: 120, vol: 0.15 + k * 0.1, verb: true }); },
-  blunder() { this.noise(0.3, { f: 2500, to: 200, vol: 0.55, verb: true }); this.tone(110, 0.25, { to: 40, vol: 0.5, type: 'triangle' }); },
+  blunder() { this.noise(0.4, { f: 2500, to: 150, vol: 0.7, verb: true }); this.tone(100, 0.3, { to: 30, vol: 0.6, type: 'triangle' }); this.tone(45, 0.35, { to: 25, vol: 0.5 }); },
   flame() { this.noise(0.16, { type: 'bandpass', f: 900, q: 0.6, vol: 0.18 }); },
   rocket() { this.noise(0.5, { type: 'bandpass', f: 500, to: 2500, q: 0.8, vol: 0.3 }); this.tone(80, 0.3, { to: 50, vol: 0.3 }); },
-  gat() { this.noise(0.05, { f: 4000, to: 800, vol: 0.18 }); this.tone(220, 0.04, { to: 90, vol: 0.12, type: 'triangle' }); },
+  gat() { this.noise(0.07, { f: 3500, to: 500, vol: 0.24 }); this.tone(180, 0.06, { to: 50, vol: 0.2, type: 'triangle' }); },
   thunder() { this.noise(1.1, { f: 3000, to: 60, vol: 0.6, verb: true }); this.tone(60, 0.8, { to: 30, vol: 0.5, type: 'sawtooth', filter: 'lowpass', ff: 300 }); this.tone(2000, 0.15, { type: 'square', to: 300, vol: 0.1 }); },
   swing(kind, i) { if (kind === 'chainsword') { this.chain(); } else if (kind === 'hammer') { this.tone(70, 0.3, { type: 'sawtooth', to: 50, vol: 0.12, filter: 'lowpass', ff: 300 }); } },
   whoosh(heavy) { this.noise(heavy ? 0.3 : 0.16, { type: 'bandpass', f: heavy ? 500 : 1500, to: heavy ? 200 : 500, q: 1.2, vol: heavy ? 0.4 : 0.3 }); },
