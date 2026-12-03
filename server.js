@@ -157,6 +157,8 @@ async function api(req, res, url) {
 function serveStatic(req, res, url) {
   let p = decodeURIComponent(url.pathname);
   if (p === '/' || /^\/[A-Z]{4}$/i.test(p)) p = '/index.html'; // /ABCD invite links
+  if (p === '/gilded-flock') { res.writeHead(301, { Location: '/gilded-flock/' }); return res.end(); }
+  if (p.endsWith('/')) p += 'index.html'; // folder index, e.g. /gilded-flock/
   const file = path.normalize(path.join(PUBLIC, p));
   if (!file.startsWith(PUBLIC)) { res.writeHead(403); return res.end(); }
   fs.readFile(file, (err, data) => {
