@@ -2,10 +2,12 @@
 // The Armoury. "unlock" = number of levels you need to have cleared.
 const RANGED = {
   bolter: { name: 'Honk-Bolter', desc: 'Reliable explosive bolts. Steady fire, steady heat.', unlock: 0, stats: [3, 3, 3] },
+  pistols: { name: 'Twin Hymnal Pistols', desc: 'A pair of blessed pistols. Fast, light and cool-running.', unlock: 1, stats: [2, 3, 5] },
   scatter: { name: 'Scatter-Blunderbuss', desc: 'A fan of blessed shrapnel. Brutal up close, knocks you back.', unlock: 1, stats: [5, 1, 2] },
-  flamer: { name: 'Promethium Flamer', desc: 'Short-range holy fire. Sets heretics ablaze and licks around shields.', unlock: 2, stats: [2, 1, 5] },
-  lance: { name: 'Las-Lance', desc: 'Hold to charge, release for a beam that pierces everything, shields included.', unlock: 3, stats: [4, 5, 1] },
-  gatling: { name: 'Psalm-Spitter', desc: 'Four barrels. Spins up into a hymn of lead.', unlock: 4, stats: [2, 3, 5] },
+  flamer: { name: 'Promethium Flamer', desc: 'Holy fire that sets heretics ablaze and licks around shields.', unlock: 2, stats: [2, 2, 5] },
+  mortar: { name: 'Censer Mortar', desc: 'Lobs bouncing incense bombs that burst in a sacred blast.', unlock: 3, stats: [5, 3, 2] },
+  arbalest: { name: 'Penitent Arbalest', desc: 'Iron stakes that punch through rows of heretics and shields alike.', unlock: 4, stats: [5, 5, 1] },
+  gatling: { name: 'Psalm-Spitter', desc: 'Four barrels. Spins up into a hymn of lead.', unlock: 5, stats: [2, 3, 5] },
 };
 const STAT_NAMES = ['POWER', 'RANGE', 'RATE'];
 // Melee steps: angles are in the goose's local frame (0 = forward, -PI/2 = straight up).
@@ -26,6 +28,15 @@ const MELEE = {
       { dur: 0.80, t0: 0.30, t1: 0.40, from: 0.6, wind: -3.05, to: 1.0, box: [0, -116, 116, 120], dmg: 7, kx: 320, ky: -320, lunge: 90, hs: 0.1, shake: 9, heavy: true, slam: { r: 140, dmg: 10 } },
     ],
   },
+  talons: {
+    name: 'Saintly Talons', desc: 'Blessed claw-gauntlets. A blinding four-hit flurry ending in a leaping rip.', unlock: 1, rest: 0.7, reach: [10, 58], stats: [2, 1, 5],
+    steps: [
+      { dur: 0.17, t0: 0.03, t1: 0.09, from: -0.6, wind: -1.3, to: 0.9, box: [-4, -84, 76, 84], dmg: 2, kx: 160, ky: -80, lunge: 150, hs: 0.03, shake: 2 },
+      { dur: 0.17, t0: 0.03, t1: 0.09, from: 0.9, wind: 1.3, to: -0.8, box: [-4, -90, 76, 90], dmg: 2, kx: 160, ky: -80, lunge: 150, hs: 0.03, shake: 2 },
+      { dur: 0.2, t0: 0.04, t1: 0.11, from: 0.2, wind: 0.5, to: 0, ext: 16, box: [0, -70, 84, 44], dmg: 2, kx: 220, ky: -60, lunge: 200, hs: 0.03, shake: 3, thrust: true },
+      { dur: 0.36, t0: 0.08, t1: 0.18, from: 1.2, wind: 1.6, to: -1.5, box: [-10, -120, 84, 124], dmg: 4.5, kx: 260, ky: -560, lunge: 120, hs: 0.06, shake: 6, leap: -620 },
+    ],
+  },
   halberd: {
     name: 'Relic Halberd', desc: 'Huge reach. A piercing thrust, then a wide sweeping cut.', unlock: 4, rest: -1.75, reach: [70, 120], stats: [4, 5, 3],
     steps: [
@@ -33,6 +44,13 @@ const MELEE = {
       { dur: 0.46, t0: 0.10, t1: 0.23, from: -1.5, wind: -2.1, to: 0.95, box: [-24, -128, 150, 136], dmg: 5, kx: 440, ky: -260, lunge: 80, hs: 0.05, shake: 6 },
     ],
   },
+  greataxe: {
+    name: "Executioner's Greataxe", desc: 'A monstrous cleave, then a whirlwind that shreds everything around you.', unlock: 6, rest: -2.3, reach: [50, 112], stats: [5, 4, 2],
+    steps: [
+      { dur: 0.56, t0: 0.22, t1: 0.32, from: -2.0, wind: -2.95, to: 1.15, box: [-16, -124, 130, 130], dmg: 9, kx: 620, ky: -320, lunge: 160, hs: 0.09, shake: 11, heavy: true },
+      { dur: 0.78, t0: 0.14, t1: 0.62, from: 1.0, wind: 1.5, to: -4.8, box: [-140, -110, 280, 116], dmg: 2.4, multi: 0.1, final: 5, kx: 520, ky: -360, lunge: 40, hs: 0.03, shake: 3, heavy: true, spin: true },
+    ],
+  }
 };
 function unlockedRanged(cleared) { return Object.keys(RANGED).filter((k) => RANGED[k].unlock <= cleared); }
 function unlockedMelee(cleared) { return Object.keys(MELEE).filter((k) => MELEE[k].unlock <= cleared); }
@@ -53,6 +71,8 @@ class Shot {
       pellet: { speed: 1150, dmg: 1.3, life: 0.3, r: 5 },
       slug: { speed: 1550, dmg: 1, life: 0.6, r: 4 },
       flame: { speed: 780, dmg: 0.45, life: 0.55, r: 18, pierce: true, burn: 2.2 },
+      grenade: { speed: 760, dmg: 0, life: 1.5, r: 9, grav: 1400, bounces: 3 },
+      stake: { speed: 1850, dmg: 6, life: 0.7, r: 7, pierce: true, maxHits: 4 },
         }[kind];
     Object.assign(this, base, o);
     this.kind = kind; this.x = x; this.y = y; this.a = a;
@@ -62,6 +82,23 @@ class Shot {
   update(dt) {
     this.life -= dt; this.t += dt;
     if (this.life <= 0) { if (this.kind === 'rocket') this.pop(); this.dead = true; return; }
+    if (this.kind === 'grenade') {
+      this.vy += this.grav * dt; this.rot = (this.rot || 0) + this.vx * dt * 0.05;
+      if (Math.random() < 0.5) P({ kind: 'smoke', x: this.x, y: this.y, vx: rand(-15, 15), vy: -30, life: 0.7, size: 7, drag: 1.5, col: 'rgba(220,205,170,' });
+      for (let i = 0; i < 3; i++) {
+        const nx = this.x + (this.vx * dt) / 3, ny = this.y + (this.vy * dt) / 3;
+        const solidN = (x, y) => solidPx(x, y) || (tilePx(x, y) === '=' && this.vy > 0 && Math.floor(y / TS) !== Math.floor(this.y / TS));
+        if (solidN(nx, ny)) {
+          if (solidN(nx, this.y)) this.vx *= -0.55; else { this.vy *= -0.5; this.vx *= 0.75; }
+          if (--this.bounces < 0 || Math.abs(this.vy) < 60) { this.pop(); return; }
+          Sfx.clank(); break;
+        }
+        this.x = nx; this.y = ny;
+        for (const e of G.enemies) if (!e.dead && e.spawnT <= 0 && ptInRect(this.x, this.y, e, this.r)) { this.pop(); return; }
+        if (G.boss && G.boss.alive() && G.boss.hit(this.x, this.y)) { this.pop(); return; }
+      }
+      return;
+    }
     if (this.kind === 'flame') { const k = Math.exp(-dt * 2.6); this.vx *= k; this.vy *= k; this.vy -= 120 * dt; this.size += dt * 70; }
     if (this.kind === 'rocket') {
       const sp = Math.min(1350, Math.hypot(this.vx, this.vy) + 2600 * dt);
@@ -79,7 +116,7 @@ class Shot {
       e.hurt(this.dmg, this.kind === 'flame' ? 0 : sgn(this.vx) * (this.kind === 'pellet' ? 260 : 200), this.kind === 'flame' ? 0 : -110, this.kind);
       if (this.kind !== 'flame') G.fx.push({ type: 'hit', x: this.x, y: this.y, t: 0, max: 0.12 });
       if (this.burn) e.burn = Math.max(e.burn || 0, this.burn);
-      if (this.pierce) { this.hit.add(e.id); continue; }
+      if (this.pierce) { this.hit.add(e.id); if (this.maxHits && this.hit.size >= this.maxHits) { this.pop(); return true; } continue; }
       this.pop(); return true;
     }
     const B = G.boss;
@@ -97,6 +134,12 @@ class Shot {
     this.dead = true;
     if (this.kind === 'rocket') { explode(this.x, this.y, 115, { enemy: 9, player: 0, boss: 9 }); return; }
     if (this.kind === 'flame') return;
+    if (this.kind === 'grenade') { explode(this.x, this.y, 100, { enemy: this.dm || 7, player: 0, boss: 7 }); P({ kind: 'ring', x: this.x, y: this.y, life: 0.4, size: 120, col: '#f4e6c0' }); smoke(this.x, this.y, 8, 26, 'rgba(220,205,170,'); return; }
+    if (this.kind === 'stake') {
+      sparks(this.x, this.y, 12, '#ffd36a', 420); Sfx.clank(); G.addShake(3);
+      if (solidPx(this.x, this.y)) P({ kind: 'gib', gib: 'stake', x: this.x - Math.cos(this.a) * 14, y: this.y - Math.sin(this.a) * 14, rot: this.a, vx: 0, vy: 0, life: 4, grav: 0 });
+      return;
+    }
     const big = this.kind === 'bolt';
     sparks(this.x, this.y, big ? 10 : 4, '#ffd36a', big ? 380 : 240);
     P({ kind: 'flash', x: this.x, y: this.y, a: Math.atan2(this.vy, this.vx) + Math.PI, life: 0.07, size: big ? 46 : 24, add: true, burst: true });

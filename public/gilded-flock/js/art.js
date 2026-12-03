@@ -8,7 +8,7 @@ const F_HUD = "'Pirata One',Georgia,serif";
 const C = {
   armour: '#56607a', armourS: '#2f3546', gold: '#dcae42', goldS: '#8c6a1e', white: '#f4efe2', whiteS: '#b9b1a0',
   beak: '#f28a22', beakS: '#b45a10', cape: '#a5241a', capeS: '#5e130e', parch: '#e6d6a6', parchS: '#a8946a',
-  red: '#b3261e', robe: '#55304d', robeS: '#2b1828', pig: '#929aa9', pigS: '#5c6270', bone: '#e3d9bd', boneS: '#a69c80',
+  red: '#b3261e', robe: '#5c1a1e', robeS: '#2a0a0e', pig: '#929aa9', pigS: '#5c6270', bone: '#e3d9bd', boneS: '#a69c80',
   brass: '#c48c3a', brassS: '#7a5420', steel: '#959aa3', steelS: '#565b64', gun: '#36312e', gunS: '#1c1917',
   rust: '#7f4c2c', rustS: '#4a2a18', wood: '#8d5c33', woodS: '#553620', crust: '#c47c3a', crustS: '#7a441e',
 };
@@ -109,6 +109,25 @@ function star(ctx, x, y, r1, r2, n, rot, fill) {
 }
 
 // ---------- iconography ----------
+// the heretics' mark: a broken halo pierced by a blade, crowned with three spikes
+function drawSigil(ctx, x, y, s, col = '#c0302a', lw = 2.4) {
+  ctx.save(); ctx.translate(x, y); ctx.scale(s, s);
+  ctx.beginPath(); ctx.arc(0, 0, 7, -1.1, Math.PI + 1.1); ctx.moveTo(0, -12); ctx.lineTo(0, 10);
+  ctx.moveTo(-4, -8); ctx.lineTo(-8, -13); ctx.moveTo(4, -8); ctx.lineTo(8, -13);
+  ctx.lineCap = 'round'; ctx.lineWidth = (lw + 2.2) / s; ctx.strokeStyle = INK; ctx.stroke();
+  ctx.lineWidth = lw / s; ctx.strokeStyle = colr(col); ctx.stroke();
+  circ(ctx, 0, 1, 2, colr(col), 0);
+  ctx.restore();
+}
+function heretichood(ctx, hx, hy, seed, robe = C.robe, robeS = C.robeS, horns = true, s = 1) {
+  ctx.save(); ctx.translate(hx, hy); ctx.scale(s, s);
+  if (horns) {
+    cel(ctx, [[-7, -9], [-14, -18], [-22, -22], [-16, -14], [-11, -6]], C.bone, C.boneS, { seed: seed + 1, lw: 2.2, j: 0.3 });
+    cel(ctx, [[0, -11], [1, -21], [-3, -30], [5, -22], [5, -11]], C.bone, C.boneS, { seed: seed + 2, lw: 2.2, j: 0.3 });
+  }
+  cel(ctx, [[-13, 8], [-14, -4], [-8, -13], [2, -14], [8, -8], [5, -3], [-1, 1], [-3, 9]], robe, robeS, { seed: seed + 3, lw: 2.8, j: 0.6 });
+  ctx.restore();
+}
 function drawGooseSkull(ctx, x, y, s, base = C.bone, shade = C.boneS) {
   ctx.save(); ctx.translate(x, y); ctx.scale(s, s);
   cel(ctx, [[-9, -2], [-6, -9], [3, -10], [8, -5], [20, -3], [22, 0], [9, 3], [4, 8], [-5, 8], [-10, 4]], base, shade, { seed: 501, smooth: true, lw: 3 / s, j: 0.3 });
@@ -266,7 +285,19 @@ function drawGoose(ctx, p, X, Y, S = 1) {
   ctx.restore();
   cel(ctx, [[-10, -52 + bob], [2, -55 + bob], [9, -49 + bob], [8, -42 + bob], [-2, -40 + bob], [-11, -44 + bob]], C.armour, C.armourS, { seed: 17, smooth: true, lw: 3.2 });
   line(ctx, [[-10, -44 + bob], [-2, -41 + bob], [8, -43 + bob]], 2.6, colr(C.gold), 35, 0.3);
-  if (mActive) { drawSmear(ctx, p, bob); drawMeleeArm(); }
+  if (mActive) {
+    drawSmear(ctx, p, bob);
+    const tr = p.trail || [];
+    for (const [back, al] of [[7, 0.18], [3, 0.32]]) {
+      const e = tr[tr.length - 1 - back]; if (!e || p.anim - e.t > 0.09) continue;
+      ctx.save(); ctx.globalAlpha = al; ctx.translate(2, -41 + bob); ctx.rotate(e.a); ctx.translate(16 + e.ext, 0); ctx.scale(1.12, 1.12);
+      if ((p.mDir || 0) > 0) ctx.scale(1, -1);
+      const fl = ART.flash, fc = ART.flashCol; ART.flash = true; ART.flashCol = '#fff2cc';
+      drawMeleeWeapon(ctx, mk, p.anim * 5, false);
+      ART.flash = fl; ART.flashCol = fc; ctx.restore();
+    }
+    drawMeleeArm();
+  }
   ART.flash = false;
   ctx.restore();
 }
@@ -288,25 +319,25 @@ function drawSwan(ctx, e) {
   shp(ctx, [[-2 - fo, -3], [10 - fo, -3], [12 - fo, 1], [-3 - fo, 1]], INK, { lw: 0 });
   const bob = walk ? -Math.abs(Math.sin(ph)) * 2 : 0;
   cel(ctx, [[-13, -46 + bob], [11, -48 + bob], [15, -30], [19, -4], [13, -1], [8, -5], [2, 0], [-4, -4], [-10, 0], [-18, -3], [-16, -28]], C.robe, C.robeS, { seed: e.id * 3 + 1 });
-  // heresy rune
-  ctx.save(); ctx.globalAlpha = 0.8;
-  ctx.beginPath(); ctx.arc(1, -26, 6, 0.4, TAU - 0.4); ctx.moveTo(-6, -20); ctx.lineTo(8, -32);
-  ctx.lineWidth = 2.2; ctx.strokeStyle = colr('#b0443a'); ctx.stroke(); ctx.restore();
-  line(ctx, [[-15, -36], [15, -37]], 3, colr('#a8885a'), e.id, 0.4);
+  drawSigil(ctx, 1, -22, 0.9, '#e0583a');
+  line(ctx, [[-15, -36], [15, -37]], 3, colr('#3a3a40'), e.id, 0.4);
+  for (let i = 0; i < 3; i++) circ(ctx, -10 + i * 9, -36.5, 2.4, C.steel, 1.4);
   const sway = Math.sin(t * 2.2) * 3;
   let lean = 0;
   if (e.state === 'windup') lean = -7 + Math.sin(t * 60) * 1.5;
   else if (e.state === 'lunge') lean = 10;
   const np = [[2, -45 + bob], [10 + sway * 0.3 + lean * 0.3, -57 + bob], [3 + sway + lean * 0.7, -69 + bob], [10 + sway + lean, -82 + bob]];
   limb(ctx, np, 8, C.white, e.id + 7);
-  cel(ctx, ePts(0, -46 + bob, 15, 8, 10), C.robeS, '#1d0f1b', { seed: e.id + 9, smooth: true });
+  cel(ctx, ePts(0, -46 + bob, 15, 8, 10), '#2a2a30', '#141418', { seed: e.id + 9, smooth: true });
+  for (let i = 0; i < 5; i++) { const a = Math.PI + 0.3 + i * 0.6; shp(ctx, [[Math.cos(a) * 12, -46 + bob + Math.sin(a) * 5], [Math.cos(a) * 20, -48 + bob + Math.sin(a) * 9], [Math.cos(a + 0.25) * 12, -46 + bob + Math.sin(a + 0.25) * 5]], C.steel, { seed: e.id + 40 + i, lw: 1.6, j: 0.2 }); }
   const hx = np[3][0], hy = np[3][1];
   cel(ctx, ePts(hx, hy, 9.5, 7.5, 9, -0.1), C.white, C.whiteS, { seed: e.id + 11, smooth: true });
   shp(ctx, [[hx + 3, hy - 5], [hx + 9, hy - 5], [hx + 9, hy + 3], [hx + 3, hy + 3]], INK, { lw: 0, j: 0.3 });
   cel(ctx, [[hx + 8, hy - 4], [hx + 23, hy - 1], [hx + 22, hy + 3], [hx + 8, hy + 3]], '#d8451d', '#8e2a10', { seed: e.id + 13, lw: 2.5, j: 0.3 });
   circ(ctx, hx + 9, hy - 5, 3.2, INK, 0);
-  circ(ctx, hx + 1, hy - 2, 2.8, '#ff3a1a', 1.4);
-  line(ctx, [[hx - 5, hy - 7], [hx + 4, hy - 4]], 3, INK, e.id + 15, 0.3);
+  heretichood(ctx, hx, hy, e.id + 30);
+  circ(ctx, hx + 2, hy - 1, 2.8, '#ff3a1a', 1.4);
+  line(ctx, [[hx - 3, hy - 6], [hx + 6, hy - 3]], 3, INK, e.id + 15, 0.3);
   // cleaver arm
   let armA = 0.7 + Math.sin(t * 3) * 0.08;
   if (e.state === 'windup') armA = -2.3 + Math.sin(t * 60) * 0.08;
@@ -338,11 +369,13 @@ function drawPigeon(ctx, e) {
   line(ctx, [[1, -35 + bob], [12, -31 + bob]], 7, colr('#3f8f6a'), e.id + 5, 0.3);
   line(ctx, [[2, -32 + bob], [11, -28 + bob]], 3, colr('#8a4a9a'), e.id + 6, 0.3);
   cel(ctx, ePts(10, -42 + bob, 10, 9, 9), C.pig, C.pigS, { seed: e.id + 7, smooth: true });
-  cel(ctx, [[1, -46 + bob], [4, -53 + bob], [14, -54 + bob], [20, -47 + bob]], '#5a5f66', '#3a3e44', { seed: e.id + 8, lw: 2.6 });
+
   shp(ctx, [[18, -43 + bob], [27, -40 + bob], [18, -37 + bob]], '#3a3436', { lw: 2.2, j: 0.3 });
   circ(ctx, 19, -44 + bob, 2, '#eee', 1);
-  circ(ctx, 13, -43 + bob, 5, '#ff9a3a', 2.4);
-  circ(ctx, 13, -43 + bob, 2, INK, 0);
+  heretichood(ctx, 10, -40 + bob, e.id + 50, C.robe, C.robeS, true, 0.9);
+  circ(ctx, 14, -41 + bob, 3, '#ff3a1a', 1.6);
+  cel(ctx, [[-20, -36 + bob], [-4, -40 + bob], [2, -30 + bob], [-6, -8 + bob], [-22, -12 + bob]], C.robe, C.robeS, { seed: e.id + 60, lw: 2.6 });
+  drawSigil(ctx, -9, -24 + bob, 0.7, '#e0583a');
   ctx.save(); ctx.translate(6, -24 + bob);
   let aa = e.aimA || 0; if (f < 0) aa = Math.PI - aa; aa = Math.atan2(Math.sin(aa), Math.cos(aa)); aa = clamp(aa, -1.2, 1.2);
   ctx.rotate(aa);
@@ -368,6 +401,7 @@ function drawRat(ctx, e) {
   cel(ctx, [[7, -15], [21, -9], [22, -6], [9, -3]], '#6e4c3b', '#43291f', { seed: e.id + 5, lw: 2.6 });
   circ(ctx, 7, -16, 4.2, '#c98a8a', 2.2);
   circ(ctx, 14, -10, 2.8, '#ff2a1a', 1.4);
+  for (let i = 0; i < 3; i++) shp(ctx, [[-8 + i * 6, -15], [-9 + i * 6, -23], [-4 + i * 6, -15]], C.boneS, { seed: e.id + 30 + i, lw: 1.6, j: 0.2 });
   ART.flash = false;
   ctx.restore();
   if (e.stun > 0) stunStars(ctx, e.cx, e.y - 10, t);
@@ -389,6 +423,8 @@ function drawServo(ctx, e) {
   cel(ctx, [[8, -6], [24, -2], [8, 3]], C.bone, C.boneS, { seed: e.id + 7, lw: 2.6, j: 0.3 });
   circ(ctx, 2, -4, 4.6, INK, 0);
   circ(ctx, 3, -4, e.state === 'windup' ? 3.4 : 2.4, '#ff2a1a', 0);
+  for (let i = 0; i < 3; i++) shp(ctx, [[-8 + i * 5, -10], [-10 + i * 5, -20 - (i % 2) * 4], [-5 + i * 5, -11]], C.steel, { seed: e.id + 20 + i, lw: 1.6, j: 0.2 });
+  drawSigil(ctx, -3, 8, 0.45, '#ff5a3a', 1.6);
   ART.flash = false;
   ctx.restore();
   if (e.stun > 0) stunStars(ctx, e.cx, e.y - 10, t);
@@ -576,6 +612,7 @@ function drawGib(ctx, p) {
     case 'wood': cel(ctx, [[-p.size, -3], [p.size, -4], [p.size, 3], [-p.size, 4]], C.wood, C.woodS, { seed: p.seed, lw: 2, j: 0.4 }); break;
     case 'stone': cel(ctx, ePts(0, 0, p.size, p.size * 0.8, 5), '#6b5d4e', '#3e342b', { seed: p.seed, lw: 2, j: 0.6 }); break;
     case 'crumb': cel(ctx, ePts(0, 0, p.size, p.size * 0.8, 6), C.crust, C.crustS, { seed: p.seed, lw: 2.2, j: 0.8 }); break;
+    case 'stake': cel(ctx, [[-22, -2.5], [12, -2.5], [20, 0], [12, 2.5], [-22, 2.5]], '#8a8f98', '#4a4f58', { seed: 330, lw: 2.2, j: 0.2 }); shp(ctx, [[-22, -2.5], [-28, -7], [-26, 0], [-28, 7], [-22, 2.5]], C.red, { lw: 1.6, j: 0.2 }); break;
     case 'shell': ctx.fillStyle = C.brass; ctx.fillRect(-3, -1.5, 6, 3); ctx.lineWidth = 1; ctx.strokeStyle = INK; ctx.strokeRect(-3, -1.5, 6, 3); break;
   }
   ctx.restore();
@@ -591,6 +628,9 @@ const BG_PAL = {
   bakery: { sky: ['#120814', '#2a1230', '#5a2a5a', '#9a5070', '#2a1426'], sun: 'rgba(230,110,255,0.3)', sun2: 'rgba(255,190,240,0.3)', sil: '#22122a', spire: '#2a1630', cath: '#1c0e20', near: '#140a16', glass: ['#6a1a7a', '#a54a9a', '#3a2a6a', '#c46a4a', '#5a1a4a'], rose: 'rgba(240,170,255,0.8)', banner: '#3a0a3a', smog: 'rgba(60,20,60,', win: [230, 140, 255], statue: 'loaf' },
   sewer: { sky: ['#040806', '#0a1610', '#163024', '#24442e', '#0a140e'], sun: 'rgba(110,220,110,0.18)', sun2: 'rgba(170,255,170,0.15)', sil: '#0e1a12', spire: '#122018', cath: '#0c1610', near: '#08100a', glass: ['#1a4a2a', '#3a6a2a', '#1a3a3a', '#4a5a1a', '#1a2a1a'], rose: 'rgba(170,255,150,0.45)', banner: '#0e2a14', smog: 'rgba(20,50,30,', win: [140, 230, 120], statue: null, arches: true },
   spire: { sky: ['#03050c', '#0a1230', '#1e2c58', '#4a5c8e', '#121a30'], sun: 'rgba(190,215,255,0.25)', sun2: 'rgba(235,245,255,0.5)', sil: '#121a2c', spire: '#182036', cath: '#10142a', near: '#0a0c1a', glass: ['#1a3a6a', '#4a7aa0', '#2a2a5a', '#8aa0c0', '#1a2a4a'], rose: 'rgba(200,225,255,0.7)', banner: '#14244a', smog: 'rgba(30,40,70,', win: [170, 210, 255], statue: 'gander', moon: true, snow: true },
+  crypt: { sky: ['#030606', '#0a1614', '#18302a', '#2a4a40', '#0a1412'], sun: 'rgba(150,240,200,0.2)', sun2: 'rgba(220,255,240,0.35)', sil: '#0e1a18', spire: '#14221e', cath: '#0e1816', near: '#0a100e', glass: ['#1a4a40', '#3a7a6a', '#1a3a4a', '#6a8a7a', '#1a2a2a'], rose: 'rgba(200,255,230,0.5)', banner: '#122a24', smog: 'rgba(30,60,50,', win: [160, 240, 210], statue: 'gander', moon: true },
+  library: { sky: ['#120604', '#3a1406', '#7a2a0a', '#c4501a', '#3a1608'], sun: 'rgba(255,120,40,0.4)', sun2: 'rgba(255,200,120,0.4)', sil: '#2a1008', spire: '#2a140c', cath: '#1e0e08', near: '#140a06', glass: ['#c4501a', '#9a2a0a', '#e08a2a', '#6a1a08', '#c4a03a'], rose: 'rgba(255,170,80,0.8)', banner: '#4a1a08', smog: 'rgba(90,40,15,', win: [255, 150, 60], statue: 'gander', chimneys: true },
+  sanctum: { sky: ['#06020a', '#1a0624', '#3a0a40', '#6a1a4a', '#1a0420'], sun: 'rgba(220,60,160,0.32)', sun2: 'rgba(255,150,220,0.3)', sil: '#14061a', spire: '#1c0a22', cath: '#14061a', near: '#0c0410', glass: ['#6a0a4a', '#a51a5a', '#3a0a6a', '#c43a6a', '#4a0a2a'], rose: 'rgba(255,110,190,0.7)', banner: '#2a0420', smog: 'rgba(50,10,50,', win: [255, 90, 180], statue: 'swan' },
   throne: { sky: ['#080102', '#2a0408', '#5e0a10', '#9a1c14', '#2a0406'], sun: 'rgba(255,50,40,0.32)', sun2: 'rgba(255,140,120,0.3)', sil: '#160406', spire: '#22070a', cath: '#180508', near: '#0e0306', glass: ['#7a0a10', '#a51a14', '#3a0a2a', '#c4401a', '#4a0a14'], rose: 'rgba(255,120,100,0.7)', banner: '#2a040a', smog: 'rgba(50,5,10,', win: [255, 80, 60], statue: 'swan' },
 };
 function setBackgrounds(key) { if (!BG_CACHE[key]) BG_CACHE[key] = buildBackgrounds(key); BG = BG_CACHE[key]; }

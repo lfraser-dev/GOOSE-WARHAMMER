@@ -135,6 +135,11 @@ const Sfx = {
   grind() { this.noise(0.05, { type: 'bandpass', f: 2800, q: 2, vol: 0.18 }); this.tone(140, 0.05, { type: 'sawtooth', vol: 0.08 }); },
   meleeHit(heavy) { this.noise(heavy ? 0.25 : 0.1, { f: heavy ? 1500 : 4000, to: 200, vol: heavy ? 0.5 : 0.3 }); this.tone(heavy ? 90 : 180, heavy ? 0.3 : 0.12, { to: 40, vol: heavy ? 0.5 : 0.25 }); },
   fanfare() { [392, 523, 659, 784, 1046].forEach((f, i) => this.tone(f, 0.5, { type: 'triangle', vol: 0.12, delay: i * 0.12, verb: true })); },
+  pistol() { this.noise(0.08, { f: 4200, to: 600, vol: 0.28 }); this.tone(240, 0.08, { to: 70, vol: 0.28, type: 'triangle' }); },
+  mortar() { this.tone(90, 0.3, { to: 40, vol: 0.55 }); this.noise(0.25, { f: 900, to: 200, vol: 0.4 }); this.tone(400, 0.15, { type: 'square', to: 200, vol: 0.05 }); },
+  arbalest() { this.tone(320, 0.25, { type: 'triangle', to: 110, vol: 0.35 }); this.noise(0.12, { type: 'bandpass', f: 1500, q: 2, vol: 0.35 }); this.tone(70, 0.2, { to: 40, vol: 0.4 }); },
+  hex() { this.tone(500, 0.3, { type: 'sawtooth', to: 200, vol: 0.06, filter: 'bandpass', ff: 900, q: 3, verb: true }); },
+  chant() { [220, 233, 196].forEach((f, i) => this.tone(f, 0.6, { type: 'sawtooth', vol: 0.04, filter: 'lowpass', ff: 700, delay: i * 0.15, verb: true })); },
   click() { this.tone(900, 0.04, { type: 'square', vol: 0.05 }); },
   sting() { [293.7, 349.2, 440, 587.3].forEach((f) => this.tone(f, 2.5, { type: 'sawtooth', vol: 0.05, filter: 'lowpass', ff: 1600, verb: true })); },
 };

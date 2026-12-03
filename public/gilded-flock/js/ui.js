@@ -1,15 +1,15 @@
 'use strict';
 // HUD, title, crusade map + armoury, pause / death / level-clear screens.
-const ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI'];
-const MAP_NODES = [[150, 575], [300, 455], [175, 320], [385, 235], [555, 365], [625, 175]];
+const ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX'];
+const MAP_NODES = [[110, 615], [290, 600], [480, 595], [655, 495], [480, 425], [290, 410], [125, 300], [310, 215], [590, 205]];
 let uiRects = [];
 const clickIn = (r) => Input.mLHit && Input.mx >= r.x && Input.mx <= r.x + r.w && Input.my >= r.y && Input.my <= r.y + r.h;
 const hoverIn = (r) => Input.mx >= r.x && Input.mx <= r.x + r.w && Input.my >= r.y && Input.my <= r.y + r.h;
 function fakeHolder(kind) { return { muzzle: 0, anim: Game.t, charge: kind === 'lance' ? 0.6 + Math.sin(Game.t * 3) * 0.3 : 0, spinPhase: Game.t * 2, shootCd: 0 }; }
 function miniFoe(type, x, y, s) {
-  const proto = { swan: Swan, pigeon: Pigeon, rat: Rat, servo: Servo, brute: Brute, crow: Crow, duck: Duck }[type];
+  const proto = { swan: Swan, pigeon: Pigeon, rat: Rat, servo: Servo, brute: Brute, crow: Crow, duck: Duck, preacher: Preacher, zealot: Zealot }[type];
   const e = Object.create(proto.prototype);
-  Object.assign(e, { w: { swan: 30, pigeon: 36, rat: 22, servo: 30, brute: 44, crow: 34, duck: 24 }[type], h: { swan: 58, pigeon: 44, rat: 16, servo: 26, brute: 76, crow: 26, duck: 26 }[type], face: -1, t: Game.t + x, flash: 0, stun: 0, state: 'patrol', vx: 0, onGround: true, id: 50 + x, aimA: Math.PI, shieldDown: 0, fuse: 0, burn: 0 });
+  Object.assign(e, { w: { swan: 30, pigeon: 36, rat: 22, servo: 30, brute: 44, crow: 34, duck: 24, preacher: 32, zealot: 28 }[type], h: { swan: 58, pigeon: 44, rat: 16, servo: 26, brute: 76, crow: 26, duck: 26, preacher: 66, zealot: 58 }[type], face: -1, t: Game.t + x, flash: 0, stun: 0, state: 'patrol', vx: 0, onGround: true, id: 50 + x, aimA: Math.PI, shieldDown: 0, fuse: 0, burn: 0 });
   e.x = -e.w / 2; e.y = -e.h;
   ctx.save(); ctx.translate(x, y); ctx.scale(s, s); ENEMY_DRAW[type](ctx, e); ctx.restore();
 }
@@ -79,7 +79,7 @@ function drawHUD() {
     const bg = ctx.createLinearGradient(0, by, 0, by + bh); bg.addColorStop(0, lighten(b.col[0]) || b.col[0]); bg.addColorStop(0.5, b.col[0]); bg.addColorStop(1, b.col[1]);
     ctx.fillStyle = bg; ctx.fillRect(bx, by, bw * f, bh);
     if (b.flash > 0) { ctx.fillStyle = 'rgba(255,255,255,0.5)'; ctx.fillRect(bx, by, bw * f, bh); }
-    for (const m of b instanceof BlackSwan ? [0.65, 0.3] : b instanceof Krumb ? [0.6, 0.3] : [0.5]) { ctx.fillStyle = INK; ctx.fillRect(bx + bw * m - 2, by - 3, 4, bh + 6); }
+    for (const m of b instanceof BlackSwan ? [0.65, 0.3] : b instanceof Krumb || b instanceof Heron ? [0.6, 0.3] : [0.5]) { ctx.fillStyle = INK; ctx.fillRect(bx + bw * m - 2, by - 3, 4, bh + 6); }
     ctx.lineWidth = 3; ctx.strokeStyle = C.gold; ctx.strokeRect(bx - 3, by - 3, bw + 6, bh + 6);
     for (const [sx, m] of [[bx - 26, 1], [bx + bw + 26, -1]]) { ctx.save(); ctx.translate(sx, by + bh / 2); ctx.scale(m, 1); drawGooseSkull(ctx, -4, 0, 1.15, C.gold, C.goldS); ctx.restore(); }
   }
@@ -265,7 +265,7 @@ function drawClear() {
   ctx.save(); ctx.globalAlpha = k;
   ctx.globalCompositeOperation = 'lighter'; glow(ctx, VW / 2, 150, 380, 'rgba(255,200,100,0.25)'); ctx.globalCompositeOperation = 'source-over';
   txt(ctx, ci.final ? 'The Crusade Is Complete' : 'Level Cleansed', VW / 2, 110, ci.final ? 80 : 90, '#f2d27a', 'center', F_TITLE, 12);
-  txt(ctx, ci.final ? 'The Black Swan is fallen. The God-Gander is (almost) pleased.' : LEVELS[Game.level].name, VW / 2, 180, 26, '#e6d6b6');
+  txt(ctx, ci.final ? 'The Heresiarch is fallen and the broken halo is mended. The God-Gander is (almost) pleased.' : LEVELS[Game.level].name, VW / 2, 180, 26, '#e6d6b6');
   const m = Math.floor(s.time / 60), sec = Math.floor(s.time % 60);
   const rows = [['TIME', `${m}:${String(sec).padStart(2, '0')}`], ['HERETICS PURGED', s.kills], ['BEST PURGE STREAK', 'x' + s.bestCombo], ['DEATHS', s.deaths], ['SCORE', s.score.toLocaleString()]];
   rows.forEach(([a, b], i) => { txt(ctx, a, VW / 2 - 20, 250 + i * 40, 26, '#c9b48a', 'right'); txt(ctx, String(b), VW / 2 + 20, 250 + i * 40, 28, '#ffffff', 'left'); });
@@ -356,7 +356,7 @@ function drawMap() {
     if (L.mini && !locked) { line(ctx, [[x + r - 14, y - r + 2], [x + r + 8, y - r + 24]], 4, INK, 740 + i, 0.2); line(ctx, [[x + r + 8, y - r + 2], [x + r - 14, y - r + 24]], 4, INK, 741 + i, 0.2); line(ctx, [[x + r - 14, y - r + 2], [x + r + 8, y - r + 24]], 2, '#cfd4dc', 742 + i, 0.2); line(ctx, [[x + r + 8, y - r + 2], [x + r - 14, y - r + 24]], 2, '#cfd4dc', 743 + i, 0.2); }
     const best = Save.d.best[i];
     if (best) { cel(ctx, ePts(x - r + 2, y + r - 6, 14, 14, 8), '#2a1c18', '#1a100c', { seed: 750 + i, smooth: true, lw: 2.6 }); txt(ctx, best.rank, x - r + 2, y + r - 5, 18, '#ffd36a', 'center', F_TITLE, 0); }
-    txt(ctx, L.name, x, y + r + 20, 17, locked ? '#6a5a4a' : '#2a180c', 'center', F_HUD, 0);
+    txt(ctx, L.name, x, y + r + 18, 16, locked ? '#6a5a4a' : '#2a180c', 'center', F_HUD, 0);
   });
   const [gx, gy] = MAP_NODES[Game.sel], big = !!LEVELS[Game.sel].boss;
   drawGoose(ctx, { anim: t, face: 1, vx: 0, vy: 0, onGround: true, runPhase: 0, aim: -0.2, sqx: 1, sqy: 1 + Math.abs(Math.sin(t * 4)) * 0.04, muzzle: 0, hurtFlash: 0, ranged: Save.d.ranged, melee: Save.d.melee }, gx, gy - (big ? 46 : 36) - Math.abs(Math.sin(t * 4)) * 6, 0.85);

@@ -14,6 +14,38 @@ function drawGun(ctx, kind, p) {
       circ(ctx, 9, 0, 5.6, C.armour, 3);
       if (mz > 0) { star(ctx, 70, -3, 40 * (mz / 0.08 + 0.3), 12, 9, ART.boil, '#ffe27a'); star(ctx, 66, -3, 18, 7, 7, ART.boil + 0.4, '#fff'); }
       break;
+    case 'pistols': {
+      const pistol = (dx, dy, dark) => {
+        ctx.save(); ctx.translate(dx, dy);
+        cel(ctx, [[6, -7], [34, -7], [37, -4], [37, 1], [16, 2], [14, 11], [8, 11], [6, 2]], dark ? C.gunS : C.gun, dark ? '#0e0c0b' : C.gunS, { seed: 281 + dx, j: 0.4, lw: 2.8 });
+        cel(ctx, [[37, -6], [46, -6], [46, -1], [37, -1]], C.steel, C.steelS, { seed: 282 + dx, lw: 2.4, j: 0.2 });
+        line(ctx, [[8, -7], [34, -7]], 2, colr(C.gold), 283 + dx, 0.2);
+        if (mz > 0) star(ctx, 52, -3.5, 16, 5, 6, ART.boil + dx, '#ffe27a');
+        ctx.restore();
+      };
+      pistol(-4, 7, true); pistol(0, 0, false);
+      circ(ctx, 9, 0, 5.6, C.armour, 3);
+      break;
+    }
+    case 'mortar':
+      cel(ctx, [[-2, -6], [12, -10], [14, 8], [0, 8]], C.wood, C.woodS, { seed: 291, lw: 2.6 });
+      cel(ctx, [[10, -15], [42, -17], [46, -12], [46, 8], [42, 12], [10, 10]], C.brass, C.brassS, { seed: 292 });
+      for (const x of [18, 28, 38]) circ(ctx, x, -3, 2.6, INK, 0);
+      ctx.beginPath(); ctx.ellipse(46, -2, 4, 13, 0, 0, TAU); ctx.fillStyle = INK; ctx.fill();
+      line(ctx, [[14, 10], [10, 22], [16, 30]], 2, INK, 293, 0.6); circ(ctx, 16, 31, 3, C.brass, 1.6);
+      drawGooseSkull(ctx, 26, -9, 0.4, '#f0e2c0', '#a69c80');
+      circ(ctx, 9, 0, 5.6, C.armour, 3);
+      if (mz > 0) { star(ctx, 56, -2, 30, 9, 8, ART.boil, '#ffe27a'); smokeStar(ctx, 60, -10, mz); }
+      break;
+    case 'arbalest': {
+      cel(ctx, [[-6, -4], [40, -5], [44, -2], [40, 3], [-6, 4]], C.wood, C.woodS, { seed: 301, lw: 2.8 });
+      const drawn = (p.shootCd || 0) <= 0.1;
+      ctx.beginPath(); ctx.moveTo(34, -26); ctx.quadraticCurveTo(drawn ? 26 : 30, 0, 34, 26); ctx.lineWidth = 7; ctx.strokeStyle = INK; ctx.stroke(); ctx.lineWidth = 4; ctx.strokeStyle = colr(C.steel); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(34, -26); ctx.lineTo(drawn ? 8 : 26, 0); ctx.lineTo(34, 26); ctx.lineWidth = 1.6; ctx.strokeStyle = '#e8dcc0'; ctx.stroke();
+      if (drawn) { cel(ctx, [[8, -2], [54, -2], [62, 0], [54, 2], [8, 2]], '#8a8f98', '#4a4f58', { seed: 302, lw: 2.2, j: 0.2 }); shp(ctx, [[8, -2], [2, -6], [4, 0], [2, 6], [8, 2]], C.red, { lw: 1.6, j: 0.2 }); }
+      circ(ctx, 9, 0, 5.6, C.armour, 3);
+      break;
+    }
     case 'flamer': {
       cel(ctx, ePts(18, 10, 10, 7, 9), '#a52c1c', '#5e160e', { seed: 211, smooth: true });
       line(ctx, [[12, 10], [24, 10]], 2.5, '#e8b630', 212, 0.2);
@@ -82,6 +114,22 @@ function drawMeleeWeapon(ctx, kind, rev, active) {
       const a = hash(ART.boil * 7 + i) * Math.PI, r = 26;
       line(ctx, [[69, 0], [69 + Math.cos(a) * r * 0.5 + hash(i + ART.boil) * 6, Math.sin(a) * r * 0.5], [69 + Math.cos(a) * r, Math.sin(a) * r]], 2.2, '#bfe8ff', i + ART.boil, 2);
     }
+  } else if (kind === 'talons') {
+    cel(ctx, [[-6, -8], [12, -9], [14, 9], [-6, 8]], C.gold, C.goldS, { seed: 311, lw: 2.8 });
+    for (let i = 0; i < 3; i++) {
+      const y = -6 + i * 6;
+      cel(ctx, [[12, y - 2], [30, y - 4 - i], [46, y - 10 + i * 3], [34, y + 1], [12, y + 2]], '#d9dee6', C.steelS, { seed: 312 + i, lw: 2.4, j: 0.3 });
+    }
+    drawGooseSkull(ctx, 2, 0, 0.35, C.white, C.whiteS);
+  } else if (kind === 'greataxe') {
+    ctx.scale(0.88, 0.88);
+    cel(ctx, [[-20, -3.5], [78, -3.5], [78, 3.5], [-20, 3.5]], '#3a2418', '#1e120a', { seed: 321, lw: 2.8, j: 0.3 });
+    for (const x of [-12, 20, 50]) cel(ctx, [[x, -5], [x + 4, -5], [x + 4, 5], [x, 5]], C.gold, C.goldS, { seed: 322 + x, lw: 1.8, j: 0.2 });
+    cel(ctx, [[62, -4], [74, -40], [96, -34], [104, -6], [104, 6], [96, 34], [74, 40], [62, 4]], '#6b6e78', '#34363e', { seed: 325, lw: 3.6 });
+    line(ctx, [[96, -33], [104, -6], [104, 6], [96, 33]], 3, colr('#e8ecf2'), 326, 0.4);
+    shp(ctx, [[78, -12], [86, -16], [88, -6], [82, -2], [88, 4], [80, 14]], '#b0443a', { seed: 327, lw: 1.6, j: 0.3 });
+    shp(ctx, [[78, -4], [86, -3], [90, 0], [86, 3], [78, 4]], C.gold, { lw: 2, j: 0.2 });
+    if (active) { ctx.save(); ctx.globalCompositeOperation = 'lighter'; glow(ctx, 90, 0, 40, 'rgba(255,80,60,0.35)'); ctx.restore(); }
   } else if (kind === 'halberd') {
     cel(ctx, [[-34, -3], [92, -3], [92, 3], [-34, 3]], '#4a3020', '#2a1a10', { seed: 261, lw: 2.6, j: 0.3 });
     cel(ctx, [[86, -5], [94, -5], [94, 5], [86, 5]], C.gold, C.goldS, { seed: 262, lw: 2.2, j: 0.2 });
@@ -94,7 +142,7 @@ function drawMeleeWeapon(ctx, kind, rev, active) {
     if (active) for (let i = 0; i < 2; i++) star(ctx, 22 + ((rev * 300 + i * 17) % 34), -9, 4, 1.5, 4, rev * 20 + i, '#ffe27a');
   }
 }
-const SMEAR_COL = { chainsword: [255, 236, 190], hammer: [190, 228, 255], halberd: [255, 220, 150] };
+const SMEAR_COL = { chainsword: [255, 236, 190], hammer: [190, 228, 255], halberd: [255, 220, 150], talons: [255, 250, 230], greataxe: [255, 170, 150] };
 function drawSmear(ctx, p, bob) {
   const tr = p.trail; if (!tr || tr.length < 2) return;
   const def = MELEE[p.melee || 'chainsword'], [r0, r1] = def.reach, c = SMEAR_COL[p.melee || 'chainsword'];
@@ -141,11 +189,14 @@ function drawBrute(ctx, e) {
   line(ctx, [[-26, -24], [24, -26]], 5, colr('#5a3a22'), e.id + 7, 0.3);
   for (let i = 0; i < 3; i++) drawGooseSkull(ctx, -16 + i * 14, -24, 0.3);
   cel(ctx, ePts(-8, -64 + bob, 20, 12, 10, -0.15), C.steel, C.steelS, { seed: e.id + 8, smooth: true });
+  for (let i = 0; i < 3; i++) shp(ctx, [[-20 + i * 9, -72 + bob], [-24 + i * 9, -88 + bob - (i === 1 ? 6 : 0)], [-15 + i * 9, -73 + bob]], C.steel, { seed: e.id + 72 + i, lw: 2, j: 0.2 });
   limb(ctx, [[4, -64 + bob], [12, -76 + bob], [12, -88 + bob]], 13, C.white, e.id + 9);
   const hx = 16, hy = -94 + bob;
   cel(ctx, ePts(hx, hy, 13, 10, 9), C.white, C.whiteS, { seed: e.id + 10, smooth: true });
   cel(ctx, [[hx - 13, hy - 2], [hx - 10, hy - 12], [hx + 8, hy - 14], [hx + 14, hy - 4]], C.steel, C.steelS, { seed: e.id + 11, lw: 2.6 });
   line(ctx, [[hx + 2, hy - 5], [hx + 11, hy - 5]], 3, INK, e.id + 12, 0.2);
+  cel(ctx, [[hx - 10, hy - 8], [hx - 22, hy - 18], [hx - 30, hy - 34], [hx - 18, hy - 22], [hx - 6, hy - 13]], C.bone, C.boneS, { seed: e.id + 70, lw: 2.4, j: 0.3 });
+  cel(ctx, [[hx + 2, hy - 13], [hx + 6, hy - 26], [hx + 2, hy - 40], [hx + 12, hy - 26], [hx + 10, hy - 12]], C.bone, C.boneS, { seed: e.id + 71, lw: 2.4, j: 0.3 });
   circ(ctx, hx + 7, hy - 5, 2.4, '#ff3a1a', 0);
   cel(ctx, [[hx + 10, hy - 3], [hx + 27, hy + 1], [hx + 26, hy + 5], [hx + 10, hy + 5]], '#d8451d', '#8e2a10', { seed: e.id + 13, lw: 2.6 });
   // the door-shield
@@ -155,8 +206,7 @@ function drawBrute(ctx, e) {
   else if (e.state === 'charge') ctx.rotate(-0.1);
   cel(ctx, [[-6, -38], [12, -40], [14, 36], [-6, 38]], '#6e6e78', '#3c3c44', { seed: e.id + 14, lw: 3.5 });
   for (const [rx, ry] of [[0, -32], [8, -32], [0, 30], [8, 30]]) circ(ctx, rx, ry, 2, INK, 0);
-  ctx.save(); ctx.globalAlpha = 0.85; ctx.beginPath(); ctx.arc(4, 0, 8, 0.4, TAU - 0.4); ctx.moveTo(-2, 7); ctx.lineTo(10, -8);
-  ctx.lineWidth = 3; ctx.strokeStyle = colr('#b0443a'); ctx.stroke(); ctx.restore();
+  drawSigil(ctx, 4, 0, 1.3, '#e0583a');
   ctx.restore();
   ART.flash = false;
   ctx.restore();
@@ -177,7 +227,9 @@ function drawCrow(ctx, e) {
   circ(ctx, 0, 16, 5, '#1a1410', 2);
   cel(ctx, ePts(12, -8, 9, 8, 9), '#2e2834', '#16121a', { seed: e.id + 7, smooth: true });
   shp(ctx, [[18, -10], [30, -6], [18, -3]], '#e0b030', { seed: e.id + 8, lw: 2.2, j: 0.2 });
-  circ(ctx, 14, -10, 4.2, '#ff3a1a', 2);
+  cel(ctx, [[6, -14], [18, -16], [22, -8], [16, -2], [8, -4]], C.bone, C.boneS, { seed: e.id + 80, lw: 2.2, j: 0.3 });
+  cel(ctx, [[8, -14], [2, -24], [-4, -26], [4, -18]], C.bone, C.boneS, { seed: e.id + 81, lw: 2, j: 0.2 });
+  circ(ctx, 14, -9, 3.4, '#ff3a1a', 1.6);
   ctx.save(); ctx.translate(-4, -6); ctx.rotate(0.3 - fl * 0.8); ctx.scale(1, -1);
   cel(ctx, [[0, 0], [-12, -18], [-30, -22], [-24, -12], [-32, -8], [-14, 2]], '#3a3440', '#1c1820', { seed: e.id + 9, lw: 2.6 });
   ctx.restore();
@@ -197,7 +249,7 @@ function drawDuck(ctx, e) {
   star(ctx, -10, -37, lit ? 9 : 5, 2, 5, t * 20, lit ? '#ffffff' : '#ffd36a');
   cel(ctx, ePts(0, -13, 13, 10, 10), '#f4d23a', '#c49a1a', { seed: e.id + 7, smooth: true });
   cel(ctx, ePts(8, -25, 8.5, 8, 9), '#f4d23a', '#c49a1a', { seed: e.id + 8, smooth: true });
-  line(ctx, [[1, -28], [15, -29]], 4, colr('#c42a20'), e.id + 9, 0.3);
+  heretichood(ctx, 7, -24, e.id + 90, C.robe, C.robeS, true, 0.7);
   shp(ctx, [[14, -25], [24, -23], [24, -20], [14, -20]], '#f28a22', { seed: e.id + 10, lw: 2.2, j: 0.2 });
   circ(ctx, 11, -26, 2, INK, 0);
   line(ctx, [[8, -31], [14, -29]], 2.2, INK, e.id + 11, 0.2);
@@ -205,10 +257,67 @@ function drawDuck(ctx, e) {
   ctx.restore();
 }
 
+function drawPreacher(ctx, e) {
+  const f = e.face, t = e.t, cast = e.state === 'cast';
+  ctx.save(); ctx.translate(e.cx, e.y + e.h); ctx.scale(f, 1);
+  ART.flash = e.flash > 0;
+  const walk = Math.abs(e.vx) > 15, bob = walk ? -Math.abs(Math.sin(t * 9)) * 2 : 0;
+  // staff (behind)
+  const sa = cast ? -1.9 + Math.sin(t * 30) * 0.05 : -1.45;
+  ctx.save(); ctx.translate(10, -40 + bob); ctx.rotate(sa);
+  cel(ctx, [[-30, -2.5], [40, -2.5], [40, 2.5], [-30, 2.5]], '#3a2418', '#1e120a', { seed: e.id + 1, lw: 2.4, j: 0.3 });
+  ctx.translate(44, 0); ctx.rotate(-sa);
+  drawSigil(ctx, 0, 0, 1.1, cast ? '#e080ff' : '#c0302a');
+  ctx.restore();
+  cel(ctx, [[-14, -52 + bob], [12, -54 + bob], [18, -30], [22, -2], [-22, 0], [-18, -30]], C.robe, C.robeS, { seed: e.id + 2 });
+  cel(ctx, [[-3, -52 + bob], [5, -52 + bob], [8, -2], [-6, -2]], '#1e1a22', '#0e0a10', { seed: e.id + 3, lw: 2.2 });
+  for (let i = 0; i < 3; i++) drawSigil(ctx, 1, -40 + i * 13 + bob, 0.5, C.gold, 1.6);
+  line(ctx, [[-16, -30], [18, -31]], 3, colr(C.gold), e.id + 4, 0.3);
+  const np = [[2, -52 + bob], [8, -62 + bob], [4, -72 + bob], [10, -82 + bob]];
+  limb(ctx, np, 8, C.white, e.id + 5);
+  const hx = np[3][0], hy = np[3][1];
+  cel(ctx, ePts(hx, hy, 9.5, 7.5, 9), C.white, C.whiteS, { seed: e.id + 6, smooth: true });
+  cel(ctx, [[hx + 8, hy - 4], [hx + 22, hy - 1], [hx + 21, hy + 3], [hx + 8, hy + 3]], '#d8451d', '#8e2a10', { seed: e.id + 7, lw: 2.4, j: 0.3 });
+  cel(ctx, [[hx - 10, hy + 2], [hx - 8, hy - 16], [hx - 2, hy - 34], [hx + 6, hy - 16], [hx + 6, hy - 2]], C.robe, C.robeS, { seed: e.id + 8, lw: 2.6, j: 0.3 });
+  line(ctx, [[hx - 9, hy - 8], [hx + 6, hy - 8]], 2.4, colr(C.gold), e.id + 9, 0.2);
+  for (const m of [-1, 1]) cel(ctx, [[hx - 2 + m * 4, hy - 20], [hx - 2 + m * 14, hy - 30], [hx - 2 + m * 12, hy - 22]], C.bone, C.boneS, { seed: e.id + 10 + m, lw: 2, j: 0.2 });
+  circ(ctx, hx + 2, hy - 1, 2.8, cast ? '#e080ff' : '#ff3a1a', 1.4);
+  ART.flash = false;
+  ctx.restore();
+  if (e.stun > 0) stunStars(ctx, e.cx, e.y - 40, t);
+}
+function drawZealot(ctx, e) {
+  const f = e.face, t = e.t;
+  ctx.save(); ctx.translate(e.cx, e.y + e.h); ctx.scale(f, 1);
+  ART.flash = e.flash > 0;
+  const run = Math.abs(e.vx) > 30 && e.onGround, ph = t * 16, fo = run ? Math.sin(ph) * 7 : 0;
+  line(ctx, [[-4, -20], [-6 + fo, 0]], 5, '#c8a090', e.id + 1, 0.3); line(ctx, [[4, -20], [6 - fo, 0]], 5, '#c8a090', e.id + 2, 0.3);
+  ctx.rotate(run ? 0.15 : e.state === 'leap' ? 0.3 : 0);
+  cel(ctx, [[-10, -22], [10, -22], [12, -10], [-12, -8]], '#4a2a20', '#2a1410', { seed: e.id + 3, lw: 2.4 });
+  cel(ctx, [[-11, -46], [9, -48], [12, -24], [-10, -22]], '#e8c8b4', '#a88470', { seed: e.id + 4 });
+  for (let i = 0; i < 3; i++) line(ctx, [[-8 + i * 5, -44], [-2 + i * 5, -28]], 1.6, colr('#a01c14'), e.id + 5 + i, 0.4);
+  const np = [[0, -46], [6, -56], [2, -64], [8, -72]];
+  limb(ctx, np, 7, C.white, e.id + 9);
+  const hx = np[3][0], hy = np[3][1];
+  cel(ctx, ePts(hx, hy, 10, 8.5, 9), '#7a5a3a', '#4a3420', { seed: e.id + 10, smooth: true });
+  line(ctx, [[hx - 10, hy + 4], [hx + 8, hy + 4]], 2, INK, e.id + 11, 0.3);
+  circ(ctx, hx + 3, hy - 2, 2.6, '#ff3a1a', 1.4);
+  cel(ctx, [[hx + 8, hy - 1], [hx + 20, hy + 2], [hx + 8, hy + 5]], '#d8451d', '#8e2a10', { seed: e.id + 12, lw: 2, j: 0.2 });
+  const sw = e.state === 'flail' ? (1 - e.st / 0.35) * 5 : t * 9;
+  for (const [ax, k] of [[-6, 0], [6, Math.PI]]) {
+    const a = sw + k, bx = ax + Math.cos(a) * 22, by = -40 + Math.sin(a) * 22;
+    line(ctx, [[ax, -40], [(ax + bx) / 2, (by - 40) / 2 - 4], [bx, by]], 1.8, INK, e.id + 13, 0.4);
+    star(ctx, bx, by, 6, 3.5, 6, a, colr('#6b6b73')); circ(ctx, bx, by, 3.5, '#8a8f98', 1.6);
+  }
+  ART.flash = false;
+  ctx.restore();
+  if (e.stun > 0) stunStars(ctx, e.cx, e.y - 30, t);
+}
+
 // ---------- minibosses + final boss ----------
 function drawAbbess(ctx, b) {
   const sv = [C.robe, C.robeS];
-  C.robe = '#221c26'; C.robeS = '#0e0a10';
+  C.robe = b.fire ? '#7a2010' : '#221c26'; C.robeS = b.fire ? '#3a0a04' : '#0e0a10';
   ctx.save(); ctx.translate(b.x + b.w / 2, b.y + b.h); ctx.scale(1.8, 1.8);
   const proxy = { face: b.face, t: b.t, flash: b.flash, state: b.pose, vx: b.vx, onGround: b.onGround, id: 77, stun: 0, cx: 0, y: -58, h: 58 };
   drawSwan(ctx, proxy);
@@ -308,4 +417,48 @@ function drawExit(ctx, x, y, t) {
   ctx.lineWidth = 16; ctx.strokeStyle = INK; ctx.stroke(); ctx.lineWidth = 10; ctx.strokeStyle = '#7d6c56'; ctx.stroke();
   drawHeraldry(ctx, x, y - 206, 0.6, C.gold, C.goldS);
   txt(ctx, 'ONWARD', x, y - 60, 22, '#3a2410', 'center', F_HUD, 0);
+}
+function drawHeron(ctx, b) {
+  const f = b.face, t = b.t;
+  ctx.save(); ctx.globalAlpha = b.alpha === undefined ? 1 : b.alpha;
+  ctx.translate(b.x + b.w / 2, b.y + b.h); ctx.scale(f * 1.25, 1.25);
+  ART.flash = b.flash > 0;
+  const ph = b.walkPh || 0, mv = Math.abs(b.vx) > 10;
+  for (const side of [-1, 1]) {
+    const sw = mv ? Math.sin(ph + (side > 0 ? 0 : Math.PI)) * 14 : 0;
+    const hx = side * 8, hy = -104, kx = hx - 14 + sw * 0.4, ky = -56, fx = hx + sw, fy = 0;
+    limb(ctx, [[hx, hy], [kx, ky], [fx, fy - 4]], 6, side > 0 ? '#c8b89a' : '#9a8a6e', 500 + side);
+    shp(ctx, [[fx - 10, fy - 2], [fx + 16, fy - 3], [fx + 18, fy], [fx - 12, fy + 1]], '#c8b89a', { seed: 502 + side, lw: 2, j: 0.3 });
+  }
+  // staff + censer (behind body)
+  let sa = 0;
+  if (b.state === 'sweepWind') sa = -0.7; else if (b.state === 'sweep') sa = 1.25; else if (b.state === 'hex' || b.state === 'pillars' || b.state === 'summon') sa = -0.25 + Math.sin(t * 20) * 0.04;
+  ctx.save(); ctx.translate(30, -140); ctx.rotate(sa);
+  cel(ctx, [[12, -82], [18, -82], [18, 132], [12, 132]], '#3a2418', '#1e120a', { seed: 510, lw: 2.8, j: 0.3 });
+  ctx.save(); ctx.translate(15, -96); ctx.rotate(-sa); drawSigil(ctx, 0, 0, 2.2, '#e080ff', 3); ctx.restore();
+  const cs = Math.sin(t * 2.5) * 0.5;
+  line(ctx, [[15, -76], [15 + Math.sin(cs) * 30, -76 + Math.cos(cs) * 30]], 1.8, INK, 511, 0.2);
+  cel(ctx, ePts(15 + Math.sin(cs) * 36, -76 + Math.cos(cs) * 36, 8, 9, 8), C.brass, C.brassS, { seed: 512, smooth: true, lw: 2.4 });
+  ctx.restore();
+  // robe
+  cel(ctx, [[-36, -178], [26, -182], [44, -140], [42, -100], [30, -78], [20, -92], [8, -74], [-4, -90], [-16, -76], [-26, -92], [-40, -100], [-48, -140]], C.robe, C.robeS, { seed: 520, lw: 4 });
+  cel(ctx, [[-6, -178], [8, -178], [12, -94], [-10, -94]], '#1e1a22', '#0e0a10', { seed: 521, lw: 2.6 });
+  for (let i = 0; i < 3; i++) drawSigil(ctx, 1, -160 + i * 24, 0.65, C.gold, 1.8);
+  line(ctx, [[-34, -130], [34, -132]], 4, colr(C.gold), 522, 0.4);
+  for (let i = 0; i < 4; i++) drawGooseSkull(ctx, -24 + i * 15, -126, 0.4, C.bone, C.boneS);
+  // neck + head
+  const np = [[4, -176], [16, -190], [8, -206], [20, -218]];
+  limb(ctx, np, 9, '#d8d0c0', 523);
+  const [hx, hy] = np[3];
+  cel(ctx, ePts(hx, hy, 12, 9, 9), '#d8d0c0', '#9a9080', { seed: 524, smooth: true });
+  cel(ctx, [[hx + 9, hy - 4], [hx + 52, hy + 1], [hx + 9, hy + 5]], '#3a3436', '#1a1618', { seed: 525, lw: 2.6, j: 0.3 });
+  line(ctx, [[hx + 10, hy + 0.5], [hx + 48, hy + 1]], 1.4, '#6a6066', 526, 0.2);
+  circ(ctx, hx + 3, hy - 2, 3.2, '#ff3a1a', 1.6);
+  line(ctx, [[hx - 4, hy - 7], [hx + 8, hy - 4]], 3, INK, 527, 0.2);
+  // crown of horns
+  cel(ctx, [[hx - 12, hy - 6], [hx + 8, hy - 8], [hx + 8, hy - 12], [hx - 12, hy - 11]], C.goldS, '#4a3410', { seed: 528, lw: 2.2, j: 0.2 });
+  for (let i = 0; i < 4; i++) { const x = hx - 10 + i * 6; cel(ctx, [[x - 2.5, hy - 11], [x + 2.5, hy - 11], [x + 1 - i, hy - 26 - (i === 1 || i === 2 ? 6 : 0)]], C.bone, C.boneS, { seed: 529 + i, lw: 1.8, j: 0.2 }); }
+  ART.flash = false;
+  ctx.restore();
+  if (b.state === 'stagger') stunStars(ctx, b.cx, b.y - 20, t);
 }

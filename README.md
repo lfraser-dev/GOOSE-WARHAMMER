@@ -36,10 +36,10 @@ Ways to play:
 A grimdark 2D run-and-gun platformer in `public/gilded-flock/`. You play a Penitent Goose in power armour on a six-level crusade through a gothic hive-shrine.
 
 - **Main menu** with Continue / New Crusade / Controls / Options (sound, music, screen shake).
-- **Campaign:** level 1 is the tutorial, and the crusade map and armoury open once you clear it. There are six themed levels (cathedral, forge, bakery, sewer, frozen spire, throne room), chosen from a crusade map. There's a boss every 3 levels and a champion miniboss in levels 2 and 5. Progress and best ranks are saved.
-- **Armoury:** pick a loadout before each level. Guns: Honk-Bolter, Scatter-Blunderbuss, Promethium Flamer, Las-Lance and Psalm-Spitter gatling. Melee: Chainsword, Thunder Hammer and Relic Halberd. Clearing levels unlocks more.
-- **Heretics:** swans, pigeon gunners, rats, servo-pigeons, shield Brutes, Crow Bombers and Bomb-Ducks.
-- **Bosses:** Abbess Swanhilde, Mor'Krumb the Leavened One, the Coo-ttle Walker and Lord Cygnar the Black Swan.
+- **Campaign:** level 1 is the tutorial, and the crusade map and armoury open once you clear it. There are nine themed levels (cathedral, forge, bakery, sewer, frozen spire, throne room, crypt, burning scriptorium, heretic sanctum), chosen from a crusade map. There's a boss every 3 levels and a champion miniboss in levels 2, 5 and 8. Progress and best ranks are saved.
+- **Armoury:** pick a loadout before each level. Guns: Honk-Bolter, Twin Hymnal Pistols, Scatter-Blunderbuss, Promethium Flamer, Censer Mortar, Penitent Arbalest and Psalm-Spitter gatling. Melee: Chainsword, Saintly Talons, Thunder Hammer, Relic Halberd and Executioner's Greataxe. Clearing levels unlocks more.
+- **Heretics:** horned cultist swans, pigeon gunners, rats, servo-pigeons, shield Brutes, Crow Bombers, Bomb-Ducks, warding Preachers and leaping Flagellants.
+- **Bosses:** Abbess Swanhilde, Mor'Krumb the Leavened One, the Coo-ttle Walker, Lord Cygnar the Black Swan, Sister Ignatia and Heresiarch Heronimus.
 - **Controls:** **A/D** move, **Space** jump/flap/glide, **mouse** aim, **left click / K** shoot, **right click / J** melee combo (parries bullets), **Shift / L** dash, **E** HONK, **Q** HOLY HONK, **Esc** pause, **M** mute. Gamepads work too.
 - There are no image or sound files. Everything is drawn and synthesised in code (plain canvas plus WebAudio).
 
