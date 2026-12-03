@@ -398,7 +398,7 @@ class Walker extends BossBase {
 // ---------- LORD CYGNAR, THE BLACK SWAN (final boss) ----------
 class BlackSwan extends BossBase {
   constructor(A) {
-    super(A, 950); this.name = 'Lord Cygnar, the Black Swan'; this.sub = 'King of the Heretic Flock'; this.col = ['#b04ad0', '#3a0a4a'];
+    super(A, 760); this.name = 'Lord Cygnar, the Black Swan'; this.sub = 'King of the Heretic Flock'; this.col = ['#b04ad0', '#3a0a4a'];
     this.w = 160; this.h = 130; this.x = A.spawnX * TS; this.y = -300; this.ty = 9.2 * TS; this.st = 3.4; this.face = -1;
   }
   box() { return { x: this.x - 70, y: this.y - 52, w: 140, h: 104 }; }
@@ -425,17 +425,17 @@ class BlackSwan extends BossBase {
         this.vx = approach(this.vx, clamp((tx - this.x) * 1.4, -260, 260), 600 * dt);
         this.x = clamp(this.x + this.vx * dt, this.left(), this.right());
         this.y = lerp(this.y, this.ty + Math.sin(this.t * 1.8) * 30, 1 - Math.exp(-dt * 3));
-        this.atkCd -= dt * (this.phase === 3 ? 1.5 : this.phase === 2 ? 1.2 : 1);
+        this.atkCd -= dt * (this.phase === 3 ? 1.2 : this.phase === 2 ? 1.05 : 1);
         if (this.atkCd <= 0 && !p.dead) this.choose();
         break;
       }
       case 'feathers':
         this.st -= dt;
         if (this.st <= 0) {
-          if (this.vol-- <= 0) { this.state = 'idle'; this.atkCd = 1.3; break; }
-          this.st = 0.4;
-          const n = 5 + this.phase * 2, hx = this.x + this.face * 60, hy = this.y - 95, base = Math.atan2(p.cy - hy, p.cx - hx);
-          for (let i = 0; i < n; i++) G.eshots.push(new EShot('feather', hx, hy, base + (i - (n - 1) / 2) * 0.14, 430 + this.phase * 30));
+          if (this.vol-- <= 0) { this.state = 'idle'; this.atkCd = 1.9; break; }
+          this.st = 0.55;
+          const n = 3 + this.phase, hx = this.x + this.face * 60, hy = this.y - 95, base = Math.atan2(p.cy - hy, p.cx - hx);
+          for (let i = 0; i < n; i++) G.eshots.push(new EShot('feather', hx, hy, base + (i - (n - 1) / 2) * 0.17, 360 + this.phase * 20));
           Sfx.slash(); Sfx.caw();
         }
         break;
@@ -447,14 +447,14 @@ class BlackSwan extends BossBase {
       case 'dive':
         this.x += this.vx * dt;
         if (Math.random() < 0.9) P({ kind: 'streak', x: this.x, y: this.y + rand(-50, 50), vx: -this.face * 300, vy: 0, life: 0.2, size: 140, col: '#c070e0', add: true });
-        if ((this.face > 0 && this.x > this.right()) || (this.face < 0 && this.x < this.left())) { this.state = 'idle'; this.atkCd = 1.1; if (this.dives-- > 0) { this.state = 'diveWind'; this.st = 0.45; this.face *= -1; this.diveFrom = this.x; } }
-        this.contactCheck(2);
+        if ((this.face > 0 && this.x > this.right()) || (this.face < 0 && this.x < this.left())) { this.state = 'idle'; this.atkCd = 1.7; if (this.dives-- > 0) { this.state = 'diveWind'; this.st = 0.45; this.face *= -1; this.diveFrom = this.x; } }
+        this.contactCheck(1);
         break;
       case 'summon':
         this.st -= dt;
         if (!this.summoned && this.st < 0.6) {
           this.summoned = true;
-          const list = this.phase >= 2 ? ['brute', 'crow', 'swan'] : ['swan', 'swan', 'crow'];
+          const list = this.phase >= 2 ? ['brute', 'swan'] : ['swan', 'crow'];
           list.forEach((tp, i) => { const x = clamp(this.x + (i - 1) * 220, (A.x0 + 3) * TS, (A.x1 - 2) * TS); for (const e of spawnEnemy(tp, x, A.floorY)) { e.spawnT = 0.6; e.aggro = true; G.fx.push({ type: 'warp', x: e.cx, y: e.y + e.h, t: 0, max: 0.6 }); } });
           G.text(this.x, this.y - 140, 'RISE, MY FLOCK!', '#e07aff', 30);
         }
@@ -462,12 +462,12 @@ class BlackSwan extends BossBase {
         break;
       case 'rain':
         this.st -= dt; this.rT -= dt;
-        if (this.rT <= 0 && this.st > 0.6) { this.rT = 0.2; const x = Math.random() < 0.4 ? p.cx + rand(-50, 50) : rand((A.x0 + 2) * TS, (A.x1 - 1) * TS); G.eshots.push(new EShot('rock', x, G.cam.y - 30, Math.PI / 2, 60, { grav: 1500, style: 'dark' })); }
+        if (this.rT <= 0 && this.st > 0.6) { this.rT = 0.42; const x = Math.random() < 0.4 ? p.cx + rand(-50, 50) : rand((A.x0 + 2) * TS, (A.x1 - 1) * TS); G.eshots.push(new EShot('rock', x, G.cam.y - 30, Math.PI / 2, 60, { grav: 1500, style: 'dark' })); }
         if (this.st <= 0) { this.state = 'idle'; this.atkCd = 1.4; }
         break;
       case 'hymn':
         this.st -= dt; this.y = lerp(this.y, this.ty - 30, 1 - Math.exp(-dt * 3));
-        if (this.st <= 1.6 && !this.sang) { this.sang = true; for (let i = 0; i < 3; i++) setTimeout(() => { if (this.alive()) { G.eshots.push(new EShot('ring', this.x, this.y, 0, 0)); Sfx.roar(); G.addShake(8); } }, i * 550); G.text(this.x, this.y - 150, 'DASH THROUGH THE HYMN!', '#ffe27a', 24, { max: 2 }); }
+        if (this.st <= 1.6 && !this.sang) { this.sang = true; for (let i = 0; i < 2; i++) setTimeout(() => { if (this.alive()) { G.eshots.push(new EShot('ring', this.x, this.y, 0, 0)); Sfx.roar(); G.addShake(8); } }, i * 900); G.text(this.x, this.y - 150, 'DASH THROUGH THE HYMN!', '#ffe27a', 24, { max: 2 }); }
         if (this.st <= 0) { this.state = 'idle'; this.atkCd = 1.2; }
         break;
       case 'stagger': this.stagger -= dt; this.y = lerp(this.y, A.floorY - 90, 1 - Math.exp(-dt * 3)); if (this.stagger <= 0) { this.state = 'idle'; this.atkCd = 0.6; } break;
@@ -480,13 +480,115 @@ class BlackSwan extends BossBase {
     let opts = ['feathers', 'dive', 'feathers'];
     if (minions < 3) opts.push('summon');
     if (this.phase >= 2) opts.push('rain', 'dive');
-    if (this.phase >= 3) opts.push('hymn', 'hymn');
+    if (this.phase >= 3) opts.push('hymn');
     opts = opts.filter((o) => o !== this.last); const a = pick(opts); this.last = a;
-    if (a === 'feathers') { this.state = 'feathers'; this.st = 0.5; this.vol = 2 + this.phase; }
-    if (a === 'dive') { const p = G.player; this.face = p.cx > this.x ? 1 : -1; this.diveFrom = this.face > 0 ? this.left() : this.right(); this.state = 'diveWind'; this.st = 0.9; this.dives = this.phase - 1; G.text(this.x, this.y - 140, '!!', '#ff5a3a', 44, { max: 0.7 }); }
+    if (a === 'feathers') { this.state = 'feathers'; this.st = 0.6; this.vol = 1 + Math.ceil(this.phase / 2); }
+    if (a === 'dive') { const p = G.player; this.face = p.cx > this.x ? 1 : -1; this.diveFrom = this.face > 0 ? this.left() : this.right(); this.state = 'diveWind'; this.st = 1.0; this.dives = Math.min(1, this.phase - 1); G.text(this.x, this.y - 140, '!!', '#ff5a3a', 44, { max: 0.7 }); }
     if (a === 'summon') { this.state = 'summon'; this.st = 1.3; this.summoned = false; Sfx.roar(); }
-    if (a === 'rain') { this.state = 'rain'; this.st = 2.6; this.rT = 0.3; G.text(this.x, this.y - 140, 'THE SKY FALLS!', '#ff9a5a', 28); }
+    if (a === 'rain') { this.state = 'rain'; this.st = 2.2; this.rT = 0.3; G.text(this.x, this.y - 140, 'THE SKY FALLS!', '#ff9a5a', 28); }
     if (a === 'hymn') { this.state = 'hymn'; this.st = 2.6; this.sang = false; }
   }
 }
-const BOSS_TYPES = { krumb: Krumb, abbess: Abbess, walker: Walker, blackswan: BlackSwan };
+// ---------- SISTER IGNATIA, the Pyre Abbess (miniboss) ----------
+class Ignatia extends Abbess {
+  constructor(A) { super(A); this.name = 'Sister Ignatia'; this.sub = 'The Pyre Abbess'; this.col = ['#ff8a3a', '#7a1a08']; this.hp = this.maxHp = 340; this.fire = true; this.trailT = 0; }
+  update(dt) {
+    super.update(dt);
+    if (Math.random() < 0.5) P({ kind: 'fire', x: this.cx + rand(-20, 20), y: this.y + rand(10, this.h), vx: rand(-20, 20), vy: -rand(60, 160), life: rand(0.3, 0.6), size: rand(8, 14), drag: 1, add: true });
+    if (this.state === 'dash') { this.trailT -= dt; if (this.trailT <= 0) { this.trailT = 0.07; G.eshots.push(new EShot('flamepatch', this.cx, this.A.floorY, 0, 0)); } }
+  }
+}
+// ---------- HERESIARCH HERONIMUS, Prophet of the Broken Halo (final boss) ----------
+class Heron extends BossBase {
+  constructor(A) {
+    super(A, 800); this.name = 'Heresiarch Heronimus'; this.sub = 'Prophet of the Broken Halo'; this.col = ['#e0583a', '#5a0a10'];
+    this.w = 86; this.h = 262; this.x = A.spawnX * TS - 43; this.y = A.floorY - this.h; this.face = -1; this.st = 2.8; this.alpha = 0; this.walkPh = 0;
+  }
+  box() { return { x: this.x + 6, y: this.y + 50, w: this.w - 12, h: this.h - 50 }; }
+  dyingGib(x, y) { feathers(x, y, 6, '#d8d0c0'); sparks(x, y, 8, '#c070ff'); }
+  finalGibs() { feathers(this.cx, this.cy, 60, '#d8d0c0'); blood(this.cx, this.cy, 30, 0); for (let i = 0; i < 5; i++) gib(this.cx, this.cy, 'chunk', { col: C.robe, size: rand(8, 12) }); sparks(this.cx, this.cy, 40, '#c070ff', 700); }
+  staffTip() { return { x: this.cx + this.face * 56, y: this.y - 34 }; }
+  update(dt) {
+    this.t += dt; this.flash -= dt; this.contactCd -= dt;
+    const p = G.player, A = this.A;
+    this.phaseCheck(0.6, 0.3, ['THE HALO SHATTERS!', 'WITNESS THE TRUE FAITH!']);
+    if (Math.random() < 0.25) { const s = this.staffTip(); P({ kind: 'smoke', x: s.x + rand(-6, 6), y: s.y + 20, vx: rand(-20, 20), vy: -40, life: 1.2, size: 10, drag: 1, col: 'rgba(170,110,200,' }); }
+    switch (this.state) {
+      case 'intro':
+        this.st -= dt; this.alpha = clamp(1 - (this.st - 1.2) / 1.2, 0, 1);
+        if (Math.random() < 0.6) smoke(this.cx + rand(-40, 40), this.y + rand(40, this.h), 1, 24, 'rgba(120,60,140,');
+        if (this.st < 1.2 && !this.spoke) { this.spoke = true; Sfx.chant(); G.text(this.cx, this.y - 30, 'THY GOD IS A LIE, LITTLE GOOSE.', '#e080ff', 28, { font: F_TITLE, max: 2 }); }
+        if (this.st <= 0) this.state = 'idle';
+        break;
+      case 'idle': {
+        this.face = p.cx > this.cx ? 1 : -1;
+        const d = Math.abs(p.cx - this.cx), want = d > 420 ? this.face : d < 240 ? -this.face : 0;
+        this.vx = approach(this.vx, want * (80 + this.phase * 20), 300 * dt);
+        this.x = clamp(this.x + this.vx * dt, this.left(), this.right());
+        if (Math.abs(this.vx) > 10) this.walkPh += dt * 4;
+        this.atkCd -= dt * (this.phase === 3 ? 1.25 : 1);
+        if (this.atkCd <= 0 && !p.dead) this.choose();
+        break;
+      }
+      case 'sweepWind': this.st -= dt; this.vx = 0; if (this.st <= 0) { this.state = 'sweep'; this.st = 0.3; Sfx.whoosh(true); this.hitDone = false; } break;
+      case 'sweep': {
+        this.st -= dt;
+        const hb = { x: this.face > 0 ? this.cx : this.cx - 210, y: this.y + 30, w: 210, h: this.h - 30 };
+        if (!this.hitDone && !p.dead && overlap(hb, p)) { p.hurt(2, this.cx); this.hitDone = true; }
+        if (this.st <= 0) { this.state = 'recover'; this.st = 0.7; G.addShake(6); for (const d of [this.face]) G.eshots.push(new EShot('wave', this.cx + d * 120, A.floorY, d > 0 ? 0 : Math.PI, 500, { style: 'dark' })); }
+        break;
+      }
+      case 'pillars':
+        this.st -= dt; this.vx = 0;
+        if (!this.cast && this.st < 0.5) {
+          this.cast = true; Sfx.chant(); const n = 3 + this.phase;
+          for (let i = 0; i < n; i++) { const x = clamp(p.cx + (i - (n - 1) / 2) * 150 + rand(-20, 20), (A.x0 + 2) * TS, (A.x1 - 1) * TS); G.eshots.push(new EShot('pillar', x, A.floorY, 0, 0, { warn: 0.95 + i * 0.08 })); }
+        }
+        if (this.st <= 0) { this.state = 'idle'; this.atkCd = 1.6; }
+        break;
+      case 'hex':
+        this.st -= dt; this.vx = 0;
+        if (!this.cast && this.st < 0.4) {
+          this.cast = true; Sfx.hex(); const s = this.staffTip(), n = 3 + this.phase, base = Math.atan2(p.cy - s.y, p.cx - s.x);
+          for (let i = 0; i < n; i++) G.eshots.push(new EShot('hex', s.x, s.y, base + (i - (n - 1) / 2) * 0.3, 220));
+        }
+        if (this.st <= 0) { this.state = 'idle'; this.atkCd = 1.5; }
+        break;
+      case 'vanish':
+        this.st -= dt; this.alpha = clamp(this.st / 0.4, 0, 1);
+        if (this.st <= 0) {
+          this.x = clamp(p.cx + (p.cx < (A.x0 + A.x1) * TS / 2 ? 320 : -320) - this.w / 2, this.left(), this.right());
+          smoke(this.cx, this.cy, 14, 30, 'rgba(120,60,140,'); this.state = 'appear'; this.st = 0.4; Sfx.whoosh(true);
+        }
+        break;
+      case 'appear': this.st -= dt; this.alpha = 1 - clamp(this.st / 0.4, 0, 1); if (this.st <= 0) { this.alpha = 1; this.state = 'hex'; this.st = 0.7; this.cast = false; } break;
+      case 'summon':
+        this.st -= dt;
+        if (!this.cast && this.st < 0.6) {
+          this.cast = true; Sfx.chant();
+          for (const [tp, dx] of [['zealot', -200], ['preacher', 200]]) { const x = clamp(this.cx + dx, (A.x0 + 3) * TS, (A.x1 - 2) * TS); for (const e of spawnEnemy(tp, x, A.floorY)) { e.spawnT = 0.6; e.aggro = true; G.fx.push({ type: 'warp', x: e.cx, y: e.y + e.h, t: 0, max: 0.6 }); } }
+          G.text(this.cx, this.y - 30, 'RISE, FAITHFUL!', '#e080ff', 28);
+        }
+        if (this.st <= 0) { this.state = 'idle'; this.atkCd = 2; }
+        break;
+      case 'recover': this.st -= dt; if (this.st <= 0) { this.state = 'idle'; this.atkCd = 1.1; } break;
+      case 'stagger': this.stagger -= dt; this.vx = 0; if (this.stagger <= 0) { this.state = 'idle'; this.atkCd = 0.6; } break;
+      case 'dying': this.dyingUpdate(dt); break;
+    }
+    if (this.alpha > 0.5) this.contactCheck(1);
+  }
+  alive() { return super.alive() && this.state !== 'vanish' && this.state !== 'appear'; }
+  choose() {
+    const p = G.player, close = Math.abs(p.cx - this.cx) < 230;
+    let opts = close ? ['sweep', 'sweep', 'vanish'] : ['pillars', 'hex', 'vanish'];
+    if (this.phase >= 2 && G.enemies.filter((e) => !e.dead).length < 2) opts.push('summon');
+    if (this.phase >= 3) opts.push('pillars');
+    opts = opts.filter((o) => o !== this.last); const a = pick(opts); this.last = a;
+    if (a === 'sweep') { this.state = 'sweepWind'; this.st = 0.65; this.face = p.cx > this.cx ? 1 : -1; }
+    if (a === 'pillars') { this.state = 'pillars'; this.st = 1.0; this.cast = false; G.text(this.cx, this.y - 20, 'BURN!', '#ff6a5a', 32, { max: 0.8 }); }
+    if (a === 'hex') { this.state = 'hex'; this.st = 0.8; this.cast = false; }
+    if (a === 'vanish') { this.state = 'vanish'; this.st = 0.4; smoke(this.cx, this.cy, 14, 30, 'rgba(120,60,140,'); }
+    if (a === 'summon') { this.state = 'summon'; this.st = 1.2; this.cast = false; }
+  }
+}
+const BOSS_TYPES = { krumb: Krumb, abbess: Abbess, walker: Walker, blackswan: BlackSwan, ignatia: Ignatia, heron: Heron };

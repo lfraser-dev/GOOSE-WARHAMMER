@@ -7,6 +7,9 @@ const THEMES = {
   bakery: { tint: '#ecd0e6', overlay: 'rgba(70,15,90,0.18)', stone: ['#5e4a44', '#46362f', '#322620', '#231a16'], ledge: '#9a7a5a', ledgeHi: '#c49a6a', moss: '#7a3a8a', drip: '#c45ad0', weather: 'spores', liquid: ['#4a1a5a', '#7a2a8a', '#e07aff', 'rgba(200,80,255,0.25)'] },
   sewer: { tint: '#cfe0bc', overlay: 'rgba(15,55,35,0.22)', stone: ['#4a5246', '#363d33', '#272c25', '#1b1f1a'], ledge: '#68735e', ledgeHi: '#86917a', moss: '#5a8a2a', drip: '#6aa03a', weather: 'drips', liquid: ['#3f6a16', '#5c9a22', '#a6e850', 'rgba(120,220,40,0.25)'] },
   spire: { tint: '#c4d0ec', overlay: 'rgba(15,30,80,0.24)', stone: ['#555a68', '#3f434f', '#2e313a', '#20222a'], ledge: '#cfd8e8', ledgeHi: '#f4f8ff', moss: '#e8eef8', drip: '#9ab0d0', weather: 'snow', liquid: ['#2a4a6a', '#4a7aa0', '#bfe4ff', 'rgba(120,200,255,0.22)'] },
+  crypt: { tint: '#c8d4cc', overlay: 'rgba(20,50,50,0.22)', stone: ['#575a52', '#40433c', '#2e302b', '#1f211d'], ledge: '#9a9a88', ledgeHi: '#c8c6b0', moss: '#5a7a6a', drip: '#7aa090', weather: 'spores', liquid: ['#2a4a40', '#3a6a5a', '#9ae0c0', 'rgba(120,230,190,0.22)'] },
+  library: { tint: '#f0c8a0', overlay: 'rgba(120,40,10,0.18)', stone: ['#5a4430', '#433224', '#30241a', '#211912'], ledge: '#8a6a44', ledgeHi: '#b08a5a', moss: '#3a2a18', drip: '#ff9a3a', weather: 'embers', liquid: ['#7a2a08', '#c4520e', '#ffb03a', 'rgba(255,120,30,0.3)'] },
+  sanctum: { tint: '#d0b8dc', overlay: 'rgba(50,0,60,0.26)', stone: ['#48364e', '#35283a', '#261c2a', '#1a131d'], ledge: '#6a4a72', ledgeHi: '#9a6aa0', moss: '#8a1a3a', drip: '#c0302a', weather: 'ash', liquid: ['#4a0a2a', '#8a1a4a', '#ff5aa0', 'rgba(255,60,140,0.25)'] },
   throne: { tint: '#dcb4b4', overlay: 'rgba(70,0,20,0.24)', stone: ['#4a3236', '#372428', '#28191c', '#1c1114'], ledge: '#7a4a4a', ledgeHi: '#a86a5a', moss: '#5a0a14', drip: '#a01020', weather: 'ash', liquid: ['#5a0a10', '#9a1a20', '#ff5a4a', 'rgba(255,60,40,0.25)'] },
 };
 const World = { W: 0, H: 22, g: null, chunks: new Map(), props: new Map(), ents: [], arenas: [], boss: null, theme: THEMES.cathedral, level: 0 };
@@ -152,7 +155,7 @@ function L3() {
 function L4() {
   const b = new LB();
   b.start().sign('CROW BOMBERS drop grenades from above. Shoot them down, or HONK their bombs back.');
-  b.flat(10, ['crow', 'rats']).pit(12, '~').flat(6, ['duck', 'duck', 'duck']).block(5, 2, ['pigeon']);
+  b.flat(10, ['crow', 'rats']).pit(12, '~').flat(6, ['duck', 'zealot', 'duck']).block(5, 2, ['pigeon']);
   b.pit(9, '~').flat(8, ['crow', 'brute']).shrine();
   b.snipers(12, ['pigeon', 'pigeon'], ['rats']).pit(14, '~').flat(8, ['crow', 'crow', 'swan']).crates(3, 2);
   b.climb(['brute']).flat(6, ['duck', 'duck']).shrine();
@@ -166,7 +169,7 @@ function L4() {
 }
 function L5() {
   const b = new LB();
-  b.start().flat(8, ['servo', 'swan']).climb(['pigeon']).pit(10, '^');
+  b.start().flat(8, ['servo', 'swan', 'preacher']).climb(['pigeon']).pit(10, '^');
   b.snipers(12, ['pigeon', 'crow'], ['brute']).block(6, 2, ['swan', 'swan']).shrine();
   b.flat(10, ['crow', 'crow', 'duck']).pit(12, '^').climb(['brute', 'servo']).flat(6, ['rats']).crates(2, 2).shrine();
   b.bossRoom('walker', false).flat(5, ['duck']).exit();
@@ -174,7 +177,7 @@ function L5() {
 }
 function L6() {
   const b = new LB();
-  b.start().flat(8, ['brute', 'swan', 'swan']).crates(3, 1).snipers(12, ['pigeon', 'pigeon'], ['duck', 'duck']);
+  b.start().flat(8, ['brute', 'preacher', 'zealot']).crates(3, 1).snipers(12, ['pigeon', 'pigeon'], ['duck', 'duck']);
   b.pit(10, '~').flat(8, ['crow', 'crow', 'brute']).shrine();
   b.arena('THE LAST CONGREGATION', 'Every heretic in the hive answers the call', [
     [['swan', 5], ['swan', 9], ['swan', 17], ['swan', 21], ['crow', 13]],
@@ -184,13 +187,50 @@ function L6() {
   b.shrine().bossRoom('blackswan', true);
   return b.finish();
 }
+function L7() {
+  const b = new LB();
+  b.start().sign('PREACHERS shield every heretic near them. Kill the preacher first!');
+  b.flat(9, ['swan', 'preacher']).crates(3, 1).flat(8, ['zealot', 'zealot']).pit(9, '~');
+  b.block(6, 2, ['pigeon', 'preacher']).flat(8, ['rats', 'crow']).shrine();
+  b.climb(['zealot', 'swan']).flat(8, ['duck', 'zealot', 'duck']).snipers(12, ['pigeon', 'crow'], ['brute']).pit(10, '^').shrine();
+  b.arena('THE BONE ORCHARD', 'The dead do not rest here', [
+    [['zealot', 6], ['zealot', 20], ['swan', 10], ['swan', 16]],
+    [['preacher', 13, 11], ['brute', 5], ['brute', 21], ['rats', 13]],
+    [['zealot', 4], ['zealot', 22], ['preacher', 7, 14], ['preacher', 19, 14], ['crow', 13], ['duck', 10], ['duck', 16]],
+  ], [null, 'bread', null]);
+  b.flat(4).exit();
+  return b.finish();
+}
+function L8() {
+  const b = new LB();
+  b.start().flat(8, ['preacher', 'zealot']).crates(2, 2).pit(10, '~').flat(9, ['brute', 'preacher', 'swan']);
+  b.snipers(12, ['pigeon', 'pigeon'], ['zealot', 'zealot']).shrine();
+  b.block(6, 2, ['preacher']).flat(10, ['duck', 'duck', 'brute']).pit(12, '~').climb(['zealot', 'pigeon']).flat(6, ['crow', 'crow']).crates(3, 1).shrine();
+  b.bossRoom('ignatia', false).flat(4).exit();
+  return b.finish();
+}
+function L9() {
+  const b = new LB();
+  b.start().flat(8, ['brute', 'preacher', 'zealot']).snipers(12, ['pigeon', 'crow'], ['swan', 'swan']).pit(10, '^');
+  b.flat(9, ['zealot', 'preacher', 'duck', 'duck']).shrine();
+  b.arena('THE HERETIC CHOIR', 'They sing the world to ruin', [
+    [['zealot', 5], ['zealot', 9], ['zealot', 17], ['zealot', 21]],
+    [['preacher', 7, 14], ['preacher', 19, 14], ['brute', 13], ['crow', 8], ['crow', 18]],
+    [['brute', 4], ['brute', 22], ['preacher', 13, 11], ['zealot', 9], ['zealot', 17], ['duck', 12], ['duck', 14]],
+  ], [null, 'bread', 'zeal']);
+  b.shrine().bossRoom('heron', true);
+  return b.finish();
+}
 const LEVELS = [
   { name: 'The Narthex', sub: 'Thy penance begins', theme: 'cathedral', build: L1, desc: 'Learn the rites, then cleanse the Chapel of Feathers.', foes: ['swan', 'pigeon', 'rat', 'servo'] },
   { name: 'The Manufactorum', sub: 'Where the furnaces sing', theme: 'forge', build: L2, desc: 'Shield-bearing Brutes and Bomb-Ducks guard the forge. The Cleaver Abbess waits within.', foes: ['brute', 'duck', 'swan', 'pigeon'], mini: 'Abbess Swanhilde' },
   { name: 'The Ninefold Bakery', sub: 'It smells of yeast and heresy', theme: 'bakery', build: L3, desc: 'Something enormous is rising in the ovens.', foes: ['swan', 'brute', 'pigeon'], boss: "Mor'Krumb, the Leavened One" },
   { name: 'The Drowned Reliquary', sub: 'Below the hive, the faithful rot', theme: 'sewer', build: L4, desc: 'Crow Bombers circle over toxic floods.', foes: ['crow', 'duck', 'rat', 'brute'] },
   { name: 'The Frozen Spire', sub: 'Climb towards the cold stars', theme: 'spire', build: L5, desc: 'An armoured pigeon walker guards the high bridge.', foes: ['servo', 'crow', 'brute', 'pigeon'], mini: 'The Coo-ttle Walker' },
-  { name: 'Throne of the Black Swan', sub: 'The heresy has a king', theme: 'throne', build: L6, desc: 'End it. End all of it.', foes: ['brute', 'crow', 'swan', 'duck'], boss: 'Lord Cygnar, the Black Swan' },
+  { name: 'Throne of the Black Swan', sub: 'The heresy has a king', theme: 'throne', build: L6, desc: 'The king of the heretic flock waits on his throne of feathers.', foes: ['brute', 'crow', 'swan', 'duck'], boss: 'Lord Cygnar, the Black Swan' },
+  { name: 'The Bone Orchard', sub: 'Where the faithful are planted', theme: 'crypt', build: L7, desc: 'Preachers ward their flock and Flagellants hunt the living.', foes: ['preacher', 'zealot', 'swan', 'brute'] },
+  { name: 'The Burning Scriptorium', sub: 'Every book a heresy, every page aflame', theme: 'library', build: L8, desc: 'The Pyre Abbess guards the last library.', foes: ['preacher', 'brute', 'zealot', 'duck'], mini: 'Sister Ignatia' },
+  { name: 'Sanctum of the Heresiarch', sub: 'The heart of the broken halo', theme: 'sanctum', build: L9, desc: 'The prophet of the heresy awaits. End it. End all of it.', foes: ['zealot', 'preacher', 'brute', 'crow'], boss: 'Heresiarch Heronimus' },
 ];
 
 function buildLevel(i) {
