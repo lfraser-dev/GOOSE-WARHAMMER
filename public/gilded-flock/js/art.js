@@ -12,7 +12,8 @@ const C = {
   brass: '#c48c3a', brassS: '#7a5420', steel: '#959aa3', steelS: '#565b64', gun: '#36312e', gunS: '#1c1917',
   rust: '#7f4c2c', rustS: '#4a2a18', wood: '#8d5c33', woodS: '#553620', crust: '#c47c3a', crustS: '#7a441e',
 };
-const colr = (c) => (ART.flash ? ART.flashCol : c);
+const rc = (c) => (ART.remap && ART.remap[c]) || c; // per-heretic colour variants
+const colr = (c) => (ART.flash ? ART.flashCol : rc(c));
 
 function pathPts(ctx, pts, seed, amt, smooth, closed = true) {
   const n = pts.length, P = new Array(n);
@@ -45,6 +46,7 @@ function lighten(c) {
   return (_hiCache[c] = `rgb(${L(r, 10)},${L(g, 4)},${L(b, -6)})`);
 }
 function cel(ctx, pts, base, shade, o = {}) {
+  if (ART.remap) { base = rc(base); shade = rc(shade); }
   const seed = o.seed || 1, j = o.j === undefined ? 0.9 : o.j, sm = !!o.smooth;
   const dx = o.dx === undefined ? -2.5 : o.dx, dy = o.dy === undefined ? -4 : o.dy;
   const hi = !ART.flash && o.hi !== false && lighten(base);
@@ -179,6 +181,7 @@ function drawGooseHead(ctx, hx, hy, open, angry = true) {
   line(ctx, [[hx - 3, hy - 10], [hx + 1, hy + 2]], 1.4, '#8a3a2a', 27, 0.2);
 }
 function drawGoose(ctx, p, X, Y, S = 1) {
+  if (p.onGround && !ART.flash) { ctx.save(); ctx.fillStyle = 'rgba(0,0,0,0.35)'; ctx.beginPath(); ctx.ellipse(X, Y - 1, 22 * S, 5 * S, 0, 0, TAU); ctx.fill(); ctx.restore(); }
   const t = p.anim, f = p.face;
   ctx.save(); ctx.translate(X, Y); ctx.scale(f * S * 1.15 * (p.sqx || 1), S * 1.15 * (p.sqy || 1));
   ART.flash = p.hurtFlash > 0; ART.flashCol = p.ghostCol || '#fff6e6';
@@ -198,11 +201,16 @@ function drawGoose(ctx, p, X, Y, S = 1) {
   line(ctx, [capePts[3], capePts[4], capePts[5], capePts[6], capePts[7]].map(([x, y]) => [x, y - 3]), 2.4, colr(C.gold), 9, 0.4);
   // power pack
   const vent = p.dashT > 0 || p.rage > 0;
-  cel(ctx, [[-29, -68 + bob], [-23, -68 + bob], [-23, -54 + bob], [-29, -54 + bob]], C.steel, C.steelS, { seed: 81, lw: 2.6, j: 0.3 });
-  cel(ctx, [[-21, -66 + bob], [-15, -66 + bob], [-15, -54 + bob], [-21, -54 + bob]], C.steel, C.steelS, { seed: 82, lw: 2.6, j: 0.3 });
-  for (const vx of [-26, -18]) { ctx.beginPath(); ctx.ellipse(vx, -67 + bob + (vx === -18 ? 2 : 0), 3, 1.4, 0, 0, TAU); ctx.fillStyle = vent ? '#ffb040' : INK; ctx.fill(); }
-  cel(ctx, [[-28, -56 + bob], [-10, -58 + bob], [-8, -32 + bob], [-26, -30 + bob]], C.armour, C.armourS, { seed: 83, lw: 3 });
-  line(ctx, [[-25, -46 + bob], [-12, -47 + bob]], 2.2, colr(C.gold), 84, 0.3);
+  // twin exhaust stacks, belching when dashing or enraged (and a lazy wisp otherwise)
+  for (const [vx, h] of [[-27, 16], [-19, 13]]) {
+    cel(ctx, [[vx - 3.5, -55 + bob - h], [vx + 3.5, -55 + bob - h], [vx + 3.5, -54 + bob], [vx - 3.5, -54 + bob]], C.steel, C.steelS, { seed: 81 + vx, lw: 2.6, j: 0.2 });
+    cel(ctx, [[vx - 5, -58 + bob - h], [vx + 5, -58 + bob - h], [vx + 5, -54 + bob - h], [vx - 5, -54 + bob - h]], C.gold, C.goldS, { seed: 85 + vx, lw: 2.2, j: 0.1 });
+    ctx.beginPath(); ctx.ellipse(vx, -58 + bob - h, 4, 1.6, 0, 0, TAU); ctx.fillStyle = vent ? '#ffb040' : INK; ctx.fill();
+    if (!ART.flash) { const k = (t * (vent ? 3 : 0.8) + vx * 0.05) % 1; ctx.save(); ctx.globalAlpha = (vent ? 0.6 : 0.25) * (1 - k); circ(ctx, vx - k * 10, -62 + bob - h - k * 22, 3 + k * 6, vent ? '#ffb070' : '#9a9088', 0); ctx.restore(); }
+  }
+  cel(ctx, [[-30, -58 + bob], [-9, -60 + bob], [-7, -30 + bob], [-28, -28 + bob]], C.armour, C.armourS, { seed: 83, lw: 3.2 });
+  for (let i = 0; i < 3; i++) line(ctx, [[-26, -52 + i * 5 + bob], [-12, -53 + i * 5 + bob]], 1.6, INK, 86 + i, 0.1); // intake grille
+  line(ctx, [[-27, -36 + bob], [-10, -37 + bob]], 2.4, colr(C.gold), 84, 0.3);
   // legs
   let la = 0.05, lb = -0.05, bend = 0.15;
   if (moving) { la = Math.sin(rp) * 0.75; lb = -la; bend = 0.35; }
@@ -266,8 +274,12 @@ function drawGoose(ctx, p, X, Y, S = 1) {
   ctx.scale(1.2, 1.2);
   drawGun(ctx, p.ranged || 'bolter', p);
   ctx.restore();
-  cel(ctx, [[-10, -52 + bob], [2, -55 + bob], [9, -49 + bob], [8, -42 + bob], [-2, -40 + bob], [-11, -44 + bob]], C.armour, C.armourS, { seed: 17, smooth: true, lw: 3.2 });
-  line(ctx, [[-10, -44 + bob], [-2, -41 + bob], [8, -43 + bob]], 2.6, colr(C.gold), 35, 0.3);
+  // a proper great pauldron: a domed shoulder plate with a gilded rim, studs and the Flock's skull
+  cel(ctx, [[-13, -50 + bob], [-6, -57 + bob], [4, -59 + bob], [12, -54 + bob], [14, -44 + bob], [10, -37 + bob], [-4, -35 + bob], [-14, -40 + bob]], C.armour, C.armourS, { seed: 17, smooth: true, lw: 3.4 });
+  line(ctx, [[-14, -41 + bob], [-4, -36 + bob], [10, -38 + bob], [14, -45 + bob]], 3.2, colr(C.gold), 35, 0.3);
+  for (const [sx, sy] of [[-9, -40], [1, -37], [10, -40]]) circ(ctx, sx, sy + bob, 1.4, C.goldS, 0);
+  drawGooseSkull(ctx, 0, -48 + bob, 0.5, C.white, C.whiteS);
+  if (!mActive) seal(ctx, -9, -38 + bob, 0.38, t, 36);
   if (mActive) {
     drawSmear(ctx, p, bob);
     const tr = p.trail || [];

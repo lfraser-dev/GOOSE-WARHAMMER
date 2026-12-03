@@ -296,6 +296,7 @@ function drawBossAny(b) {
 }
 function drawWorld() {
   const t = G.time, V = visRange(), T = World.theme;
+  drawSetpieces(ctx, t);
   for (const b of G.braziers) if (b.x > G.cam.x - 60 && b.x < G.cam.x + VW + 60) drawBrazier(ctx, b.x, b.y);
   for (const s of G.shrines) if (Math.abs(s.x - G.cam.x - VW / 2) < 800) drawShrine(ctx, s, t);
   for (const s of G.signs) if (Math.abs(s.x - G.cam.x - VW / 2) < 800) drawSign(ctx, s);
@@ -327,9 +328,19 @@ function drawWorld() {
   for (const e of G.enemies) {
     if (e.cx < G.cam.x - 120 || e.cx > G.cam.x + VW + 120 || e.spawnT > 0) continue;
     ctx.save();
-    if (e.flash > 0) { const fx = e.cx, fy = e.y + e.h; ctx.translate(fx, fy); ctx.scale(1.14, 0.9); ctx.translate(-fx, -fy); }
-    ENEMY_DRAW[e.type](ctx, e);
+    const fx = e.cx, fy = e.y + e.h, vs = e.elite ? 1.0 : 1.12; // champions already have a bigger body
+    if (e.onGround && e.type !== 'crow') { ctx.fillStyle = 'rgba(0,0,0,0.35)'; ctx.beginPath(); ctx.ellipse(fx, fy - 1, e.w * 0.7 + 6, 5, 0, 0, TAU); ctx.fill(); }
+    if (e.elite) { ctx.save(); ctx.globalCompositeOperation = 'lighter'; glow(ctx, fx, e.cy, e.h * 1.1, 'rgba(255,190,80,0.35)'); ctx.restore(); }
+    ctx.translate(fx, fy); ctx.scale(vs * (e.elite ? 1.2 : 1), vs * (e.elite ? 1.2 : 1)); if (e.flash > 0) ctx.scale(1.14, 0.9); ctx.translate(-fx, -fy);
+    if (e.elite) { const sx = e.x, sy = e.y, sw = e.w, sh = e.h; e.w /= 1.2; e.h /= 1.2; e.x = fx - e.w / 2; e.y = fy - e.h; ART.remap = e.remap; ENEMY_DRAW[e.type](ctx, e); e.x = sx; e.y = sy; e.w = sw; e.h = sh; }
+    else { ART.remap = e.remap; ENEMY_DRAW[e.type](ctx, e); }
+    ART.remap = null;
     ctx.restore();
+    if (e.elite && !e.dead) { // champion's crown of gold spikes
+      const hx = e.cx, hy = e.y - 14 + Math.sin(t * 3 + e.id) * 2;
+      for (let i = 0; i < 5; i++) shp(ctx, [[hx - 12 + i * 6 - 2.5, hy], [hx - 12 + i * 6 + 2.5, hy], [hx - 12 + i * 6, hy - (i === 2 ? 14 : 8)]], C.gold, { seed: 2100 + i, lw: 1.8, j: 0.1 });
+      line(ctx, [[hx - 15, hy], [hx + 15, hy]], 3, C.gold, 2105, 0.1);
+    }
     if (e.wardT > 0 && e.type !== 'preacher') { ctx.save(); ctx.globalAlpha = 0.35 + Math.sin(t * 8) * 0.1; ctx.beginPath(); ctx.ellipse(e.cx, e.cy, e.w * 0.9 + 6, e.h * 0.6 + 6, 0, 0, TAU); ctx.lineWidth = 3; ctx.strokeStyle = '#c070ff'; ctx.stroke(); ctx.restore(); }
     if (e.burn > 0) { ctx.save(); ctx.globalAlpha = 0.25; ctx.fillStyle = '#ff6a1a'; ctx.fillRect(e.x, e.y, e.w, e.h); ctx.restore(); }
     if (e.bark && e.barkT > 0) drawBark(e);
@@ -427,78 +438,6 @@ function drawTelegraphs(b, t) {
   if (b instanceof Corvina && b.state === 'swoopWind') band(fl - 80, 130, sgn(b.sx1 - b.sx0) || 1, b.sx0);
   if (b instanceof SwanEmperor) { if (b.state === 'bladeWind') band(b.y + b.h * 0.6, 200, b.face, b.cx); if (b.state === 'leap' && b.leapX) ring(b.leapX, 110); }
   if (b instanceof BlackSwan) { if (b.state === 'diveWind') band(fl - 70, 120, b.face, b.x); if (b.state === 'hymn' && !b.sang) { ctx.save(); ctx.globalCompositeOperation = 'lighter'; glow(ctx, b.x, b.y, 260 + Math.sin(t * 20) * 30, 'rgba(200,80,255,0.5)'); ctx.restore(); } }
-}
-function drawShot(s) {
-  ctx.lineCap = 'round';
-  if (s.kind === 'flame') {
-    const k = s.life / 0.55;
-    ctx.beginPath(); ctx.arc(s.x, s.y, s.size * (0.6 + (1 - k)), 0, TAU);
-    ctx.fillStyle = k > 0.6 ? 'rgba(255,240,180,0.9)' : k > 0.3 ? 'rgba(255,150,40,0.8)' : 'rgba(120,60,40,0.5)'; ctx.fill();
-    return;
-  }
-  if (s.kind === 'micro') {
-    ctx.save(); ctx.translate(s.x, s.y); ctx.rotate(s.a);
-    cel(ctx, [[-10, -3], [5, -3], [10, 0], [5, 3], [-10, 3]], '#c42a20', '#7a120c', { seed: 271, lw: 2, j: 0.2 });
-    star(ctx, -13, 0, 6 + Math.random() * 3, 2.5, 5, Math.random() * 6, '#ffd36a');
-    ctx.restore(); return;
-  }
-  if (s.kind === 'saw') {
-    ctx.save(); ctx.translate(s.x, s.y); ctx.rotate(s.spin || 0);
-    star(ctx, 0, 0, 16, 11, 12, 0, '#d0d4dc'); ctx.lineWidth = 2.6; ctx.strokeStyle = INK; ctx.stroke();
-    circ(ctx, 0, 0, 4, C.gold, 1.8);
-    ctx.globalAlpha = 0.35; ctx.beginPath(); ctx.arc(0, 0, 20, 0, TAU); ctx.lineWidth = 3; ctx.strokeStyle = '#fff'; ctx.stroke();
-    ctx.restore(); return;
-  }
-  if (s.kind === 'plasma') {
-    ctx.save(); ctx.globalCompositeOperation = 'lighter'; glow(ctx, s.x, s.y, 50, 'rgba(110,190,255,0.8)'); ctx.restore();
-    star(ctx, s.x, s.y, 18 + Math.sin(s.t * 40) * 3, 9, 9, s.t * 8, '#7ac8ff'); circ(ctx, s.x, s.y, 9, '#dff4ff', 2.6); circ(ctx, s.x, s.y, 4.5, '#ffffff', 0);
-    return;
-  }
-  if (s.kind === 'toll') {
-    const k = s.life / 0.5, d = sgn(s.vx) || 1;
-    ctx.save(); ctx.translate(s.x, s.y); ctx.rotate(Math.atan2(s.vy, s.vx)); ctx.globalAlpha = Math.min(1, k * 1.6);
-    for (let i = 0; i < 3; i++) { ctx.beginPath(); ctx.arc(-i * 12, 0, s.r - i * 6, -1.0, 1.0); ctx.lineWidth = 12 - i * 3; ctx.strokeStyle = INK; ctx.stroke(); ctx.lineWidth = 7 - i * 2; ctx.strokeStyle = i ? '#ffd36a' : '#fff2c0'; ctx.stroke(); }
-    ctx.restore(); return;
-  }
-  if (s.kind === 'sun') {
-    const r = (s.mini ? 9 : 17) + Math.sin(s.t * 30) * 2;
-    star(ctx, s.x, s.y, r * 1.8, r * 0.8, 10, s.t * 4, '#ffcf6a');
-    circ(ctx, s.x, s.y, r, '#fff6d0', 3); circ(ctx, s.x, s.y, r * 0.5, '#ffffff', 0);
-    return;
-  }
-  if (s.kind === 'slashwave') {
-    const k = s.life / 0.38, d = sgn(s.vx);
-    ctx.save(); ctx.translate(s.x, s.y); ctx.scale(d, 1); ctx.globalAlpha = Math.min(1, k * 2);
-    ctx.beginPath(); ctx.arc(-20, 0, 38, -1.1, 1.1); ctx.arc(-34, 0, 34, 1.0, -1.0, true); ctx.closePath();
-    ctx.fillStyle = '#fff6dc'; ctx.fill(); ctx.lineWidth = 3; ctx.strokeStyle = INK; ctx.stroke();
-    ctx.restore(); return;
-  }
-  if (s.kind === 'grenade') {
-    ctx.save(); ctx.translate(s.x, s.y); ctx.rotate(s.rot || 0);
-    circ(ctx, 0, 0, 10, C.brass, 3); for (let i = 0; i < 4; i++) { const a = (i / 4) * TAU; circ(ctx, Math.cos(a) * 5, Math.sin(a) * 5, 1.8, INK, 0); }
-    circ(ctx, 0, 0, 3, '#ffd36a', 0);
-    ctx.restore(); return;
-  }
-  if (s.kind === 'stake') {
-    ctx.save(); ctx.translate(s.x, s.y); ctx.rotate(s.a);
-    ctx.globalAlpha = 0.35; ctx.fillStyle = '#fff2cc'; ctx.fillRect(-90, -3, 80, 6); ctx.globalAlpha = 1;
-    cel(ctx, [[-22, -2.5], [12, -2.5], [20, 0], [12, 2.5], [-22, 2.5]], '#a0a6b0', '#4a4f58', { seed: 330, lw: 2.4, j: 0.2 });
-    shp(ctx, [[-22, -2.5], [-28, -7], [-26, 0], [-28, 7], [-22, 2.5]], C.red, { lw: 1.6, j: 0.2 });
-    ctx.restore(); return;
-  }
-  if (s.kind === 'rocket') {
-    ctx.save(); ctx.translate(s.x, s.y); ctx.rotate(Math.atan2(s.vy, s.vx));
-    cel(ctx, [[-16, -5], [6, -5], [14, 0], [6, 5], [-16, 5]], '#c42a20', '#7a120c', { seed: 270, lw: 2.6, j: 0.3 });
-    shp(ctx, [[-16, -5], [-22, -10], [-12, -5]], '#636440', { lw: 2, j: 0.2 }); shp(ctx, [[-16, 5], [-22, 10], [-12, 5]], '#636440', { lw: 2, j: 0.2 });
-    star(ctx, -24, 0, 10 + Math.random() * 6, 4, 6, Math.random() * 6, '#ffd36a');
-    ctx.restore();
-    return;
-  }
-  const len = s.kind === 'bolt' ? 0.034 : s.kind === 'slug' ? 0.022 : 0.016, w = s.kind === 'bolt' ? 9 : 5;
-  ctx.beginPath(); ctx.moveTo(s.x - s.vx * len, s.y - s.vy * len); ctx.lineTo(s.x, s.y);
-  ctx.lineWidth = w + 5; ctx.strokeStyle = INK; ctx.stroke();
-  ctx.lineWidth = w; ctx.strokeStyle = '#ffb02a'; ctx.stroke(); ctx.lineWidth = w * 0.4; ctx.strokeStyle = '#fffbe0'; ctx.stroke();
-  if (s.kind === 'bolt') { circ(ctx, s.x, s.y, 6.5, '#ffe9a0', 3); circ(ctx, s.x, s.y, 2.5, '#ffffff', 0); }
 }
 function drawBark(e) {
   ctx.save();
@@ -609,6 +548,7 @@ function drawEShot(s, t) {
 function drawFx(t) {
   for (const f of G.fx) {
     const k = f.t / f.max;
+    if (FX_DRAW[f.type]) { FX_DRAW[f.type](f, 1 - k); continue; }
     if (f.type === 'honk') {
       for (let i = 0; i < 3; i++) {
         const r = 30 + k * 280 - i * 40; if (r < 10) continue;

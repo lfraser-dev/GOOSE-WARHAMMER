@@ -372,7 +372,7 @@ class Player {
       e.hurt(dmg * rage, (s.spin ? sgn(e.cx - this.cx) || this.face : this.face) * kx, ky, src);
       const RL = this.relic(); if (RL && RL.onHit) RL.onHit(this, e, s, this.mIdx === MELEE[this.melee].steps.length - 1, light);
       sparks(e.cx, e.cy, light ? 3 : 9, s.heavy ? '#bfe8ff' : '#ffcf6a');
-      if (!light) { const sa = (this.face > 0 ? this.swordA : Math.PI - this.swordA) + Math.PI / 2; G.fx.push({ type: 'slash', x: e.cx, y: e.cy, a: sa, len: 70 + dmg * 8, t: 0, max: 0.16 }); P({ kind: 'flash', x: e.cx, y: e.cy, a: 0, life: 0.08, size: 28 + dmg * 5, add: true, burst: true }); }
+      if (!light) { const sa = (this.face > 0 ? this.swordA : Math.PI - this.swordA) + Math.PI / 2; G.fx.push({ type: 'slash', x: e.cx, y: e.cy, a: sa, len: 60 + dmg * 7, col: SMEAR_COL[this.melee], heavy: !!s.heavy, t: 0, max: 0.18 }); P({ kind: 'flash', x: e.cx, y: e.cy, a: 0, life: 0.08, size: 28 + dmg * 5, add: true, burst: true }); }
       if (!light) this.zeal = Math.min(1, this.zeal + 0.03);
       if (light && !e.dead) { e.vx = this.vx; e.knockT = 0.1; }
     }
@@ -996,8 +996,29 @@ function spawnEnemy(type, x, y) {
   else if (type === 'marksman') out.push(new Marksman(x, y));
   else if (type === 'gargoyle') out.push(new Gargoyle(x, y));
   else if (type === 'bearer') out.push(new Bearer(x, y));
+  for (const en of out) dressHeretic(en);
   G.enemies.push(...out);
   return out;
+}
+// Cult colours: every level musters heretics from a few different cults, and a rare few are Champions.
+const CULTS = {
+  crimson: null,
+  black: { '#5c1a1e': '#2c2832', '#2a0a0e': '#121016', '#b3261e': '#8a2a9a', '#2a1c24': '#16141a' },
+  violet: { '#5c1a1e': '#4e2a62', '#2a0a0e': '#1e0e2a', '#b3261e': '#d0409a', '#2a1c24': '#2a1838' },
+  bone: { '#5c1a1e': '#aa9f86', '#2a0a0e': '#5e5644', '#b3261e': '#7a1a10', '#2a1c24': '#4a4234' },
+  plague: { '#5c1a1e': '#4c5a2c', '#2a0a0e': '#1e2810', '#b3261e': '#9aaa20', '#2a1c24': '#2a3018' },
+  ash: { '#5c1a1e': '#5c5c64', '#2a0a0e': '#2a2a30', '#b3261e': '#d0601a', '#2a1c24': '#2e2e34' },
+};
+const CULT_KEYS = Object.keys(CULTS);
+function dressHeretic(e) {
+  const lv = (typeof Game !== 'undefined' && Game.level) || 0;
+  const pool = [CULT_KEYS[lv % 6], CULT_KEYS[(lv * 7 + 2) % 6], 'crimson'];
+  e.remap = CULTS[pick(pool)];
+  const eliteOk = !['rat', 'servo', 'crow', 'duck'].includes(e.type) && lv > 0;
+  if (eliteOk && Math.random() < Math.min(0.2, 0.05 + lv * 0.007)) {
+    e.elite = true; e.maxHp = e.hp = Math.ceil(e.hp * 1.9);
+    const fx = e.x + e.w / 2, fy = e.y + e.h; e.w = Math.round(e.w * 1.2); e.h = Math.round(e.h * 1.2); e.x = fx - e.w / 2; e.y = fy - e.h;
+  }
 }
 
 // ---------- crates & promethium barrels ----------
@@ -1036,6 +1057,7 @@ function updateProps(dt) {
   }
 }
 function explode(x, y, r, o) {
+  blastFx(x, y, r * 0.75, o && o.col, o && o.hot);
   fire(x, y, 26, 26, 30); smoke(x, y, 14, 30); sparks(x, y, 22, '#ffd36a', 700);
   for (let i = 0; i < 6; i++) gib(x, y, 'stone', { size: rand(4, 8), life: 2 });
   P({ kind: 'ring', x, y, life: 0.3, size: r, col: '#ffe2a0' });
