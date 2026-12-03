@@ -33,11 +33,13 @@ Ways to play:
 
 ## 🪿 Bonus game: The Gilded Flock
 
-A grimdark 2D run-and-gun platformer in `public/gilded-flock/`. You play a Penitent Goose in power armour who purges heretic swans, pigeon gunners, rats and servo-pigeons through a gothic hive-cathedral. It ends in a fight with **Mor'Krumb, the Leavened One**, a daemon made of bread.
+A grimdark 2D run-and-gun platformer in `public/gilded-flock/`. You play a Penitent Goose in power armour on a six-level crusade through a gothic hive-shrine.
 
-- Play it at `/gilded-flock/` (`http://localhost:3000/gilded-flock/` with the server, or `public/gilded-flock/` on GitHub Pages).
-- Controls: **A/D** move, **Space** jump (press again to flap, hold to glide), **mouse** aim, **left click / K** Honk-Bolter, **right click / J** chainsword (parries bullets), **Shift / L** dash, **E** HONK (stuns and reflects shots), **Q** HOLY HONK when Zeal is full, **Esc** pause, **M** mute. Gamepads work too.
-- Five areas: a tutorial, the Ruined Hive, the Manufactorum, a three-wave arena and the boss. Shrines are checkpoints.
+- **Campaign:** six themed levels (cathedral, forge, bakery, sewer, frozen spire, throne room), chosen from a crusade map. There's a boss every 3 levels and a champion miniboss in levels 2 and 5. Progress and best ranks are saved.
+- **Armoury:** pick a loadout before each level. Guns: Honk-Bolter, Scatter-Blunderbuss, Promethium Flamer, Gander-Rocket, Las-Lance and Psalm-Spitter gatling. Melee: Chainsword, Thunder Hammer and Relic Halberd. Clearing levels unlocks more.
+- **Heretics:** swans, pigeon gunners, rats, servo-pigeons, shield Brutes, Crow Bombers and Bomb-Ducks.
+- **Bosses:** Abbess Swanhilde, Mor'Krumb the Leavened One, the Coo-ttle Walker and Lord Cygnar the Black Swan.
+- **Controls:** **A/D** move, **Space** jump/flap/glide, **mouse** aim, **left click / K** shoot, **right click / J** melee combo (parries bullets), **Shift / L** dash, **E** HONK, **Q** HOLY HONK, **Esc** pause, **M** mute. Gamepads work too.
 - There are no image or sound files. Everything is drawn and synthesised in code (plain canvas plus WebAudio).
 
 ## Running it

@@ -1,88 +1,206 @@
 'use strict';
-// Level layout, tile collision and pre-rendered tile chunks.
+// Levels, themes, tile collision and pre-rendered tile chunks.
 const TS = 48;
-const World = { W: 0, H: 0, g: null, chunks: new Map(), props: new Map(), ents: [], arenas: [], boss: null };
+const THEMES = {
+  cathedral: { tint: '#efd0ae', overlay: null, stone: ['#5a4b3c', '#433729', '#30271f', '#221b16'], ledge: '#7d6c56', ledgeHi: '#958268', moss: '#4f5a26', drip: '#3a2f24', weather: 'embers', liquid: ['#3f6a16', '#5c9a22', '#a6e850', 'rgba(120,220,40,0.22)'] },
+  forge: { tint: '#f2c8a0', overlay: 'rgba(140,50,10,0.16)', stone: ['#56483f', '#3f332d', '#2d2420', '#1f1916'], ledge: '#7a6250', ledgeHi: '#a07a5a', moss: '#2a1f18', drip: '#ff8a2a', weather: 'ash', liquid: ['#7a2a08', '#c4520e', '#ffb03a', 'rgba(255,120,30,0.3)'] },
+  bakery: { tint: '#ecd0e6', overlay: 'rgba(70,15,90,0.18)', stone: ['#5e4a44', '#46362f', '#322620', '#231a16'], ledge: '#9a7a5a', ledgeHi: '#c49a6a', moss: '#7a3a8a', drip: '#c45ad0', weather: 'spores', liquid: ['#4a1a5a', '#7a2a8a', '#e07aff', 'rgba(200,80,255,0.25)'] },
+  sewer: { tint: '#cfe0bc', overlay: 'rgba(15,55,35,0.22)', stone: ['#4a5246', '#363d33', '#272c25', '#1b1f1a'], ledge: '#68735e', ledgeHi: '#86917a', moss: '#5a8a2a', drip: '#6aa03a', weather: 'drips', liquid: ['#3f6a16', '#5c9a22', '#a6e850', 'rgba(120,220,40,0.25)'] },
+  spire: { tint: '#c4d0ec', overlay: 'rgba(15,30,80,0.24)', stone: ['#555a68', '#3f434f', '#2e313a', '#20222a'], ledge: '#cfd8e8', ledgeHi: '#f4f8ff', moss: '#e8eef8', drip: '#9ab0d0', weather: 'snow', liquid: ['#2a4a6a', '#4a7aa0', '#bfe4ff', 'rgba(120,200,255,0.22)'] },
+  throne: { tint: '#dcb4b4', overlay: 'rgba(70,0,20,0.24)', stone: ['#4a3236', '#372428', '#28191c', '#1c1114'], ledge: '#7a4a4a', ledgeHi: '#a86a5a', moss: '#5a0a14', drip: '#a01020', weather: 'ash', liquid: ['#5a0a10', '#9a1a20', '#ff5a4a', 'rgba(255,60,40,0.25)'] },
+};
+const World = { W: 0, H: 22, g: null, chunks: new Map(), props: new Map(), ents: [], arenas: [], boss: null, theme: THEMES.cathedral, level: 0 };
+const FLYERS = ['servo', 'crow'];
 
-// Legend: '#' stone, '=' one-way girder, '^' spikes, '~' toxic promethium,
-//         'C' crate, 'B' explosive barrel, 'G' arena gate (closed)
-function buildLevel() {
-  const W = 234, H = 22;
-  const g = Array.from({ length: H }, () => Array(W).fill(' '));
-  const set = (x, y, c) => { if (x >= 0 && x < W && y >= 0 && y < H) g[y][x] = c; };
-  const fill = (x0, y0, x1, y1, c) => { for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) set(x, y, c); };
-  const ents = [];
-  const E = (type, x, y, o = {}) => ents.push({ type, x, y, ...o });
+// ---------- level builder ----------
+class LB {
+  constructor() {
+    this.H = 22; this.MW = 520; this.x = 2;
+    this.g = Array.from({ length: this.H }, () => Array(this.MW).fill(' '));
+    this.ents = []; this.arenas = []; this.boss = null;
+    this.fill(0, 19, this.MW - 1, 21, '#'); this.fill(0, 0, 1, 21, '#');
+  }
+  set(x, y, c) { if (x >= 0 && x < this.MW && y >= 0 && y < this.H) this.g[y][x] = c; }
+  fill(x0, y0, x1, y1, c) { for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) this.set(x, y, c); }
+  E(type, x, y, o = {}) { this.ents.push({ type, x, y: FLYERS.includes(type) && y >= 16 ? y - 6 : y, ...o }); return this; }
+  spread(list, x0, w, row) { list.forEach((t, i) => this.E(t, x0 + Math.round(((i + 1) * w) / (list.length + 1)), row)); }
+  start() { this.E('player', this.x + 2, 18); this.E('brazier', this.x, 18); this.x += 6; return this; }
+  sign(text) { this.E('sign', this.x + 1, 18, { text }); this.x += 3; return this; }
+  flat(w, list = []) { this.spread(list, this.x, w, 18); if (w > 8) this.E('brazier', this.x + (w >> 1), 18); this.x += w; return this; }
+  block(w, h, top = []) {
+    let x0 = this.x + 1;
+    if (h > 2) { this.fill(x0, 19 - (h - 2), x0 + 1, 18, '#'); x0 += 2; }
+    this.fill(x0, 19 - h, x0 + w - 1, 18, '#');
+    this.spread(top, x0, w, 18 - h);
+    this.x = x0 + w + 1; return this;
+  }
+  pit(w, kind = '^', plats = true) {
+    const x0 = this.x + 1;
+    this.fill(x0, 19, x0 + w - 1, 20, ' ');
+    if (kind === '^') this.fill(x0, 20, x0 + w - 1, 20, '^'); else this.fill(x0, 19, x0 + w - 1, 20, '~');
+    if (plats) for (let px = x0 + 1; px < x0 + w - 1; px += 5) this.fill(px, 17, Math.min(px + 2, x0 + w - 2), 17, '=');
+    this.x = x0 + w + 1; return this;
+  }
+  climb(top = []) {
+    const x0 = this.x + 1;
+    this.fill(x0 + 5, 9, x0 + 11, 18, '#');
+    this.fill(x0, 17, x0 + 3, 17, '='); this.fill(x0 + 1, 14, x0 + 4, 14, '='); this.fill(x0, 11, x0 + 3, 11, '=');
+    this.E('brazier', x0 + 6, 8);
+    this.spread(top, x0 + 5, 7, 8);
+    this.x = x0 + 14; return this;
+  }
+  snipers(w, top = [], below = []) {
+    const x0 = this.x + 1;
+    this.fill(x0, 17, x0 + 2, 17, '=');
+    this.fill(x0 + 3, 14, x0 + w - 2, 14, '=');
+    this.spread(top, x0 + 3, w - 4, 13);
+    this.spread(below, x0, w, 18);
+    this.x = x0 + w + 1; return this;
+  }
+  crates(n = 3, barrels = 1) {
+    const x0 = this.x + 1;
+    for (let i = 0; i < n; i++) this.set(x0 + (i % 2), 18 - Math.floor(i / 2), 'C');
+    for (let i = 0; i < barrels; i++) this.set(x0 + 3 + i, 18, 'B');
+    this.x = x0 + 4 + barrels; return this;
+  }
+  shrine() { this.E('shrine', this.x + 2, 18); this.x += 5; return this; }
+  arena(title, sub, waves, rewards = []) {
+    const x0 = this.x + 1, x1 = x0 + 26;
+    this.fill(x0 + 5, 15, x0 + 9, 15, '='); this.fill(x0 + 17, 15, x0 + 21, 15, '='); this.fill(x0 + 11, 12, x0 + 15, 12, '=');
+    this.E('brazier', x0 + 3, 18); this.E('brazier', x0 + 23, 18);
+    this.arenas.push({ x0, x1, gates: [{ x: x0, y0: 10, y1: 18 }, { x: x1, y0: 10, y1: 18 }], title, sub, doneTitle: 'CLEANSED', doneSub: 'The Gander sees thy works',
+      waves: waves.map((w) => w.map(([t, ox, row]) => ({ t, x: x0 + ox, y: row === undefined ? (FLYERS.includes(t) ? 8 : 18) : row }))),
+      rewards: rewards.map((r) => r && { kind: r, x: x0 + 13, y: 11 }) });
+    this.x = x1 + 1; return this;
+  }
+  bossRoom(type, endsLevel = true) {
+    const x0 = this.x + 1, w = endsLevel ? 40 : 30, x1 = x0 + w;
+    if (endsLevel) { this.fill(x0 + 6, 15, x0 + 10, 15, '='); this.fill(x0 + 31, 15, x0 + 35, 15, '='); this.fill(x0 + 18, 11, x0 + 23, 11, '='); }
+    else { this.fill(x0 + 5, 15, x0 + 9, 15, '='); this.fill(x0 + 21, 15, x0 + 25, 15, '='); }
+    this.E('brazier', x0 + 2, 18); this.E('brazier', x1 - 2, 18);
+    const gates = [{ x: x0, y0: 9, y1: 18 }]; if (!endsLevel) gates.push({ x: x1, y0: 9, y1: 18 });
+    this.boss = { type, x0, x1, trigger: x0 + 4, gates, floorY: 19 * TS, spawnX: x0 + w / 2, spawnY: 8.6 * TS, endsLevel };
+    this.x = endsLevel ? x1 : x1 + 1; return this;
+  }
+  exit() { this.E('exit', this.x + 3, 18); this.x += 7; return this; }
+  finish() {
+    const W = this.x + 2;
+    this.fill(W - 2, 0, W - 1, 21, '#');
+    return { W, H: this.H, g: this.g.map((r) => r.slice(0, W)), ents: this.ents, arenas: this.arenas, boss: this.boss };
+  }
+}
 
-  fill(0, 19, W - 1, 21, '#');
-  fill(0, 0, 1, 21, '#'); fill(W - 2, 0, W - 1, 21, '#');
-
-  // I. The Narthex: learning the rites
-  E('player', 4, 18);
-  E('brazier', 2, 18);
+// ---------- the campaign ----------
+function L1() {
+  const b = new LB(); const { E } = { E: b.E.bind(b) }; const fill = b.fill.bind(b), set = b.set.bind(b);
+  E('player', 4, 18); E('brazier', 2, 18);
   E('sign', 7, 18, { text: 'A / D to march. SPACE to jump. Press SPACE again in the air to FLAP, hold it to GLIDE.' });
-  fill(12, 17, 15, 18, '#'); fill(16, 18, 17, 18, '#');
-  E('brazier', 13, 16);
-  E('sign', 20, 18, { text: 'LEFT CLICK (or K) fires the Honk-Bolter. Aim with the mouse. Watch the heat ring around your cursor.' });
+  fill(12, 17, 15, 18, '#'); fill(16, 18, 17, 18, '#'); E('brazier', 13, 16);
+  E('sign', 20, 18, { text: 'LEFT CLICK (or K) fires your gun. Aim with the mouse. Watch the heat ring around your cursor.' });
   E('swan', 25, 18);
-  E('sign', 28, 18, { text: 'RIGHT CLICK (or J) swings the Chainsword. Swing through bullets to send them back.' });
+  E('sign', 28, 18, { text: 'RIGHT CLICK (or J) swings your melee weapon. Tap it for a combo. Swings knock bullets back.' });
   E('barrel', 31, 18); E('swan', 34, 18); E('swan', 36, 18);
   E('sign', 38, 18, { text: 'E to HONK. It stuns heretics, knocks them flying and reflects their shots.' });
-  fill(41, 19, 45, 20, '~');
-  E('brazier', 40, 18);
+  fill(41, 19, 45, 20, '~'); E('brazier', 40, 18);
   E('sign', 47, 18, { text: 'SHIFT (or L) to DASH. Nothing can touch you mid-dash, and heretics in your way get shoulder-charged.' });
-
-  // II. The Ruined Hive
   E('brazier', 49, 18);
   fill(50, 17, 55, 18, '#'); E('pigeon', 53, 16);
   E('sign', 57, 18, { text: 'Kills build ZEAL. When the bar is full, press Q to unleash the HOLY HONK.' });
   fill(58, 15, 61, 15, '='); fill(64, 12, 67, 12, '='); E('zeal', 66, 11);
-  fill(69, 19, 74, 20, ' '); fill(69, 20, 74, 20, '^'); fill(70, 16, 72, 16, '=');
+  fill(69, 19, 74, 20, ' '); fill(69, 20, 74, 20, '^'); fill(70, 17, 72, 17, '=');
   set(77, 18, 'C'); set(78, 18, 'C'); set(77, 17, 'C');
   E('swan', 81, 18); E('barrel', 83, 18); E('swan', 85, 18);
-  fill(87, 14, 92, 14, '='); E('pigeon', 90, 13);
-  E('servo', 93, 10);
-  E('brazier', 95, 18);
+  fill(87, 14, 92, 14, '='); fill(86, 17, 88, 17, '='); E('pigeon', 90, 13);
+  E('servo', 93, 10); E('brazier', 95, 18);
   E('shrine', 97, 18);
+  E('rats', 102, 18); E('swan', 106, 18);
+  fill(110, 19, 116, 20, '~'); fill(111, 17, 113, 17, '='); E('servo', 113, 11);
+  E('pigeon', 119, 18); E('swan', 122, 18); set(124, 18, 'B');
+  E('brazier', 126, 18); E('shrine', 129, 18);
+  b.x = 132;
+  b.arena('THE CHAPEL OF FEATHERS', 'Purge the heretics', [
+    [['swan', 7], ['swan', 19], ['rats', 13]],
+    [['pigeon', 7, 14], ['pigeon', 19, 14], ['servo', 13], ['swan', 11], ['swan', 16]],
+    [['swan', 4], ['swan', 8], ['swan', 18], ['swan', 22], ['servo', 9], ['servo', 17], ['pigeon', 13, 11]],
+  ], [null, 'bread', null]);
+  b.exit();
+  return b.finish();
+}
+function L2() {
+  const b = new LB();
+  b.start().sign('SWAN BRUTES carry iron shields. Hit them from behind, HONK them or blow them up.');
+  b.flat(9, ['swan', 'pigeon']).crates(3, 1).block(6, 2, ['pigeon']).flat(9, ['brute']);
+  b.pit(9, '~').flat(6, ['rats']).shrine();
+  b.sign('BOMB-DUCKS explode. Kill them near their friends.').flat(8, ['duck', 'duck', 'swan']);
+  b.climb(['swan', 'pigeon']).flat(6, ['rats']);
+  b.snipers(13, ['pigeon', 'pigeon'], ['swan', 'duck']).pit(10, '^').flat(9, ['servo', 'brute']).crates(2, 2).shrine();
+  b.arena('THE FORGE-CHAPEL', 'The furnaces demand heretics', [
+    [['swan', 6], ['swan', 20], ['duck', 13], ['duck', 15]],
+    [['brute', 20], ['pigeon', 7, 14], ['servo', 13], ['rats', 6]],
+    [['brute', 5], ['brute', 21], ['pigeon', 13, 11], ['duck', 10], ['duck', 16], ['servo', 8]],
+  ], [null, 'bread', null]);
+  b.shrine().bossRoom('abbess', false).flat(4).exit();
+  return b.finish();
+}
+function L3() {
+  const b = new LB();
+  b.start().flat(8, ['swan', 'swan']).crates(3, 1).pit(7, '~').flat(8, ['brute', 'pigeon']);
+  b.block(6, 2, ['pigeon', 'pigeon']).flat(10, ['duck', 'rats', 'servo']).snipers(10, ['pigeon'], ['swan', 'swan']);
+  b.flat(4).shrine().bossRoom('krumb', true);
+  return b.finish();
+}
+function L4() {
+  const b = new LB();
+  b.start().sign('CROW BOMBERS drop grenades from above. Shoot them down, or HONK their bombs back.');
+  b.flat(10, ['crow', 'rats']).pit(12, '~').flat(6, ['duck', 'duck', 'duck']).block(5, 2, ['pigeon']);
+  b.pit(9, '~').flat(8, ['crow', 'brute']).shrine();
+  b.snipers(12, ['pigeon', 'pigeon'], ['rats']).pit(14, '~').flat(8, ['crow', 'crow', 'swan']).crates(3, 2);
+  b.climb(['brute']).flat(6, ['duck', 'duck']).shrine();
+  b.arena('THE FLOODED OSSUARY', 'The drowned congregation rises', [
+    [['crow', 8], ['crow', 18], ['rats', 13]],
+    [['brute', 4], ['brute', 22], ['duck', 12], ['duck', 14], ['pigeon', 7, 14]],
+    [['crow', 6], ['crow', 13], ['crow', 20], ['swan', 9], ['swan', 17], ['duck', 13], ['pigeon', 19, 14]],
+  ], [null, 'bread', null]);
+  b.flat(4).exit();
+  return b.finish();
+}
+function L5() {
+  const b = new LB();
+  b.start().flat(8, ['servo', 'swan']).climb(['pigeon']).pit(10, '^');
+  b.snipers(12, ['pigeon', 'crow'], ['brute']).block(6, 2, ['swan', 'swan']).shrine();
+  b.flat(10, ['crow', 'crow', 'duck']).pit(12, '^').climb(['brute', 'servo']).flat(6, ['rats']).crates(2, 2).shrine();
+  b.bossRoom('walker', false).flat(5, ['duck']).exit();
+  return b.finish();
+}
+function L6() {
+  const b = new LB();
+  b.start().flat(8, ['brute', 'swan', 'swan']).crates(3, 1).snipers(12, ['pigeon', 'pigeon'], ['duck', 'duck']);
+  b.pit(10, '~').flat(8, ['crow', 'crow', 'brute']).shrine();
+  b.arena('THE LAST CONGREGATION', 'Every heretic in the hive answers the call', [
+    [['swan', 5], ['swan', 9], ['swan', 17], ['swan', 21], ['crow', 13]],
+    [['brute', 4], ['brute', 22], ['pigeon', 7, 14], ['pigeon', 19, 14], ['duck', 12], ['duck', 14]],
+    [['crow', 6], ['crow', 20], ['servo', 10], ['servo', 16], ['brute', 13], ['rats', 6], ['rats', 20]],
+  ], [null, 'bread', 'zeal']);
+  b.shrine().bossRoom('blackswan', true);
+  return b.finish();
+}
+const LEVELS = [
+  { name: 'The Narthex', sub: 'Thy penance begins', theme: 'cathedral', build: L1, desc: 'Learn the rites, then cleanse the Chapel of Feathers.', foes: ['swan', 'pigeon', 'rat', 'servo'] },
+  { name: 'The Manufactorum', sub: 'Where the furnaces sing', theme: 'forge', build: L2, desc: 'Shield-bearing Brutes and Bomb-Ducks guard the forge. The Cleaver Abbess waits within.', foes: ['brute', 'duck', 'swan', 'pigeon'], mini: 'Abbess Swanhilde' },
+  { name: 'The Ninefold Bakery', sub: 'It smells of yeast and heresy', theme: 'bakery', build: L3, desc: 'Something enormous is rising in the ovens.', foes: ['swan', 'brute', 'pigeon'], boss: "Mor'Krumb, the Leavened One" },
+  { name: 'The Drowned Reliquary', sub: 'Below the hive, the faithful rot', theme: 'sewer', build: L4, desc: 'Crow Bombers circle over toxic floods.', foes: ['crow', 'duck', 'rat', 'brute'] },
+  { name: 'The Frozen Spire', sub: 'Climb towards the cold stars', theme: 'spire', build: L5, desc: 'An armoured pigeon walker guards the high bridge.', foes: ['servo', 'crow', 'brute', 'pigeon'], mini: 'The Coo-ttle Walker' },
+  { name: 'Throne of the Black Swan', sub: 'The heresy has a king', theme: 'throne', build: L6, desc: 'End it. End all of it.', foes: ['brute', 'crow', 'swan', 'duck'], boss: 'Lord Cygnar, the Black Swan' },
+];
 
-  // III. The Manufactorum
-  fill(104, 9, 110, 18, '#');
-  fill(99, 17, 102, 17, '='); fill(100, 14, 103, 14, '='); fill(98, 11, 101, 11, '=');
-  E('swan', 107, 8); E('brazier', 105, 8); E('bread', 109, 8);
-  E('rats', 115, 18); E('rats', 121, 18);
-  fill(117, 18, 119, 18, '^'); fill(116, 15, 120, 15, '=');
-  set(124, 18, 'C'); set(125, 18, 'C'); set(126, 18, 'B');
-  fill(129, 19, 145, 20, '~');
-  fill(130, 16, 132, 16, '='); fill(135, 14, 137, 14, '='); fill(140, 16, 142, 16, '=');
-  E('servo', 134, 10); E('servo', 141, 9); E('zeal', 136, 13);
-  set(147, 18, 'B'); E('pigeon', 148, 18); E('swan', 150, 18);
-  fill(152, 17, 154, 18, '#'); E('pigeon', 153, 16);
-  E('brazier', 155, 18);
-  E('shrine', 157, 18);
-
-  // IV. The Chapel of Feathers (wave arena)
-  fill(164, 15, 168, 15, '='); fill(176, 15, 180, 15, '='); fill(170, 12, 174, 12, '=');
-  E('brazier', 162, 18); E('brazier', 182, 18);
-  World.arenas = [{
-    x0: 159, x1: 185, gates: [{ x: 159, y0: 10, y1: 18 }, { x: 185, y0: 10, y1: 18 }],
-    title: 'THE CHAPEL OF FEATHERS', sub: 'Purge the heretics',
-    doneTitle: 'THE CHAPEL IS CLEANSED', doneSub: 'The Gander sees thy works',
-    waves: [
-      [{ t: 'swan', x: 166, y: 18 }, { t: 'swan', x: 178, y: 18 }, { t: 'rats', x: 172, y: 18 }],
-      [{ t: 'pigeon', x: 166, y: 14 }, { t: 'pigeon', x: 178, y: 14 }, { t: 'servo', x: 172, y: 8 }, { t: 'swan', x: 170, y: 18 }, { t: 'swan', x: 175, y: 18 }],
-      [{ t: 'swan', x: 163, y: 18 }, { t: 'swan', x: 167, y: 18 }, { t: 'swan', x: 177, y: 18 }, { t: 'swan', x: 181, y: 18 }, { t: 'servo', x: 168, y: 7 }, { t: 'servo', x: 176, y: 7 }, { t: 'pigeon', x: 172, y: 11 }],
-    ],
-    rewards: [null, { kind: 'bread', x: 172, y: 11 }, null],
-  }];
-  E('shrine', 188, 18);
-
-  // V. The Ninefold Bakery: boss
-  fill(197, 15, 201, 15, '='); fill(222, 15, 226, 15, '='); fill(209, 11, 214, 11, '=');
-  E('brazier', 194, 18); E('brazier', 230, 18);
-  World.boss = { x0: 191, x1: 231, trigger: 195, gates: [{ x: 191, y0: 9, y1: 18 }], floorY: 19 * TS, spawnX: 212, spawnY: 8.6 * TS };
-
-  World.W = W; World.H = H; World.g = g; World.ents = ents; World.chunks.clear(); World.props.clear();
-  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
-    const c = g[y][x];
+function buildLevel(i) {
+  const L = LEVELS[i], d = L.build();
+  World.level = i; World.theme = THEMES[L.theme];
+  World.W = d.W; World.H = d.H; World.g = d.g; World.ents = d.ents; World.arenas = d.arenas; World.boss = d.boss;
+  World.chunks.clear(); World.props.clear();
+  for (const e of World.ents) if (e.type === 'barrel') World.g[e.y][e.x] = 'B';
+  for (let y = 0; y < World.H; y++) for (let x = 0; x < World.W; x++) {
+    const c = World.g[y][x];
     if (c === 'C' || c === 'B') World.props.set(x + ',' + y, { tx: x, ty: y, kind: c, hp: c === 'C' ? 3 : 2, py: 0, vy: 0, flash: 0 });
   }
 }
@@ -176,7 +294,7 @@ function tileFill(x, tx, ty) {
   const c = tileAt(tx, ty), X = tx * TS, Y = ty * TS;
   if (c !== '#') return;
   const d = depthOf(tx, ty);
-  x.fillStyle = ['#5a4b3c', '#433729', '#30271f', '#221b16'][d];
+  x.fillStyle = World.theme.stone[d];
   x.fillRect(X, Y, TS + 0.5, TS + 0.5);
   if (d < 2) {
     x.strokeStyle = 'rgba(20,14,11,0.6)'; x.lineWidth = 2.5;
@@ -199,7 +317,7 @@ function wob(x, x0, y0, x1, y1, seed, lw = 4) {
   x.lineWidth = lw; x.strokeStyle = INK; x.lineCap = 'round'; x.stroke();
 }
 function tileEdges(x, tx, ty) {
-  const c = tileAt(tx, ty), X = tx * TS, Y = ty * TS, sd = tx * 131 + ty * 71;
+  const c = tileAt(tx, ty), X = tx * TS, Y = ty * TS, sd = tx * 131 + ty * 71, T = World.theme;
   if (c === '#') {
     const u = stoneVis(tx, ty - 1) || ty === 0, d = stoneVis(tx, ty + 1), l = stoneVis(tx - 1, ty), r = stoneVis(tx + 1, ty);
     if (!l) wob(x, X, Y, X, Y + TS, sd + 1);
@@ -207,16 +325,15 @@ function tileEdges(x, tx, ty) {
     if (!d) { x.fillStyle = 'rgba(0,0,0,0.35)'; x.fillRect(X, Y + TS, TS, 8); wob(x, X, Y + TS, X + TS, Y + TS, sd + 3); }
     if (!u) {
       const ex0 = l ? X : X - 3, ex1 = r ? X + TS : X + TS + 3;
-      x.fillStyle = '#7d6c56'; x.fillRect(ex0, Y - 3, ex1 - ex0, 13);
-      x.fillStyle = '#958268'; x.fillRect(ex0, Y - 3, ex1 - ex0, 4);
+      x.fillStyle = T.ledge; x.fillRect(ex0, Y - 3, ex1 - ex0, 13);
+      x.fillStyle = T.ledgeHi; x.fillRect(ex0, Y - 3, ex1 - ex0, 4);
       wob(x, ex0, Y - 3, ex1, Y - 3, sd + 4, 4);
       wob(x, ex0, Y + 10, ex1, Y + 10, sd + 5, 3);
       if (!l) wob(x, ex0, Y - 3, ex0, Y + 10, sd + 6, 4);
       if (!r) wob(x, ex1, Y - 3, ex1, Y + 10, sd + 7, 4);
-      // grime + drips
-      x.fillStyle = '#4f5a26';
+      x.fillStyle = T.moss;
       for (let k = 0; k < 3; k++) { const gx = X + 8 + k * 15 + hash(sd + k) * 4; x.beginPath(); x.ellipse(gx, Y - 3, 6, 3, 0, Math.PI, TAU); x.fill(); }
-      if (hash(sd + 40) > 0.2) { const dx = X + 12 + Math.abs(hash(sd + 41)) * 24, len = 8 + Math.abs(hash(sd + 42)) * 14; x.fillStyle = '#3a2f24'; x.fillRect(dx, Y + 10, 3, len); x.beginPath(); x.arc(dx + 1.5, Y + 10 + len, 2.5, 0, TAU); x.fill(); }
+      if (hash(sd + 40) > 0.2) { const dx = X + 12 + Math.abs(hash(sd + 41)) * 24, len = 8 + Math.abs(hash(sd + 42)) * 14; x.fillStyle = T.drip; x.fillRect(dx, Y + 10, 3, len); x.beginPath(); x.arc(dx + 1.5, Y + 10 + len, 2.5, 0, TAU); x.fill(); }
     }
   } else if (c === '=') {
     const lft = tileAt(tx - 1, ty) !== '=', rgt = tileAt(tx + 1, ty) !== '=';
@@ -235,7 +352,7 @@ function tileEdges(x, tx, ty) {
     for (let k = 0; k < 4; k++) {
       const sx = X + 6 + k * 12;
       x.beginPath(); x.moveTo(sx - 6, Y + TS - 8); x.lineTo(sx + hash(sd + k) * 2, Y + 14); x.lineTo(sx + 6, Y + TS - 8); x.closePath();
-      x.fillStyle = '#80828a'; x.fill(); x.lineWidth = 2.5; x.strokeStyle = INK; x.stroke();
+      x.fillStyle = World.theme === THEMES.spire ? '#cfe6ff' : '#80828a'; x.fill(); x.lineWidth = 2.5; x.strokeStyle = INK; x.stroke();
       x.beginPath(); x.moveTo(sx - 2, Y + 24); x.lineTo(sx + hash(sd + k) * 2, Y + 14); x.lineTo(sx + 2, Y + 24); x.fillStyle = '#7a1a12'; x.fill();
     }
   }
