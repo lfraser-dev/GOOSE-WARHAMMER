@@ -183,14 +183,22 @@ function drawGun(ctx, kind, p) {
       break;
     }
     case 'organ': {
-      mt(ctx, [[-6, -14], [30, -14], [34, 10], [-6, 10]], 'wood', 391, { lw: 3 });
-      drawGooseSkull(ctx, 12, -2, 0.5, C.bone, C.boneS);
-      // five fanned brass pipes
-      for (let i = 0; i < 5; i++) { const a = (i - 2) * 0.12, len = 34 - Math.abs(i - 2) * 4; ctx.save(); ctx.translate(30, -10 + i * 4.6); ctx.rotate(a); mt(ctx, [[0, -2.6], [len, -3], [len, 3], [0, 2.6]], 'brass', 392 + i, { lw: 2 }); ctx.beginPath(); ctx.ellipse(len, 0, 1.6, 3.6, 0, 0, TAU); ctx.fillStyle = INK; ctx.fill(); ctx.restore(); }
-      line(ctx, [[-4, -14], [30, -14]], 2.4, colr(C.gold), 398, 0.2);
-      tinySeal(ctx, 4, 10, t, 399);
-      gunGrip(ctx, 400);
-      if (mz > 0) for (let i = 0; i < 3; i++) flash(ctx, 68, -10 + i * 9, mz, 0.6);
+      // a carved gothic organ-case with a stepped rank of five brass pipes, fired one at a time
+      mt(ctx, [[-10, 14], [-10, -12], [-2, -22], [10, -26], [22, -22], [30, -14], [30, 14]], 'wood', 391, { lw: 3.2, rim: 'rgba(255,220,170,0.4)' });
+      line(ctx, [[-8, -12], [0, -20], [10, -23], [20, -20], [28, -13]], 2.2, colr(C.gold), 392, 0.3);
+      cel(ctx, [[4, -18], [16, -18], [16, -6], [10, -10], [4, -6]], '#3a1a6a', '#1a0a30', { seed: 393, lw: 2 }); // stained-glass lancet
+      drawGooseSkull(ctx, 8, 4, 0.5, C.bone, C.boneS);
+      const live = p.organI !== undefined ? p.organI : Math.floor(t * 9) % 5, glowOn = p.pipeGlow !== undefined ? p.pipeGlow > 0 : true;
+      for (let i = 0; i < 5; i++) {
+        const y = -15 + i * 7.2, len = 44 - i * 4, x1 = 26 + len, hot = glowOn && i === live;
+        mt(ctx, [[26, y - 2.8], [x1, y - 3], [x1, y + 3], [26, y + 2.8]], hot ? ['#fff4c0', '#ffd36a', '#a07a28'] : 'brass', 394 + i, { lw: 2 });
+        cel(ctx, [[x1 - 1, y - 4.2], [x1 + 4, y - 4.6], [x1 + 4, y + 4.6], [x1 - 1, y + 4.2]], C.gold, C.goldS, { seed: 400 + i, lw: 1.8, j: 0.1 });
+        ctx.beginPath(); ctx.ellipse(x1 + 4, y, 1.6, 3.6, 0, 0, TAU); ctx.fillStyle = hot ? '#fff2c0' : INK; ctx.fill();
+        if (hot) { aura(ctx, x1 + 5, y, 16, 'rgba(255,220,120,0.8)'); if (mz > 0) flash(ctx, x1 + 9, y, mz, 0.55); }
+      }
+      line(ctx, [[30, -19], [30, 17]], 3, colr(C.goldS), 406, 0.2); // pipe clamp
+      tinySeal(ctx, 0, 14, t, 407);
+      gunGrip(ctx, 408);
       break;
     }
     case 'bell': {
@@ -348,3 +356,47 @@ function drawMeleeWeapon(ctx, kind, rev, active) {
     if (active) for (let i = 0; i < 2; i++) star(ctx, 32 + ((rev * 300 + i * 17) % 40), -12, 4.5, 1.6, 4, rev * 20 + i, '#ffe27a');
   }
 }
+
+// ---------- Sanctification: every upgrade level visibly changes the weapon ----------
+function ribbon(ctx, x, y, t, seed) { // a pair of crimson prayer-ribbons tied on
+  for (const k of [0, 1]) { const sw = Math.sin(t * 3 + k * 1.3 + seed) * 4; cel(ctx, [[x - 2 + k * 3, y], [x + 2 + k * 3, y], [x + 3 + k * 3 + sw, y + 14 + k * 3], [x + k * 3 + sw * 0.8, y + 11 + k * 3], [x - 2 + k * 3 + sw, y + 15 + k * 3]], k ? '#8a1a14' : '#c42a20', '#5a0a08', { seed: seed + k, lw: 1.4, j: 0.2 }); }
+  cel(ctx, ePts(x + 1.5, y, 3, 2.4, 6), C.gold, C.goldS, { seed: seed + 3, smooth: true, lw: 1.2 });
+}
+// anchors: [body x, body top y, muzzle/tip x, muzzle y]
+const GUN_ANCHOR = { bolter: [24, -13, 66, -5], pistols: [22, -9, 50, -4], scatter: [24, -10, 64, -3], flamer: [24, -10, 66, -2], mortar: [30, -19, 50, -2], arbalest: [22, -5, 44, 0], gatling: [16, -13, 68, -3], tesla: [14, -10, 64, -2], swarm: [18, -20, 46, -6], saw: [18, -10, 42, -2], melta: [14, -14, 66, -2], plasma: [16, -14, 68, -2], organ: [10, -26, 70, -1], bell: [22, -8, 62, -1] };
+const MELEE_TIP = { chainsword: 76, hammer: 96, talons: 54, halberd: 126, greataxe: 98, sabre: 92, flail: 70, powerfist: 72, eviscerator: 118, glaive: 116 };
+function upgradeDecor(ctx, key, melee, t) {
+  const lv = typeof upLevel === 'function' ? upLevel(key) : 0; if (!lv) return;
+  if (!melee) {
+    const [bx, by, mx, my] = GUN_ANCHOR[key] || [20, -10, 60, -3];
+    // I: a gilded barrel band and a purity seal
+    cel(ctx, [[mx - 11, my - 8], [mx - 6, my - 8], [mx - 6, my + 7], [mx - 11, my + 7]], C.gold, C.goldS, { seed: 1960, lw: 1.8, j: 0.1 });
+    seal(ctx, bx - 4, by + 1, 0.42, t, 1961);
+    if (lv >= 2) { // II: golden wings on the receiver, a skull charm under the muzzle
+      cel(ctx, [[bx - 2, by - 1], [bx + 4, by - 9], [bx + 12, by - 12], [bx + 10, by - 6], [bx + 18, by - 8], [bx + 14, by - 2], [bx + 20, by - 2], [bx + 14, by + 1]], '#fff0b0', C.goldS, { seed: 1962, lw: 1.8, j: 0.2 }); // gilded wing crest
+      ribbon(ctx, mx - 9, my + 6, t, 1964);
+    }
+    if (lv >= 3) { // III: a relic halo and holy light
+      aura(ctx, (bx + mx) / 2, by + 6, 46, 'rgba(255,220,120,0.4)');
+      ctx.beginPath(); ctx.ellipse(bx + 6, by - 13, 9, 3, 0, 0, TAU); ctx.lineWidth = 4; ctx.strokeStyle = INK; ctx.stroke(); ctx.lineWidth = 2; ctx.strokeStyle = colr('#ffe9a0'); ctx.stroke();
+      if (!ART.flash) for (let i = 0; i < 3; i++) { const k = (t * 1.4 + i / 3) % 1; ctx.save(); ctx.globalAlpha = 1 - k; star(ctx, bx + (mx - bx) * (i / 2), by - 4 - k * 18, 3.2, 1, 4, t * 4 + i, '#fff6c0'); ctx.restore(); }
+    }
+  } else {
+    const L = MELEE_TIP[key] || 80;
+    // I: gilded collar on the haft and a purity seal
+    cel(ctx, [[2, -6], [8, -6], [8, 6], [2, 6]], C.gold, C.goldS, { seed: 1970, lw: 1.8, j: 0.1 });
+    seal(ctx, 0, 6, 0.45, t, 1971);
+    if (lv >= 2) { // II: a blessed edge and a skull charm
+      if (!ART.flash) { ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.lineCap = 'round'; ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(255,215,120,0.8)'; ctx.beginPath(); ctx.moveTo(L * 0.3, -2); ctx.lineTo(L * 0.95, -2); ctx.stroke(); ctx.restore(); }
+      ribbon(ctx, 4, 5, t, 1972);
+    }
+    if (lv >= 3) { // III: a relic halo and a burning holy aura along the weapon
+      aura(ctx, L * 0.65, 0, 54, 'rgba(255,215,110,0.45)');
+      ctx.beginPath(); ctx.ellipse(L * 0.55, -16, 10, 3.4, 0, 0, TAU); ctx.lineWidth = 4; ctx.strokeStyle = INK; ctx.stroke(); ctx.lineWidth = 2; ctx.strokeStyle = colr('#ffe9a0'); ctx.stroke();
+      if (!ART.flash) for (let i = 0; i < 4; i++) { const k = (t * 1.2 + i / 4) % 1; ctx.save(); ctx.globalAlpha = 1 - k; star(ctx, L * (0.3 + i * 0.2), -6 - k * 22, 3.4, 1.1, 4, t * 4 + i, '#fff6c0'); ctx.restore(); }
+    }
+  }
+}
+const _drawGunBase = drawGun, _drawMeleeBase = drawMeleeWeapon;
+drawGun = function (ctx, kind, p) { _drawGunBase(ctx, kind, p); upgradeDecor(ctx, kind, false, p.anim || 0); };
+drawMeleeWeapon = function (ctx, kind, rev, active) { _drawMeleeBase(ctx, kind, rev, active); upgradeDecor(ctx, kind, true, (typeof G !== 'undefined' && G.time) || rev * 0.2); };

@@ -502,7 +502,7 @@ function drawArmoury() {
   txt(ctx, 'Sanctification', DX + 24, DY + 438, 28, '#f2d27a', 'left', F_TITLE);
   pips(DX + 220, DY + 440, lv, 3, 10);
   if (A.flash > 0) { ctx.save(); ctx.globalCompositeOperation = 'lighter'; glow(ctx, DX + 250, DY + 440, 120 * A.flash, 'rgba(255,220,120,0.8)'); ctx.restore(); }
-  const perkTxt = A.tab === 'ranged' ? W.perk : MELEE_PERK;
+  const perkTxt = A.tab === 'ranged' ? W.perk : (MELEE_RELIC[k] ? MELEE_RELIC[k].name + ': ' + MELEE_RELIC[k].text : '');
   if (lv < 3) { txt(ctx, `Next: ${upText(lv, A.tab === 'melee')}`, DX + 24, DY + 474, 18, '#e6d6b6', 'left'); }
   else txt(ctx, 'Fully sanctified', DX + 24, DY + 474, 18, '#ffd36a', 'left');
   ctx.font = `15px ${F_HUD}`; wrapText(ctx, 'RELIC PERK (III): ' + perkTxt, DW - 250).slice(0, 2).forEach((l, q) => txt(ctx, l, DX + 24, DY + 500 + q * 18, 15, lv >= 3 ? '#ff9a3a' : '#8a7a6a', 'left'));

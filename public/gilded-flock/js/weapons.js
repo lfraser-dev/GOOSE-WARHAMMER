@@ -12,7 +12,7 @@ const RANGED = {
   swarm: { name: 'Hymnal Swarm', desc: 'A volley of tiny homing missiles, each singing a different psalm.', unlock: 9, stats: [3, 4, 3], perk: 'Two extra missiles per volley.' },
   saw: { name: 'Saw-Launcher', desc: 'Spinning blades that ricochet off walls and carve through crowds.', unlock: 11, stats: [4, 4, 3], perk: 'Blades bounce twice as often.' },
   plasma: { name: 'Plasma Incinerator', desc: 'Hurls searing orbs of blue sun-fire that burst on impact. Runs very hot.', unlock: 15, stats: [6, 4, 2], perk: 'Orbs punch through a heretic before bursting.' },
-  organ: { name: 'Volley Organ', desc: 'Five brass pipes sing at once, a fan of blessed bolts.', unlock: 17, stats: [4, 3, 3], perk: 'Seven pipes. Seven bolts.' },
+  organ: { name: 'Volley Organ', desc: 'Five brass pipes fire one after another, rippling down the rank in an endless hymn of bolts.', unlock: 17, stats: [3, 4, 5], perk: 'The fifth pipe of every hymn fires an explosive chord-bolt.' },
   bell: { name: 'Bell of Judgement', desc: 'Each toll sends out a crushing shockwave that hurls heretics away and shatters their shots.', unlock: 19, stats: [4, 3, 2], perk: 'The toll rings twice.' },
   melta: { name: 'Meltagun', desc: 'A short, shrieking heat-ray. Turns armour, shields and heretics to slag at close range.', unlock: 13, stats: [6, 2, 2], perk: 'The ray reaches twice as far.' },
 };
@@ -20,7 +20,29 @@ const UP_COST = [120, 240, 400];
 function upLevel(key) { return (Save.d.upg && Save.d.upg[key]) || 0; }
 function upText(lvl, melee) { return lvl < 3 ? (melee ? '+20% damage, faster swings' : '+20% damage, -12% heat') : 'RELIC PERK'; }
 const STAT_NAMES = ['POWER', 'RANGE', 'RATE'];
-const MELEE_PERK = 'Combo finishers unleash a flying blade-wave.';
+// Relic perks: unlocked at Sanctification III, a different one for every blade.
+function arcZap(x, y, n, dmg, skip) {
+  const pts = [[x, y]], hit = new Set(skip ? [skip] : []); let cx = x, cy = y;
+  for (let j = 0; j < n; j++) {
+    let best = null, bd = 260;
+    for (const e of G.enemies) if (!e.dead && e.spawnT <= 0 && !hit.has(e.id)) { const d = dist(cx, cy, e.cx, e.cy); if (d < bd) { bd = d; best = e; } }
+    if (!best) break;
+    hit.add(best.id); best.hurt(dmg, sgn(best.cx - cx) * 200, -160, 'zap'); best.stunned && best.stunned(0.3); cx = best.cx; cy = best.cy; pts.push([cx, cy]);
+  }
+  if (pts.length > 1) { G.fx.push({ type: 'zap', pts, t: 0, max: 0.16 }); Sfx.zap(0.4); }
+}
+const MELEE_RELIC = {
+  chainsword: { name: "Martyr's Teeth", text: 'Hits make heretics bleed, and the grinding thrust chews twice as fast.', onHit: (p, e) => { e.burn = Math.max(e.burn || 0, 2.2); blood(e.cx, e.cy, 3); }, multi: 0.5 },
+  hammer: { name: 'Wrath of the Storm', text: 'The thunder slam is far wider and lightning leaps to four more heretics.', slam: 1.6, onSlam: (p, x, y) => arcZap(x, y - 30, 4, 6) },
+  talons: { name: "Saint's Mercy", text: 'A finishing rip that lands heals one heart (once every 4 seconds).', onHit: (p, e, s, fin) => { if (fin && (p.mercyT || 0) <= 0 && p.hp < p.maxHp) { p.hp++; p.mercyT = 4; G.text(p.cx, p.y - 30, '+1 MERCY', '#ffe27a', 22); Sfx.bell(); } } },
+  halberd: { name: 'Spear of Light', text: 'The finishing sweep hurls a piercing blade of light.', onFinish: (p, s) => G.shots.push(new Shot('slashwave', p.cx + p.face * 30, p.y + p.h - 40, p.face > 0 ? 0 : Math.PI, { dmg: 7, speed: 1150, life: 0.5 })) },
+  greataxe: { name: "Executioner's Draw", text: 'The whirlwind drags every heretic nearby into the blades.', pull: 260 },
+  sabre: { name: 'Arc Duelist', text: 'Every cut arcs lightning to another heretic.', onHit: (p, e, s, fin, light) => { if (!light) arcZap(e.cx, e.cy, 1, 3, e.id); } },
+  flail: { name: 'Holy Incense', text: 'Every strike sets heretics ablaze with burning incense.', onHit: (p, e) => { e.burn = Math.max(e.burn || 0, 3); } },
+  powerfist: { name: 'Seismic Pound', text: 'The pound is twice as wide and sends shockwaves racing along the floor.', slam: 1.8, onSlam: (p, x, y) => { for (const d of [0, Math.PI]) G.shots.push(new Shot('slashwave', x + Math.cos(d) * 30, y - 30, d, { dmg: 6, speed: 900, life: 0.45 })); } },
+  eviscerator: { name: 'Execution Protocol', text: 'The roaring finisher instantly slays any heretic below half health.', onHit: (p, e, s, fin) => { if (fin && !e.dead && e.hp < e.maxHp * 0.5) { e.hurt(999, p.face * 400, -400, 'heavy'); G.text(e.cx, e.y - 20, 'EXECUTED!', '#ff5a3a', 24); } } },
+  glaive: { name: 'Twin Gale', text: 'The spinning finisher hurls blade-waves in both directions.', onFinish: (p) => { for (const d of [0, Math.PI]) G.shots.push(new Shot('slashwave', p.cx + Math.cos(d) * 30, p.y + p.h - 40, d, { dmg: 6 })); } },
+};
 // Melee steps: angles are in the goose's local frame (0 = forward, -PI/2 = straight up).
 // from -> wind (anticipation) -> to (the swing). box = [x offset forward, y offset from feet, width, height].
 const MELEE = {

@@ -199,7 +199,7 @@ class Player {
       const fl = tileAt(Math.floor((this.x + 2) / TS), Math.floor((this.y + this.h + 2) / TS)), fr = tileAt(Math.floor((this.x + this.w - 2) / TS), Math.floor((this.y + this.h + 2) / TS));
       if (!this.inLiquid && fl === '#' && fr === '#') this.safe = { x: this.x, y: this.y };
     }
-    this.iframes -= dt; this.hurtFlash -= dt;
+    this.iframes -= dt; this.hurtFlash -= dt; this.mercyT = (this.mercyT || 0) - dt; this.pipeGlow = Math.max(0, (this.pipeGlow || 0) - dt);
     // hazards
     if (this.inLiquid) {
       this.liquidT -= dt;
@@ -221,7 +221,7 @@ class Player {
   }
   fire() {
     const rage = this.rage > 0, W = this.ranged, sh = this.shoulder();
-    const spec = { bolter: [0.135, 0.085], pistols: [0.085, 0.04], scatter: [0.55, 0.2], flamer: [0.035, 0.02], mortar: [0.7, 0.26], arbalest: [0.62, 0.24], gatling: [lerp(0.13, 0.036, this.spin), 0.013], tesla: [0.24, 0.12], swarm: [0.6, 0.22], saw: [0.42, 0.16], melta: [0.7, 0.3], plasma: [0.5, 0.3], organ: [0.55, 0.2], bell: [0.8, 0.22] }[W];
+    const spec = { bolter: [0.135, 0.085], pistols: [0.085, 0.04], scatter: [0.55, 0.2], flamer: [0.035, 0.02], mortar: [0.7, 0.26], arbalest: [0.62, 0.24], gatling: [lerp(0.13, 0.036, this.spin), 0.013], tesla: [0.24, 0.12], swarm: [0.6, 0.22], saw: [0.42, 0.16], melta: [0.7, 0.3], plasma: [0.5, 0.3], organ: [0.095, 0.03], bell: [0.8, 0.22] }[W];
     const up = upLevel(W), perk = up >= 3, um = 1 + 0.2 * Math.min(up, 2);
     this.shootCd = spec[0] * (rage ? 0.55 : 1) * (1 - 0.05 * Math.min(up, 2));
     if (!rage && !(perk && W === 'gatling' && this.spin > 0.9)) this.heat += spec[1] * (1 - 0.12 * Math.min(up, 2));
@@ -288,9 +288,14 @@ class Player {
         P({ kind: 'light', x: mx, y: my, life: 0.15, size: 260, col: 'rgba(120,200,255,0.9)' });
         break;
       case 'organ': {
-        const n = perk ? 7 : 5;
-        for (let i = 0; i < n; i++) G.shots.push(new Shot('bolt', mx, my, a + (i - (n - 1) / 2) * 0.11, { dmg: 1.7 * dm, speed: 1300 + rand(-80, 80) }));
-        this.vx -= Math.cos(a) * 160; this.muzzle = 0.08; this.recoil = 1; Sfx.blunder(); Sfx.bell(); G.addShake(5); G.kick(a, 12); flash(90, 3); shell(); shell();
+        // one pipe at a time, rippling down the rank from top to bottom, then back to the top
+        const n = 5, k = this.organI = ((this.organI || 0) + 1) % n, off = (k - (n - 1) / 2) * 4.2;
+        const px = mx + Math.cos(a + Math.PI / 2) * off, py = my + Math.sin(a + Math.PI / 2) * off;
+        const chord = perk && k === n - 1;
+        G.shots.push(new Shot('bolt', px, py, a + rand(-0.03, 0.03), chord ? { dmg: 3 * dm, splash: true, speed: 1450 } : { dmg: 1.45 * dm, speed: 1400 }));
+        this.vx -= Math.cos(a) * 22; this.muzzle = 0.05; this.pipeGlow = 0.09; this.recoil = 0.35; G.addShake(chord ? 3 : 1.4); G.kick(a, chord ? 7 : 3);
+        if (k === 0 || chord) Sfx.bell(); Sfx.shot();
+        P({ kind: 'flash', x: px, y: py, a, life: 0.05, size: chord ? 56 : 36, add: true }); if (k % 2) shell();
         break;
       }
       case 'bell': {
@@ -325,8 +330,10 @@ class Player {
     this.mDir = sgn(this.mstep.to - this.mstep.wind) || 1;
     Sfx.swing(this.melee, this.mIdx);
   }
+  relic() { return upLevel(this.melee) >= 3 ? MELEE_RELIC[this.melee] : null; }
   updateMelee(dt) {
-    const s = this.mstep, W = MELEE[this.melee], mup = upLevel(this.melee);
+    const s = this.mstep, W = MELEE[this.melee], mup = upLevel(this.melee), RL = this.relic();
+    if (RL && RL.pull && s.spin && this.mT >= s.t0 && this.mT <= s.t1) for (const e of G.enemies) if (!e.dead && e.spawnT <= 0) { const dx = this.cx - e.cx, d = Math.abs(dx); if (d < RL.pull && d > 30 && Math.abs(e.cy - this.cy) < 140) e.x += sgn(dx) * Math.min(d - 30, 420 * dt); }
     this.mT += dt * (1 + 0.08 * Math.min(mup, 2)); const t = this.mT;
     const pose = meleePose(s, t); this.swordA = pose.a; this.swordExt = pose.ext;
     const leanT = s.spin ? 0 : s.thrust ? 0.16 : 0.13 * this.mDir;
@@ -340,17 +347,14 @@ class Player {
       if (this.onGround) dust(this.cx - this.face * 10, this.y + this.h, s.heavy ? 8 : 4);
       if (s.heavy) { G.addShake(3); Sfx.whoosh(true); } else Sfx.whoosh(false);
       if (s.zap) { sparks(this.cx + this.face * 40, this.cy - 10, 8, '#bfe8ff', 300); Sfx.zap(0.2); }
-      if (upLevel(this.melee) >= 3 && this.mIdx === W.steps.length - 1) {
-        const dirs = s.spin ? [0, Math.PI] : [this.face > 0 ? 0 : Math.PI];
-        for (const d of dirs) G.shots.push(new Shot('slashwave', this.cx + Math.cos(d) * 30, this.y + this.h - 40, d, { dmg: 5 * (1 + 0.4) }));
-        Sfx.slash();
-      }
+      const R = this.relic();
+      if (R && R.onFinish && this.mIdx === W.steps.length - 1) { R.onFinish(this, s); Sfx.slash(); }
     }
     if (t >= s.t0 - 0.02 && t <= s.t1 + 0.07) { this.trail.push({ a: pose.a, ext: pose.ext, t: this.anim }); if (this.trail.length > 24) this.trail.shift(); }
     if (t >= s.t0 && t <= s.t1 + 0.03) {
       if (s.multi) {
         this.multiT -= dt;
-        if (this.multiT <= 0) { this.multiT = s.multi; this.meleeHit.clear(); this.meleeHits(s, s.dmg, 30, -40, true); }
+        if (this.multiT <= 0) { this.multiT = s.multi * (RL && RL.multi ? RL.multi : 1); this.meleeHit.clear(); this.meleeHits(s, s.dmg, 30, -40, true); }
         if (Math.random() < 0.6) { const hb = this.meleeRect(s); P({ kind: 'spark', x: this.face > 0 ? hb.x + hb.w - 10 : hb.x + 10, y: hb.y + hb.h / 2 + rand(-8, 8), vx: -this.face * rand(100, 400), vy: rand(-300, 50), life: 0.2, size: 2.2, col: '#ffd36a', add: true }); }
       } else this.meleeHits(s, s.dmg, s.kx, s.ky, false);
     }
@@ -366,6 +370,7 @@ class Player {
     for (const e of G.enemies) if (!e.dead && e.spawnT <= 0 && !this.meleeHit.has(e.id) && overlap(hb, e)) {
       this.meleeHit.add(e.id); any = true;
       e.hurt(dmg * rage, (s.spin ? sgn(e.cx - this.cx) || this.face : this.face) * kx, ky, src);
+      const RL = this.relic(); if (RL && RL.onHit) RL.onHit(this, e, s, this.mIdx === MELEE[this.melee].steps.length - 1, light);
       sparks(e.cx, e.cy, light ? 3 : 9, s.heavy ? '#bfe8ff' : '#ffcf6a');
       if (!light) { const sa = (this.face > 0 ? this.swordA : Math.PI - this.swordA) + Math.PI / 2; G.fx.push({ type: 'slash', x: e.cx, y: e.cy, a: sa, len: 70 + dmg * 8, t: 0, max: 0.16 }); P({ kind: 'flash', x: e.cx, y: e.cy, a: 0, life: 0.08, size: 28 + dmg * 5, add: true, burst: true }); }
       if (!light) this.zeal = Math.min(1, this.zeal + 0.03);
@@ -384,8 +389,10 @@ class Player {
       sh.reflect(this.aim); Sfx.parry(); G.text(sh.x, sh.y - 20, 'PARRY!', '#9fe6ff', 22); this.zeal = Math.min(1, this.zeal + 0.05); G.freeze = Math.max(G.freeze, 0.05);
     }
   }
-  hammerSlam(sl) {
+  hammerSlam(sl0) {
+    const RL = this.relic(), sl = Object.assign({}, sl0, RL && RL.slam ? { r: sl0.r * RL.slam } : {});
     const x = this.cx + this.face * 84, y = this.y + this.h, rage = this.rage > 0 ? 2 : 1;
+    if (RL && RL.onSlam) RL.onSlam(this, x, y);
     const plain = sl.style === 'rend'; // a raw chainblade impact: no thunder-hammer lightning
     if (!plain) G.fx.push({ type: 'lightning', x, y, t: 0, max: 0.4 });
     P({ kind: 'ring', x, y: y - 10, life: 0.35, size: sl.r, col: plain ? '#ffd0a0' : '#bfe8ff' });
