@@ -107,6 +107,7 @@ textarea { width: 100%; resize: vertical; margin: 10px 0; }
 .mode-card:hover { transform: translateY(-3px) rotate(-.5deg); }
 .mode-card.party { background: linear-gradient(150deg, #ffd23f, #ff8c42); color: #3a1d00; }
 .mode-card.trivia { background: linear-gradient(150deg, #48cae4, #5e60ce); }
+.mode-card.flock { grid-column: 1 / -1; background: linear-gradient(150deg, #3a1f1a, #8c2a1c 60%, #d4a73c); color: #f4e6c0; text-decoration: none; border: 2px solid #d4a73c; }
 .mode-card .emoji { font-size: 2.4rem; }
 .mode-card strong { font-family: var(--display); font-size: 1.5rem; }
 .mode-card small { font-size: .95rem; opacity: .85; line-height: 1.35; }
