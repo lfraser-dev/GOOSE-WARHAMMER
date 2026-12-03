@@ -200,7 +200,8 @@ class BossBase {
     this.state = 'dying'; this.deathT = 0; Sfx.roar(); G.freeze = 0.3; G.slow = 0.4; G.addShake(20);
     for (const s of G.eshots) s.dead = true;
     for (const e of G.enemies) if (!e.dead) e.hurt(99, 0, -400, 'boss');
-    G.banner(this.A.endsLevel ? 'HERESY PURGED' : 'CHAMPION SLAIN', this.name + ' is no more', 3);
+    if (this.inTwin) { G.banner('A SISTER FALLS', 'The other is enraged!', 2.2); this.sibling && (this.sibling.enraged = true); }
+    else G.banner(this.A.endsLevel ? 'HERESY PURGED' : 'CHAMPION SLAIN', this.name + ' is no more', 3);
   }
   phaseCheck(t2, t3, msgs) {
     const f = this.hp / this.maxHp;
@@ -224,7 +225,7 @@ class BossBase {
       explode(this.cx, this.cy, 200, { enemy: 0 });
       this.finalGibs && this.finalGibs();
       for (let i = 0; i < 3; i++) G.pickups.push(new Pickup(this.cx + (i - 1) * 50, this.cy, i === 1 ? 'zeal' : 'bread'));
-      G.onBossDead(this);
+      if (!this.inTwin) G.onBossDead(this);
     }
   }
   contactCheck(dmg = 1) {
@@ -261,7 +262,7 @@ class Abbess extends BossBase {
         const d = Math.abs(p.cx - this.cx);
         this.vx = approach(this.vx, d > 220 ? want * (150 + this.phase * 40) : d < 140 ? -want * 120 : 0, 900 * dt);
         this.x = clamp(this.x + this.vx * dt, this.left(), this.right());
-        this.atkCd -= dt * (this.phase === 2 ? 1.5 : 1);
+        this.atkCd -= dt * (this.phase === 2 ? 1.5 : 1) * (this.enraged ? 1.4 : 1);
         if (this.atkCd <= 0 && !p.dead) this.choose();
         break;
       }
@@ -591,4 +592,225 @@ class Heron extends BossBase {
     if (a === 'summon') { this.state = 'summon'; this.st = 1.2; this.cast = false; }
   }
 }
-const BOSS_TYPES = { krumb: Krumb, abbess: Abbess, walker: Walker, blackswan: BlackSwan, ignatia: Ignatia, heron: Heron };
+// ---------- champions & bosses of Acts II and III ----------
+class Warlord extends BossBase {
+  constructor(A) {
+    super(A, 440); this.name = 'Gorehorn the Warlord'; this.sub = 'Brute-King of the Foundry'; this.col = ['#c8a050', '#5a3a10'];
+    this.w = 80; this.h = 136; this.x = A.spawnX * TS - 40; this.y = -200; this.face = -1; this.st = 1.4; this.onGround = false; this.vy = 0;
+  }
+  dyingGib(x, y) { blood(x, y, 6); gib(x, y, 'plate', { size: rand(8, 12) }); }
+  finalGibs() { feathers(this.cx, this.cy, 40); blood(this.cx, this.cy, 40, 0); for (let i = 0; i < 8; i++) gib(this.cx, this.cy, 'plate', { size: rand(9, 15) }); gib(this.cx, this.y, 'swanhead', { size: 12, vy: -900 }); }
+  update(dt) {
+    this.t += dt; this.flash -= dt; this.contactCd -= dt; this.shieldT = (this.shieldT || 0) - dt;
+    const p = G.player, A = this.A, floor = A.floorY - this.h;
+    this.phaseCheck(0.5, 0, ['GOREHORN IS ENRAGED!']);
+    const ground = () => { this.vy = Math.min(this.vy + 2600 * dt, 1500); this.y += this.vy * dt; if (this.y >= floor) { if (this.vy > 500) { G.addShake(14); Sfx.boom(1); dust(this.cx, A.floorY, 14); } this.y = floor; this.vy = 0; this.onGround = true; } };
+    ground();
+    switch (this.state) {
+      case 'intro': this.st -= dt; if (this.onGround && !this.roared) { this.roared = true; Sfx.roar(); Sfx.grunt(); G.text(this.cx, this.y - 30, 'I WILL BREAK THEE!', '#ff5a3a', 30, { max: 1.6 }); } if (this.st <= 0 && this.onGround) this.state = 'idle'; break;
+      case 'idle': {
+        this.face = p.cx > this.cx ? 1 : -1;
+        const d = Math.abs(p.cx - this.cx);
+        this.vx = approach(this.vx, d > 140 ? this.face * (90 + this.phase * 30) : 0, 600 * dt);
+        this.x = clamp(this.x + this.vx * dt, this.left(), this.right());
+        this.walkT = (this.walkT || 0) + Math.abs(this.vx) * dt;
+        this.atkCd -= dt * (this.phase === 2 ? 1.4 : 1);
+        if (this.atkCd <= 0 && !p.dead) { const opts = d < 200 ? ['smash', 'smash', 'charge'] : ['charge', 'leap', 'smash']; const a = pick(opts.filter((o) => o !== this.last)); this.last = a;
+          if (a === 'smash') { this.state = 'smashWind'; this.st = 0.7; }
+          if (a === 'charge') { this.state = 'chargeWind'; this.st = 0.8; Sfx.grunt(); }
+          if (a === 'leap') { this.state = 'leap'; this.vy = -1200; this.vx = clamp((p.cx - this.cx) / 1.0, -650, 650); this.onGround = false; this.leapX = clamp(this.cx + this.vx, this.left() + 40, this.right() + 40); Sfx.jump(); } }
+        break;
+      }
+      case 'smashWind': this.vx = 0; this.st -= dt; if (this.st <= 0) { this.state = 'recover'; this.st = 0.9; G.addShake(16); Sfx.boom(1.3); dust(this.cx + this.face * 80, A.floorY, 14);
+        const hb = { x: this.face > 0 ? this.cx : this.cx - 150, y: this.y, w: 150, h: this.h }; if (!p.dead && overlap(hb, p)) p.hurt(2, this.cx);
+        for (const d of [-1, 1]) G.eshots.push(new EShot('wave', this.cx + d * 60, A.floorY, d > 0 ? 0 : Math.PI, 540)); } break;
+      case 'chargeWind': this.vx = 0; this.st -= dt; this.face = p.cx > this.cx ? 1 : -1; if (Math.random() < 0.4) dust(this.cx - this.face * 30, A.floorY, 1); if (this.st <= 0) { this.state = 'charge'; this.vx = this.face * (620 + this.phase * 80); } break;
+      case 'charge':
+        this.x += this.vx * dt; if (Math.random() < 0.6) dust(this.cx - this.face * 30, A.floorY, 1);
+        if (!p.dead && this.contactCd <= 0 && overlap(this.box(), p)) { p.hurt(2, this.cx); this.contactCd = 0.8; }
+        if (this.x <= this.left() || this.x >= this.right()) { this.x = clamp(this.x, this.left(), this.right()); this.state = 'dazed'; this.st = 1.8; G.addShake(18); Sfx.boom(1.2); Sfx.clank(); sparks(this.cx + this.face * 40, this.cy, 20, '#fff'); G.text(this.cx, this.y - 20, 'DAZED!', '#ffe27a', 34); for (let i = 0; i < 4; i++) G.eshots.push(new EShot('rock', clamp(p.cx + (i - 1.5) * 160, this.left(), this.right() + this.w), G.cam.y - 30, Math.PI / 2, 60, { grav: 1500, style: 'dark', warn: 0.6 })); }
+        break;
+      case 'dazed': this.vx = 0; this.st -= dt; if (this.st <= 0) { this.state = 'idle'; this.atkCd = 0.8; } break;
+      case 'leap': this.x = clamp(this.x + this.vx * dt, this.left(), this.right()); if (this.onGround) { this.state = 'recover'; this.st = 0.7; for (const d of [-1, 1]) G.eshots.push(new EShot('wave', this.cx + d * 50, A.floorY, d > 0 ? 0 : Math.PI, 560)); } break;
+      case 'recover': this.vx = 0; this.st -= dt; if (this.st <= 0) { this.state = 'idle'; this.atkCd = 1.1; } break;
+      case 'stagger': this.stagger -= dt; this.vx = 0; if (this.stagger <= 0) { this.state = 'idle'; this.atkCd = 0.6; } break;
+      case 'dying': this.dyingUpdate(dt); break;
+    }
+    if (this.state !== 'charge') this.contactCheck(1);
+  }
+  hurt(d) { super.hurt(this.state === 'dazed' ? d * 1.5 : d); }
+}
+class WalkerMk2 extends Walker {
+  constructor(A) { super(A); this.name = 'Coo-ttle Walker Mk. II'; this.sub = 'Now with more guns'; this.col = ['#ffd36a', '#8c6a1e']; this.hp = this.maxHp = 520; this.mk2 = true; }
+  choose() { super.choose(); if (this.state === 'cannon') this.shots = 4; if (this.state === 'gatling') this.st = 2.2; if (Math.random() < 0.3 && this.state !== 'missiles') { this.state = 'missiles'; this.st = 1.6; this.mLeft = 3; this.mT = 0.2; } }
+}
+class HeronShade extends Heron {
+  constructor(A) { super(A); this.name = 'The Heresiarch\u2019s Echo'; this.sub = 'A prophet that will not stay dead'; this.col = ['#b080ff', '#3a1a6a']; this.hp = this.maxHp = 460; this.shade = true; }
+  choose() { super.choose(); if (this.state === 'summon') { this.state = 'hex'; this.st = 0.8; this.cast = false; } }
+}
+class Twins {
+  constructor(A) {
+    this.A = A; this.name = 'The Cleaver Sisters'; this.sub = 'Swanhilde and Ignatia, risen together'; this.col = ['#f0d0c0', '#7a1a08'];
+    const a = new Abbess(A), b = new Ignatia(A); a.x -= 260; b.x += 260; b.st = 2.2;
+    a.inTwin = b.inTwin = true; a.sibling = b; b.sibling = a; a.hp = a.maxHp = 300; b.hp = b.maxHp = 300;
+    this.subs = [a, b]; this.maxHp = 600; this.dead = false; this.t = 0; this.last = a;
+  }
+  get hp() { return this.subs.reduce((s, b) => s + Math.max(0, b.hp), 0); }
+  get state() { return this.subs.every((b) => b.state === 'intro') ? 'intro' : this.subs.every((b) => b.dead || b.state === 'dying') ? 'dying' : 'idle'; }
+  get flash() { return Math.max(...this.subs.map((b) => b.flash)); }
+  get phase() { return this.subs.filter((b) => b.alive()).length === 1 ? 2 : 1; }
+  get cx() { const al = this.subs.filter((b) => !b.dead); return al.length ? al.reduce((s, b) => s + b.cx, 0) / al.length : this.subs[0].cx; }
+  get cy() { return this.subs[0].cy; }
+  get x() { return this.cx; }
+  get y() { return this.subs[0].y; }
+  alive() { return this.subs.some((b) => b.alive()); }
+  hit(x, y) { for (const b of this.subs) if (b.alive() && b.hit(x, y)) { this.last = b; return true; } return false; }
+  hitRect(r) { for (const b of this.subs) if (b.alive() && b.hitRect(r)) { this.last = b; return true; } return false; }
+  hurt(d) { if (this.last && this.last.alive()) this.last.hurt(d); }
+  staggerNow() { this.subs.forEach((b) => b.staggerNow()); }
+  update(dt) {
+    this.t += dt;
+    for (const b of this.subs) if (!b.dead) b.update(dt);
+    if (!this.dead && this.subs.every((b) => b.dead)) { this.dead = true; G.banner('HERESY PURGED', 'The Cleaver Sisters are no more', 3); G.onBossDead(this); }
+  }
+}
+// ---------- THE HOLLOW GOD-GANDER (final boss) ----------
+class GodGander extends BossBase {
+  constructor(A) {
+    super(A, 1300); this.name = 'The Hollow God-Gander'; this.sub = 'The heresy\u2019s final lie: a god with nothing inside'; this.col = ['#ffd36a', '#6a1a7a'];
+    this.x = A.spawnX * TS; this.y = -400; this.ty = A.floorY - 430; this.st = 3.6; this.rx = 110; this.ry = 90;
+    const hy = A.floorY - 240;
+    this.hands = [-1, 1].map((s) => ({ s, x: this.x + s * 300, y: hy, tx: this.x + s * 300, ty: hy, state: 'hover', st: 0, vx: 0 }));
+    this.beam = null;
+  }
+  get cx() { return this.x; }
+  get cy() { return this.y; }
+  box() { return { x: this.x - this.rx, y: this.y - this.ry, w: this.rx * 2, h: this.ry * 2 }; }
+  hit(px, py) { const dx = (px - this.x) / this.rx, dy = (py - this.y) / this.ry; return dx * dx + dy * dy <= 1; }
+  hitRect(r) { return this.hit(clamp(this.x, r.x, r.x + r.w), clamp(this.y, r.y, r.y + r.h)); }
+  left() { return (this.A.x0 + 3) * TS; }
+  right() { return (this.A.x1 - 2) * TS; }
+  dyingGib(x, y) { gib(x, y, 'stone', { size: rand(6, 12), col: C.gold }); sparks(x, y, 10, '#ffd36a'); }
+  finalGibs() { for (let i = 0; i < 30; i++) gib(this.x + rand(-100, 100), this.y + rand(-80, 80), 'stone', { size: rand(8, 18), vx: rand(-800, 800), vy: rand(-1000, -200) }); sparks(this.x, this.y, 60, '#ffd36a', 900); }
+  update(dt) {
+    this.t += dt; this.flash -= dt; this.contactCd -= dt;
+    const p = G.player, A = this.A, fl = A.floorY;
+    this.phaseCheck(0.65, 0.3, ['THE GOLD CRACKS!', 'THERE WAS NEVER ANYTHING INSIDE!']);
+    const hoverY = this.ty + (this.phase === 3 ? 70 : 0) + Math.sin(this.t * 1.3) * 18;
+    if (this.state !== 'dying') { this.y = lerp(this.y, this.state === 'intro' ? this.ty : hoverY, 1 - Math.exp(-dt * (this.state === 'intro' ? 1.2 : 2.5))); this.x = lerp(this.x, clamp(p.cx, this.left() + 200, this.right() - 200), 1 - Math.exp(-dt * 0.4)); }
+    if (Math.random() < 0.2) P({ kind: 'spark', x: this.x + rand(-80, 80), y: this.y + rand(-60, 60), vx: rand(-20, 20), vy: -rand(40, 100), life: 0.8, size: 2, col: '#c070ff', add: true });
+    // hands
+    for (const h of this.hands) {
+      h.st -= dt;
+      switch (h.state) {
+        case 'hover': h.tx = this.x + h.s * 300; h.ty = fl - 250 + Math.sin(this.t * 2 + h.s) * 20; h.x = lerp(h.x, h.tx, 1 - Math.exp(-dt * 4)); h.y = lerp(h.y, h.ty, 1 - Math.exp(-dt * 4)); break;
+        case 'slamUp': h.x = lerp(h.x, clamp(p.cx, this.left(), this.right()), 1 - Math.exp(-dt * 6)); h.y = lerp(h.y, fl - 380, 1 - Math.exp(-dt * 6)); if (h.st <= 0) { h.state = 'slamDown'; h.vy = 0; } break;
+        case 'slamDown': h.vy += 5000 * dt; h.y += h.vy * dt; if (!p.dead && Math.abs(p.cx - h.x) < 70 && p.y + p.h > h.y - 40 && p.y < h.y + 40) p.hurt(2, h.x); if (h.y >= fl - 50) { h.y = fl - 50; h.state = 'rest'; h.st = 0.7; G.addShake(18); Sfx.boom(1.3); dust(h.x, fl, 16); for (const d of [-1, 1]) G.eshots.push(new EShot('wave', h.x + d * 60, fl, d > 0 ? 0 : Math.PI, 560 + this.phase * 40)); } break;
+        case 'sweepSet': h.x = lerp(h.x, h.s < 0 ? this.left() - 40 : this.right() + 40, 1 - Math.exp(-dt * 6)); h.y = lerp(h.y, fl - 50, 1 - Math.exp(-dt * 6)); if (h.st <= 0) { h.state = 'sweep'; h.vx = -h.s * (820 + this.phase * 80); Sfx.whoosh(true); } break;
+        case 'sweep': h.x += h.vx * dt; if (Math.random() < 0.7) dust(h.x, fl, 1); if (!p.dead && p.dashT <= 0 && Math.abs(p.cx - h.x) < 60 && p.y + p.h > fl - 90) p.hurt(1, h.x); if ((h.vx > 0 && h.x > this.right() + 40) || (h.vx < 0 && h.x < this.left() - 40)) { h.state = 'hover'; } break;
+        case 'rest': if (h.st <= 0) h.state = 'hover'; break;
+      }
+    }
+    if (this.beam) {
+      const b = this.beam; b.t += dt;
+      const ex = this.x + 40, ey = this.y - 10;
+      if (b.t < b.charge - 0.3) b.a = b.a + angDiff(b.a, Math.atan2(p.cy - ey, p.cx - ex)) * Math.min(1, dt * 5);
+      b.x0 = ex; b.y0 = ey;
+      if (b.t >= b.charge && !b.fired) { b.fired = true; Sfx.zap(1); Sfx.roar(); G.addShake(10); }
+      if (b.fired && !p.dead && p.dashT <= 0) { const dx = p.cx - ex, dy = p.cy - ey, along = dx * Math.cos(b.a) + dy * Math.sin(b.a), perp = Math.abs(-dx * Math.sin(b.a) + dy * Math.cos(b.a)); if (along > 0 && perp < 30) p.hurt(2, ex); }
+      if (b.t >= b.charge + 0.4) this.beam = null;
+    }
+    switch (this.state) {
+      case 'intro': this.st -= dt; if (this.st < 1.6 && !this.roared) { this.roared = true; Sfx.roar(); Sfx.bell(); G.addShake(18); G.text(this.x, this.y + 130, 'KNEEL BEFORE THY GOD.', '#ffd36a', 34, { font: F_TITLE, max: 2.2 }); } if (this.st <= 0) this.state = 'idle'; break;
+      case 'idle':
+        this.atkCd -= dt * (this.phase === 3 ? 1.35 : this.phase === 2 ? 1.15 : 1);
+        if (this.atkCd <= 0 && !p.dead && !this.beam) this.choose();
+        break;
+      case 'halo':
+        this.st -= dt;
+        if (this.st <= 0.3 && !this.cast) { this.cast = true; Sfx.bell(); const n = 8 + this.phase * 2, off = rand(TAU); for (let i = 0; i < n; i++) G.eshots.push(new EShot('feather', this.x, this.y - 110, off + (i / n) * TAU, 230, { style: 'gold' })); }
+        if (this.st <= 0) { this.state = 'idle'; this.atkCd = 1.6; }
+        break;
+      case 'summon':
+        this.st -= dt;
+        if (!this.cast && this.st < 0.5) { this.cast = true; for (const dx of [-260, 260]) for (const e of spawnEnemy('gargoyle', clamp(this.x + dx, this.left(), this.right()), fl - 200)) { e.spawnT = 0.6; G.fx.push({ type: 'warp', x: e.cx, y: e.y + e.h, t: 0, max: 0.6 }); } }
+        if (this.st <= 0) { this.state = 'idle'; this.atkCd = 1.8; }
+        break;
+      case 'stagger': this.stagger -= dt; this.y = lerp(this.y, fl - 260, 1 - Math.exp(-dt * 3)); if (this.stagger <= 0) { this.state = 'idle'; this.atkCd = 0.6; } break;
+      case 'dying': this.dyingUpdate(dt); this.y += 30 * dt; for (const h of this.hands) h.y += 80 * dt; break;
+    }
+    this.contactCheck(1);
+  }
+  choose() {
+    const p = G.player, freeHand = this.hands.find((h) => h.state === 'hover');
+    let opts = ['beam', 'halo'];
+    if (freeHand) opts.push('slam', 'slam', 'sweep');
+    if (this.phase >= 2 && G.enemies.filter((e) => !e.dead).length < 2) opts.push('summon');
+    opts = opts.filter((o) => o !== this.last); const a = pick(opts); this.last = a;
+    if (a === 'slam') { const h = this.hands.reduce((b, h) => (h.state === 'hover' && (!b || Math.abs(h.x - p.cx) < Math.abs(b.x - p.cx)) ? h : b), null); h.state = 'slamUp'; h.st = 0.85; this.atkCd = this.phase === 3 ? 0.9 : 1.3; if (this.phase === 3) { const o = this.hands.find((x) => x !== h && x.state === 'hover'); if (o) { o.state = 'slamUp'; o.st = 1.3; } } }
+    if (a === 'sweep') { const h = freeHand; h.state = 'sweepSet'; h.st = 0.9; this.atkCd = 1.6; }
+    if (a === 'beam') { this.beam = { t: 0, charge: 1.1, a: Math.atan2(p.cy - this.y, p.cx - this.x), fired: false }; this.atkCd = 2.0; Sfx.charge(0.5); }
+    if (a === 'halo') { this.state = 'halo'; this.st = 0.9; this.cast = false; }
+    if (a === 'summon') { this.state = 'summon'; this.st = 1.1; this.cast = false; Sfx.roar(); }
+  }
+}
+// ---------- THE ORGAN OF UNMAKING ----------
+class Organ extends BossBase {
+  constructor(A) {
+    super(A, 820); this.name = 'The Organ of Unmaking'; this.sub = 'It plays the hymn that ends the world'; this.col = ['#c8a050', '#3a1a2a'];
+    this.w = 360; this.h = 440; this.x = A.spawnX * TS - 180; this.y = A.floorY - 440; this.st = 2.6; this.face = -1; this.lit = 0; this.pipeGlow = new Array(9).fill(0);
+  }
+  box() { return { x: this.x + 40, y: this.y + 130, w: 280, h: 260 }; }
+  dyingGib(x, y) { gib(x, y, 'gear', { size: rand(6, 10) }); sparks(x, y, 10); }
+  finalGibs() { for (let i = 0; i < 20; i++) gib(this.cx, this.cy, i % 2 ? 'gear' : 'plate', { size: rand(8, 14) }); }
+  pipe(i) { return { x: this.x + 30 + i * 37.5, y: this.y + 40 + Math.abs(i - 4) * 14 }; }
+  update(dt) {
+    this.t += dt; this.flash -= dt; this.contactCd -= dt;
+    const p = G.player, A = this.A;
+    for (let i = 0; i < 9; i++) this.pipeGlow[i] = Math.max(0, this.pipeGlow[i] - dt * 2);
+    this.phaseCheck(0.6, 0.3, ['THE HYMN SWELLS!', 'THE FINAL MOVEMENT!']);
+    switch (this.state) {
+      case 'intro': this.st -= dt; if (this.st < 1.6 && !this.played) { this.played = true; Sfx.sting(); Sfx.roar(); G.addShake(12); } if (this.st <= 0) this.state = 'idle'; break;
+      case 'idle': this.atkCd -= dt * (this.phase === 3 ? 1.35 : this.phase === 2 ? 1.15 : 1); if (this.atkCd <= 0 && !p.dead) this.choose(); break;
+      case 'notes':
+        this.st -= dt; this.nT -= dt;
+        if (this.nT <= 0 && this.n > 0) {
+          this.nT = 0.22; this.n--; const i = (this.n * 3 + this.seq) % 9, pp = this.pipe(i); this.pipeGlow[i] = 1;
+          G.eshots.push(new EShot('hex', pp.x, pp.y, Math.atan2(p.cy - pp.y, p.cx - pp.x) + rand(-0.2, 0.2), 230 + this.phase * 20, { turn: 0.6 })); Sfx.hex();
+        }
+        if (this.st <= 0) { this.state = 'idle'; this.atkCd = 1.5; }
+        break;
+      case 'keys':
+        this.st -= dt;
+        if (!this.cast && this.st < 0.9) {
+          this.cast = true; const n = 5 + this.phase, x0 = (A.x0 + 2) * TS, x1 = (A.x1 - 1) * TS, rev = Math.random() < 0.5;
+          for (let i = 0; i < n; i++) { const k = rev ? n - 1 - i : i; G.eshots.push(new EShot('pillar', lerp(x0, x1, (k + 0.5) / n) + rand(-20, 20), A.floorY, 0, 0, { warn: 0.8 + i * 0.22 })); }
+          this.pipeGlow.fill(1); Sfx.chant();
+        }
+        if (this.st <= 0) { this.state = 'idle'; this.atkCd = 1.9; }
+        break;
+      case 'chord':
+        this.st -= dt;
+        if (!this.cast && this.st < 0.5) { this.cast = true; this.pipeGlow.fill(1); Sfx.roar(); G.addShake(10); G.eshots.push(new EShot('ring', this.cx, this.y + 220, 0, 0)); }
+        if (this.st <= 0) { this.state = 'idle'; this.atkCd = 1.8; }
+        break;
+      case 'summon':
+        this.st -= dt;
+        if (!this.cast && this.st < 0.5) { this.cast = true; for (const [tp, dx] of [['zealot', -320], ['zealot', 320]]) for (const e of spawnEnemy(tp, this.cx + dx, A.floorY)) { e.spawnT = 0.6; e.aggro = true; G.fx.push({ type: 'warp', x: e.cx, y: e.y + e.h, t: 0, max: 0.6 }); } G.text(this.cx, this.y, 'SING, MY CHOIR!', '#e080ff', 28); }
+        if (this.st <= 0) { this.state = 'idle'; this.atkCd = 2; }
+        break;
+      case 'stagger': this.stagger -= dt; if (this.stagger <= 0) { this.state = 'idle'; this.atkCd = 0.6; } break;
+      case 'dying': this.dyingUpdate(dt); break;
+    }
+  }
+  choose() {
+    let opts = ['notes', 'keys', 'notes'];
+    if (this.phase >= 2) opts.push('chord'); if (this.phase >= 2 && G.enemies.filter((e) => !e.dead).length < 2) opts.push('summon');
+    opts = opts.filter((o) => o !== this.last); const a = pick(opts); this.last = a;
+    if (a === 'notes') { this.state = 'notes'; this.n = 6 + this.phase * 2; this.nT = 0.3; this.st = this.n * 0.22 + 0.4; this.seq = randi(0, 8); }
+    if (a === 'keys') { this.state = 'keys'; this.st = 1.2; this.cast = false; }
+    if (a === 'chord') { this.state = 'chord'; this.st = 0.9; this.cast = false; }
+    if (a === 'summon') { this.state = 'summon'; this.st = 1.1; this.cast = false; }
+  }
+}
+const BOSS_TYPES = { krumb: Krumb, abbess: Abbess, walker: Walker, blackswan: BlackSwan, ignatia: Ignatia, heron: Heron, warlord: Warlord, walker2: WalkerMk2, shade: HeronShade, twins: Twins, organ: Organ, godgander: GodGander };

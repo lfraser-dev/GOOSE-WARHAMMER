@@ -10,6 +10,9 @@ const THEMES = {
   crypt: { tint: '#c8d4cc', overlay: 'rgba(20,50,50,0.22)', stone: ['#575a52', '#40433c', '#2e302b', '#1f211d'], ledge: '#9a9a88', ledgeHi: '#c8c6b0', moss: '#5a7a6a', drip: '#7aa090', weather: 'spores', liquid: ['#2a4a40', '#3a6a5a', '#9ae0c0', 'rgba(120,230,190,0.22)'] },
   library: { tint: '#f0c8a0', overlay: 'rgba(120,40,10,0.18)', stone: ['#5a4430', '#433224', '#30241a', '#211912'], ledge: '#8a6a44', ledgeHi: '#b08a5a', moss: '#3a2a18', drip: '#ff9a3a', weather: 'embers', liquid: ['#7a2a08', '#c4520e', '#ffb03a', 'rgba(255,120,30,0.3)'] },
   sanctum: { tint: '#d0b8dc', overlay: 'rgba(50,0,60,0.26)', stone: ['#48364e', '#35283a', '#261c2a', '#1a131d'], ledge: '#6a4a72', ledgeHi: '#9a6aa0', moss: '#8a1a3a', drip: '#c0302a', weather: 'ash', liquid: ['#4a0a2a', '#8a1a4a', '#ff5aa0', 'rgba(255,60,140,0.25)'] },
+  garden: { tint: '#d4e0b8', overlay: 'rgba(30,60,10,0.2)', stone: ['#4e5440', '#3a3f2e', '#2a2e21', '#1d2017'], ledge: '#6a7a3a', ledgeHi: '#8aa04a', moss: '#7aa030', drip: '#9ac040', weather: 'spores', liquid: ['#2a4a10', '#4a7a1a', '#c8ff5a', 'rgba(150,255,60,0.25)'] },
+  docks: { tint: '#c8d0dc', overlay: 'rgba(20,30,50,0.24)', stone: ['#4a4e56', '#363a42', '#272a30', '#1b1d22'], ledge: '#6a6e78', ledgeHi: '#8a909a', moss: '#3a4a5a', drip: '#5a7a9a', weather: 'drips', liquid: ['#3a2a10', '#7a4a14', '#ffb03a', 'rgba(255,140,40,0.3)'] },
+  void: { tint: '#e8d8b8', overlay: 'rgba(40,10,50,0.28)', stone: ['#4a4038', '#38302a', '#28221e', '#1c1814'], ledge: '#b8963a', ledgeHi: '#ffd36a', moss: '#7a2a8a', drip: '#c070ff', weather: 'spores', liquid: ['#3a0a4a', '#6a1a8a', '#e080ff', 'rgba(200,100,255,0.3)'] },
   throne: { tint: '#dcb4b4', overlay: 'rgba(70,0,20,0.24)', stone: ['#4a3236', '#372428', '#28191c', '#1c1114'], ledge: '#7a4a4a', ledgeHi: '#a86a5a', moss: '#5a0a14', drip: '#a01020', weather: 'ash', liquid: ['#5a0a10', '#9a1a20', '#ff5a4a', 'rgba(255,60,40,0.25)'] },
 };
 const World = { W: 0, H: 22, g: null, chunks: new Map(), props: new Map(), ents: [], arenas: [], boss: null, theme: THEMES.cathedral, level: 0 };
@@ -67,6 +70,29 @@ class LB {
     this.x = x0 + 4 + barrels; return this;
   }
   shrine() { this.E('shrine', this.x + 2, 18); this.x += 5; return this; }
+  bridge(w, kind = '~', flyers = []) {
+    const x0 = this.x + 1;
+    this.fill(x0, 19, x0 + w - 1, 20, ' ');
+    if (kind === '^') this.fill(x0, 20, x0 + w - 1, 20, '^'); else this.fill(x0, 19, x0 + w - 1, 20, '~');
+    for (let px = x0 + 1, k = 0; px < x0 + w - 2; px += 4, k++) this.fill(px, k % 2 ? 15 : 17, px + 1, k % 2 ? 15 : 17, '=');
+    this.spread(flyers, x0, w, 10);
+    this.x = x0 + w + 1; return this;
+  }
+  gauntlet(w, list = []) {
+    const x0 = this.x + 1;
+    this.fill(x0, 13, x0 + w - 1, 15, '#');
+    this.spread(list, x0, w, 18);
+    this.x = x0 + w + 1; return this;
+  }
+  tower(top = [], mid = []) {
+    const x0 = this.x + 1;
+    this.fill(x0 + 4, 13, x0 + 9, 18, '#'); this.fill(x0 + 7, 6, x0 + 12, 12, '#');
+    this.fill(x0, 17, x0 + 2, 17, '='); this.fill(x0 + 1, 14, x0 + 3, 14, '=');
+    this.fill(x0 + 3, 10, x0 + 6, 10, '='); this.fill(x0 + 4, 7, x0 + 6, 7, '=');
+    this.spread(mid, x0 + 4, 3, 12); this.spread(top, x0 + 7, 6, 5);
+    this.E('brazier', x0 + 11, 5);
+    this.x = x0 + 16; return this;
+  }
   arena(title, sub, waves, rewards = []) {
     const x0 = this.x + 1, x1 = x0 + 26;
     this.fill(x0 + 5, 15, x0 + 9, 15, '='); this.fill(x0 + 17, 15, x0 + 21, 15, '='); this.fill(x0 + 11, 12, x0 + 15, 12, '=');
@@ -221,6 +247,96 @@ function L9() {
   b.shrine().bossRoom('heron', true);
   return b.finish();
 }
+function L10() {
+  const b = new LB();
+  b.start().sign('BLOATERS burst into poison. GARGOYLES are stone until they strike. STANDARD-BEARERS drive their kin to frenzy.');
+  b.flat(9, ['bloater', 'zealot']).pit(9, '~').flat(8, ['gargoyle', 'swan', 'swan']).block(6, 2, ['marksman']).shrine();
+  b.flat(10, ['bearer', 'zealot', 'zealot', 'brute']).bridge(14, '~', ['crow', 'gargoyle']).flat(6, ['bloater']).tower(['marksman'], ['preacher']).shrine();
+  b.arena('THE ROTTING ARBOUR', 'Something blooms here that should not', [
+    [['bloater', 6], ['bloater', 20], ['zealot', 13]],
+    [['gargoyle', 7, 14], ['gargoyle', 19, 14], ['bearer', 13], ['swan', 9], ['swan', 17]],
+    [['bearer', 4], ['brute', 10], ['brute', 16], ['zealot', 8], ['zealot', 18], ['marksman', 13, 11]],
+  ], [null, 'bread', null]);
+  b.flat(4).exit();
+  return b.finish();
+}
+function L11() {
+  const b = new LB();
+  b.start().flat(9, ['brute', 'bearer', 'duck']).gauntlet(12, ['zealot', 'swan', 'zealot']).crates(3, 2);
+  b.snipers(13, ['marksman', 'pigeon'], ['brute']).pit(10, '~').shrine();
+  b.flat(9, ['bloater', 'duck', 'duck']).tower(['marksman'], ['swan']).flat(8, ['bearer', 'brute', 'zealot']).shrine();
+  b.bossRoom('warlord', false).flat(4).exit();
+  return b.finish();
+}
+function L12() {
+  const b = new LB();
+  b.start().flat(8, ['preacher', 'zealot', 'zealot']).snipers(12, ['marksman', 'crow'], ['bearer', 'swan']);
+  b.bridge(12, '^', ['gargoyle']).flat(9, ['bloater', 'brute', 'preacher']).shrine();
+  b.gauntlet(10, ['zealot', 'zealot', 'duck']).flat(6, ['marksman']).shrine().bossRoom('organ', true);
+  return b.finish();
+}
+function L13() {
+  const b = new LB();
+  b.start().flat(8, ['marksman', 'crow']).bridge(14, '~', ['crow', 'crow']).flat(8, ['brute', 'bearer']);
+  b.bridge(12, '~', ['gargoyle']).snipers(12, ['marksman', 'marksman'], ['zealot', 'zealot']).shrine();
+  b.flat(9, ['duck', 'duck', 'bloater']).tower(['pigeon'], ['marksman']).bridge(14, '~', ['crow', 'gargoyle']).shrine();
+  b.arena('THE BURNING QUAYS', 'The harbour of heresy', [
+    [['marksman', 7, 14], ['marksman', 19, 14], ['crow', 13], ['zealot', 9], ['zealot', 17]],
+    [['gargoyle', 5], ['gargoyle', 21], ['brute', 13], ['duck', 10], ['duck', 16]],
+    [['bearer', 13], ['brute', 6], ['brute', 20], ['crow', 9], ['crow', 17], ['bloater', 13]],
+  ], [null, 'bread', null]);
+  b.flat(4).exit();
+  return b.finish();
+}
+function L14() {
+  const b = new LB();
+  b.start().flat(8, ['gargoyle', 'servo', 'swan']).tower(['marksman'], ['brute']).pit(10, '^');
+  b.snipers(12, ['marksman', 'crow'], ['bearer', 'zealot']).shrine();
+  b.gauntlet(12, ['brute', 'zealot', 'zealot']).bridge(12, '^', ['gargoyle', 'servo']).flat(8, ['bloater', 'preacher']).shrine();
+  b.bossRoom('walker2', false).flat(5, ['duck']).exit();
+  return b.finish();
+}
+function L15() {
+  const b = new LB();
+  b.start().flat(8, ['preacher', 'zealot', 'swan']).crates(3, 2).pit(9, '~').flat(9, ['brute', 'bearer', 'zealot']);
+  b.tower(['marksman'], ['preacher']).flat(9, ['bloater', 'duck', 'zealot']).shrine();
+  b.gauntlet(10, ['zealot', 'zealot', 'swan', 'swan']).flat(4).shrine().bossRoom('twins', true);
+  return b.finish();
+}
+function L16() {
+  const b = new LB();
+  b.start().flat(9, ['bloater', 'gargoyle', 'zealot']).gauntlet(12, ['bloater', 'zealot', 'zealot']).pit(10, '~');
+  b.tower(['gargoyle'], ['preacher']).flat(8, ['bearer', 'brute', 'brute']).shrine();
+  b.bridge(14, '^', ['gargoyle', 'crow']).snipers(12, ['marksman', 'marksman'], ['bloater', 'zealot']).shrine();
+  b.arena('THE OSSUARY DEEP', 'A thousand dead heretics, and they are waking', [
+    [['bloater', 5], ['bloater', 21], ['zealot', 9], ['zealot', 17], ['gargoyle', 13]],
+    [['preacher', 13, 11], ['brute', 6], ['brute', 20], ['gargoyle', 9, 14], ['gargoyle', 17, 14]],
+    [['bearer', 13], ['zealot', 4], ['zealot', 8], ['zealot', 18], ['zealot', 22], ['marksman', 7, 14], ['marksman', 19, 14]],
+  ], [null, 'bread', 'zeal']);
+  b.flat(4).exit();
+  return b.finish();
+}
+function L17() {
+  const b = new LB();
+  b.start().flat(8, ['preacher', 'bearer', 'zealot']).snipers(12, ['marksman', 'crow'], ['brute', 'brute']).bridge(12, '~', ['gargoyle', 'gargoyle']);
+  b.flat(9, ['bloater', 'zealot', 'zealot', 'duck']).shrine();
+  b.tower(['marksman'], ['preacher']).gauntlet(12, ['brute', 'bearer', 'zealot']).flat(6).shrine();
+  b.bossRoom('shade', false).flat(5).exit();
+  return b.finish();
+}
+function L18() {
+  const b = new LB();
+  b.start().flat(8, ['brute', 'preacher', 'zealot', 'zealot']).bridge(12, '~', ['gargoyle', 'crow']).snipers(12, ['marksman', 'marksman'], ['bearer', 'bloater']);
+  b.flat(4).shrine();
+  b.arena('THE LAST HYMN', 'Everything the heresy has left', [
+    [['brute', 5], ['brute', 21], ['bearer', 13], ['zealot', 9], ['zealot', 17]],
+    [['preacher', 7, 14], ['preacher', 19, 14], ['bloater', 10], ['bloater', 16], ['gargoyle', 13]],
+    [['marksman', 13, 11], ['brute', 4], ['brute', 22], ['zealot', 8], ['zealot', 18], ['crow', 10], ['crow', 16]],
+  ], [null, 'bread', 'zeal']);
+  b.shrine().bossRoom('godgander', true);
+  return b.finish();
+}
+const ACTS = [{ name: 'Act I', title: 'The Hive-Shrine', from: 0 }, { name: 'Act II', title: 'The Underhive', from: 6 }, { name: 'Act III', title: 'The Spire of Heresy', from: 12 }];
 const LEVELS = [
   { name: 'The Narthex', sub: 'Thy penance begins', theme: 'cathedral', build: L1, desc: 'Learn the rites, then cleanse the Chapel of Feathers.', foes: ['swan', 'pigeon', 'rat', 'servo'] },
   { name: 'The Manufactorum', sub: 'Where the furnaces sing', theme: 'forge', build: L2, desc: 'Shield-bearing Brutes and Bomb-Ducks guard the forge. The Cleaver Abbess waits within.', foes: ['brute', 'duck', 'swan', 'pigeon'], mini: 'Abbess Swanhilde' },
@@ -230,7 +346,16 @@ const LEVELS = [
   { name: 'Throne of the Black Swan', sub: 'The heresy has a king', theme: 'throne', build: L6, desc: 'The king of the heretic flock waits on his throne of feathers.', foes: ['brute', 'crow', 'swan', 'duck'], boss: 'Lord Cygnar, the Black Swan' },
   { name: 'The Bone Orchard', sub: 'Where the faithful are planted', theme: 'crypt', build: L7, desc: 'Preachers ward their flock and Flagellants hunt the living.', foes: ['preacher', 'zealot', 'swan', 'brute'] },
   { name: 'The Burning Scriptorium', sub: 'Every book a heresy, every page aflame', theme: 'library', build: L8, desc: 'The Pyre Abbess guards the last library.', foes: ['preacher', 'brute', 'zealot', 'duck'], mini: 'Sister Ignatia' },
-  { name: 'Sanctum of the Heresiarch', sub: 'The heart of the broken halo', theme: 'sanctum', build: L9, desc: 'The prophet of the heresy awaits. End it. End all of it.', foes: ['zealot', 'preacher', 'brute', 'crow'], boss: 'Heresiarch Heronimus' },
+  { name: 'Sanctum of the Heresiarch', sub: 'The heart of the broken halo', theme: 'sanctum', build: L9, desc: 'The prophet of the heresy awaits beneath the broken halo.', foes: ['zealot', 'preacher', 'brute', 'crow'], boss: 'Heresiarch Heronimus' },
+  { name: 'The Rust Gardens', sub: 'Where nothing holy grows', theme: 'garden', build: L10, desc: 'Bloaters, Gargoyles and Standard-Bearers rise from the overgrowth.', foes: ['bloater', 'gargoyle', 'bearer', 'marksman'] },
+  { name: 'Warlord\u2019s Foundry', sub: 'Iron, fire and fury', theme: 'forge', build: L11, desc: 'The Brute-King Gorehorn rules the foundry floor.', foes: ['brute', 'bearer', 'marksman', 'zealot'], mini: 'Gorehorn the Warlord' },
+  { name: 'Chapel of the Organ', sub: 'A hymn that ends worlds', theme: 'cathedral', build: L12, desc: 'A living organ plays the heresy\u2019s anthem. Silence it.', foes: ['preacher', 'zealot', 'marksman', 'bloater'], boss: 'The Organ of Unmaking' },
+  { name: 'The Promethium Docks', sub: 'A harbour of burning sludge', theme: 'docks', build: L13, desc: 'Leap the burning quays under the eye of heretic Marksmen.', foes: ['marksman', 'crow', 'gargoyle', 'brute'] },
+  { name: 'The Frost Bastion', sub: 'Iron walls and frozen hearts', theme: 'spire', build: L14, desc: 'The Coo-ttle Walker returns, bigger and angrier.', foes: ['gargoyle', 'marksman', 'brute', 'bearer'], mini: 'Coo-ttle Walker Mk. II' },
+  { name: 'Convent of Cleavers', sub: 'The sisters are waiting', theme: 'library', build: L15, desc: 'Both Abbesses, risen from the dead, fighting side by side.', foes: ['preacher', 'zealot', 'bearer', 'bloater'], boss: 'The Cleaver Sisters' },
+  { name: 'The Ossuary Deep', sub: 'Bones all the way down', theme: 'crypt', build: L16, desc: 'The deepest crypt of the hive, choked with heretic dead.', foes: ['bloater', 'gargoyle', 'zealot', 'marksman'] },
+  { name: 'Echo of the Heresiarch', sub: 'Prophets do not die easily', theme: 'sanctum', build: L17, desc: 'The Heresiarch\u2019s shade bars the road to the summit.', foes: ['preacher', 'bearer', 'gargoyle', 'brute'], mini: 'The Heresiarch\u2019s Echo' },
+  { name: 'The Hollow Halo', sub: 'At the summit, a god of gold', theme: 'void', build: L18, desc: 'The heresy\u2019s final lie: a golden god with nothing inside. End it. End all of it.', foes: ['brute', 'preacher', 'marksman', 'gargoyle'], boss: 'The Hollow God-Gander' },
 ];
 
 function buildLevel(i) {

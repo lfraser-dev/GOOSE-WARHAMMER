@@ -1,15 +1,14 @@
 'use strict';
 // HUD, title, crusade map + armoury, pause / death / level-clear screens.
 const ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX'];
-const MAP_NODES = [[110, 615], [290, 600], [480, 595], [655, 495], [480, 425], [290, 410], [125, 300], [310, 215], [590, 205]];
 let uiRects = [];
 const clickIn = (r) => Input.mLHit && Input.mx >= r.x && Input.mx <= r.x + r.w && Input.my >= r.y && Input.my <= r.y + r.h;
 const hoverIn = (r) => Input.mx >= r.x && Input.mx <= r.x + r.w && Input.my >= r.y && Input.my <= r.y + r.h;
 function fakeHolder(kind) { return { muzzle: 0, anim: Game.t, charge: kind === 'lance' ? 0.6 + Math.sin(Game.t * 3) * 0.3 : 0, spinPhase: Game.t * 2, shootCd: 0 }; }
 function miniFoe(type, x, y, s) {
-  const proto = { swan: Swan, pigeon: Pigeon, rat: Rat, servo: Servo, brute: Brute, crow: Crow, duck: Duck, preacher: Preacher, zealot: Zealot }[type];
+  const proto = { swan: Swan, pigeon: Pigeon, rat: Rat, servo: Servo, brute: Brute, crow: Crow, duck: Duck, preacher: Preacher, zealot: Zealot, bloater: Bloater, marksman: Marksman, gargoyle: Gargoyle, bearer: Bearer }[type];
   const e = Object.create(proto.prototype);
-  Object.assign(e, { w: { swan: 30, pigeon: 36, rat: 22, servo: 30, brute: 44, crow: 34, duck: 24, preacher: 32, zealot: 28 }[type], h: { swan: 58, pigeon: 44, rat: 16, servo: 26, brute: 76, crow: 26, duck: 26, preacher: 66, zealot: 58 }[type], face: -1, t: Game.t + x, flash: 0, stun: 0, state: 'patrol', vx: 0, onGround: true, id: 50 + x, aimA: Math.PI, shieldDown: 0, fuse: 0, burn: 0 });
+  Object.assign(e, { w: { swan: 30, pigeon: 36, rat: 22, servo: 30, brute: 44, crow: 34, duck: 24, preacher: 32, zealot: 28, bloater: 44, marksman: 34, gargoyle: 40, bearer: 32 }[type], h: { swan: 58, pigeon: 44, rat: 16, servo: 26, brute: 76, crow: 26, duck: 26, preacher: 66, zealot: 58, bloater: 60, marksman: 44, gargoyle: 36, bearer: 62 }[type], face: -1, t: Game.t + x, flash: 0, stun: 0, state: 'patrol', vx: 0, onGround: true, id: 50 + x, aimA: Math.PI, shieldDown: 0, fuse: 0, burn: 0 });
   e.x = -e.w / 2; e.y = -e.h;
   ctx.save(); ctx.translate(x, y); ctx.scale(s, s); ENEMY_DRAW[type](ctx, e); ctx.restore();
 }
@@ -79,7 +78,7 @@ function drawHUD() {
     const bg = ctx.createLinearGradient(0, by, 0, by + bh); bg.addColorStop(0, lighten(b.col[0]) || b.col[0]); bg.addColorStop(0.5, b.col[0]); bg.addColorStop(1, b.col[1]);
     ctx.fillStyle = bg; ctx.fillRect(bx, by, bw * f, bh);
     if (b.flash > 0) { ctx.fillStyle = 'rgba(255,255,255,0.5)'; ctx.fillRect(bx, by, bw * f, bh); }
-    for (const m of b instanceof BlackSwan ? [0.65, 0.3] : b instanceof Krumb || b instanceof Heron ? [0.6, 0.3] : [0.5]) { ctx.fillStyle = INK; ctx.fillRect(bx + bw * m - 2, by - 3, 4, bh + 6); }
+    for (const m of b instanceof BlackSwan || b instanceof GodGander ? [0.65, 0.3] : b instanceof Krumb || b instanceof Heron || b instanceof Organ ? [0.6, 0.3] : [0.5]) { ctx.fillStyle = INK; ctx.fillRect(bx + bw * m - 2, by - 3, 4, bh + 6); }
     ctx.lineWidth = 3; ctx.strokeStyle = C.gold; ctx.strokeRect(bx - 3, by - 3, bw + 6, bh + 6);
     for (const [sx, m] of [[bx - 26, 1], [bx + bw + 26, -1]]) { ctx.save(); ctx.translate(sx, by + bh / 2); ctx.scale(m, 1); drawGooseSkull(ctx, -4, 0, 1.15, C.gold, C.goldS); ctx.restore(); }
   }
@@ -115,13 +114,14 @@ function controlsList(x, y, size = 20) {
 const Opts = { d: { music: true, shake: true }, load() { try { Object.assign(this.d, JSON.parse(localStorage.getItem('gf-opts') || '{}')); } catch (e) { /* defaults */ } }, write() { try { localStorage.setItem('gf-opts', JSON.stringify(this.d)); } catch (e) { /* private */ } } };
 function menuItems() {
   const has = Save.d.cleared > 0, it = [{ id: 'go', label: has ? 'Continue the Crusade' : 'Begin the Crusade' }];
-  if (has) it.push({ id: 'new', label: 'New Crusade' });
+  if (has) it.push({ id: 'arm', label: 'The Armoury' }, { id: 'new', label: 'New Crusade' });
   it.push({ id: 'controls', label: 'Controls' }, { id: 'options', label: 'Options' });
   return it;
 }
 function menuAct(id) {
   Sfx.init(); Sfx.click();
   if (id === 'go') { if (Save.d.cleared === 0) { Sfx.bell(); startLevel(0); } else { Game.state = 'map'; Game.sel = Math.min(Save.d.cleared, LEVELS.length - 1); Game.t = 0; } }
+  else if (id === 'arm') openArmoury('title');
   else if (id === 'new') Game.panel = 'confirm';
   else Game.panel = id;
 }
@@ -141,7 +141,7 @@ function updateTitle(dt) {
       if (act >= 0) { Opts.write(); Sfx.click(); }
     }
     if (Game.panel === 'confirm') {
-      if (I.hits.has('KeyY') || uiRects.some((r) => r.act === 'yes' && clickIn(r))) { Save.d.cleared = 0; Save.d.best = {}; Save.d.ranged = 'bolter'; Save.d.melee = 'chainsword'; Save.write(); Game.panel = null; Sfx.bell(); startLevel(0); return; }
+      if (I.hits.has('KeyY') || uiRects.some((r) => r.act === 'yes' && clickIn(r))) { Save.d.cleared = 0; Save.d.best = {}; Save.d.ranged = 'bolter'; Save.d.melee = 'chainsword'; Save.d.tithes = 0; Save.d.upg = {}; Save.write(); Game.panel = null; Sfx.bell(); startLevel(0); return; }
       if (I.hits.has('KeyN') || uiRects.some((r) => r.act === 'no' && clickIn(r))) { Game.panel = null; Sfx.click(); return; }
     }
     if (I.hits.has('Escape') || I.hits.has('Backspace') || I.padHits.has(1) || (Game.panel !== 'options' && Game.panel !== 'confirm' && (I.hit('confirm') || I.mLHit))) { Game.panel = null; Sfx.click(); }
@@ -265,13 +265,14 @@ function drawClear() {
   ctx.save(); ctx.globalAlpha = k;
   ctx.globalCompositeOperation = 'lighter'; glow(ctx, VW / 2, 150, 380, 'rgba(255,200,100,0.25)'); ctx.globalCompositeOperation = 'source-over';
   txt(ctx, ci.final ? 'The Crusade Is Complete' : 'Level Cleansed', VW / 2, 110, ci.final ? 80 : 90, '#f2d27a', 'center', F_TITLE, 12);
-  txt(ctx, ci.final ? 'The Heresiarch is fallen and the broken halo is mended. The God-Gander is (almost) pleased.' : LEVELS[Game.level].name, VW / 2, 180, 26, '#e6d6b6');
+  txt(ctx, ci.final ? 'The false God-Gander is unmade. The Throne of Feathers stands empty, and the Flock is free.' : LEVELS[Game.level].name, VW / 2, 180, 26, '#e6d6b6');
   const m = Math.floor(s.time / 60), sec = Math.floor(s.time % 60);
   const rows = [['TIME', `${m}:${String(sec).padStart(2, '0')}`], ['HERETICS PURGED', s.kills], ['BEST PURGE STREAK', 'x' + s.bestCombo], ['DEATHS', s.deaths], ['SCORE', s.score.toLocaleString()]];
   rows.forEach(([a, b], i) => { txt(ctx, a, VW / 2 - 20, 250 + i * 40, 26, '#c9b48a', 'right'); txt(ctx, String(b), VW / 2 + 20, 250 + i * 40, 28, '#ffffff', 'left'); });
   const rn = { S: 'SAINTED', A: 'BEATIFIED', B: 'FAITHFUL', C: 'PENITENT' }[ci.rank];
   const rs = Game.endT < 1.2 ? 1 : easeOutBack(Math.min(1, (Game.endT - 1.2) / 0.4));
   if (Game.endT > 1.2) { ctx.save(); ctx.translate(VW / 2 + 330, 320); ctx.scale(rs, rs); txt(ctx, ci.rank, 0, 0, 150, '#ffd36a', 'center', F_TITLE, 14); txt(ctx, rn, 0, 90, 28, '#ffd36a'); ctx.restore(); }
+  if (ci.tithe) { coin(VW / 2 - 330, 455, 13); txt(ctx, `+${ci.tithe} TITHES`, VW / 2 - 310, 456, 30, '#ffd36a', 'left', F_TITLE); txt(ctx, `${Save.d.tithes} in the coffers`, VW / 2 - 310, 482, 16, '#c9b48a', 'left'); }
   if (ci.unlocks.length) {
     txt(ctx, 'NEW IN THE ARMOURY', VW / 2, 490, 24, '#ff9a5a');
     txt(ctx, ci.unlocks.join('   •   '), VW / 2, 528, 32, '#ffe27a', 'center', F_TITLE);
@@ -295,116 +296,229 @@ function drawCine() {
   txt(ctx, b.sub || '', 96, 200, 24, '#f4d0b0', 'left');
   ctx.restore();
 }
-// ---------- crusade map + armoury ----------
-function cycleWeapon(kind, dir) {
-  const list = kind === 'ranged' ? Object.keys(RANGED) : Object.keys(MELEE), defs = kind === 'ranged' ? RANGED : MELEE;
-  let i = list.indexOf(Save.d[kind]);
-  for (let n = 0; n < list.length; n++) { i = (i + dir + list.length) % list.length; if (defs[list[i]].unlock <= Save.d.cleared) break; }
-  Save.d[kind] = list[i]; Save.write(); Sfx.click();
+// ---------- campaign: the crusade map ----------
+const ACT_NODES = [[120, 520], [290, 445], [150, 320], [340, 225], [530, 320], [650, 200]];
+function actOf(i) { return i >= 12 ? 2 : i >= 6 ? 1 : 0; }
+function coin(x, y, r = 10) { cel(ctx, ePts(x, y, r, r, 10), C.gold, C.goldS, { seed: 999, smooth: true, lw: 2.4 }); drawGooseSkull(ctx, x - r * 0.25, y, r * 0.06, '#8c6a1e', '#8c6a1e'); }
+function button(r, label, hot, col = '#b3261e', size = 30) {
+  const h = hoverIn(r) || hot;
+  cel(ctx, [[r.x, r.y], [r.x + r.w, r.y - 2], [r.x + r.w + 3, r.y + r.h], [r.x - 2, r.y + r.h + 2]], h ? lighten(col) || col : col, '#2a0a06', { seed: r.x + r.y, lw: 4, j: 0.8 });
+  txt(ctx, label, r.x + r.w / 2, r.y + r.h / 2, size, '#fff2d0', 'center', F_TITLE);
 }
+function panel(x, y, w, h, seed) { cel(ctx, [[x, y], [x + w, y - 3], [x + w + 3, y + h], [x - 2, y + h + 3]], 'rgba(28,18,14,0.94)', 'rgba(14,9,7,0.94)', { seed, lw: 4, j: 1 }); }
+function pips(x, y, n, max = 3, s = 6) { for (let i = 0; i < max; i++) { ctx.save(); ctx.translate(x + i * (s * 2 + 3), y); ctx.rotate(Math.PI / 4); ctx.fillStyle = i < n ? (n >= 3 ? '#ff9a3a' : C.gold) : '#3a2e28'; ctx.fillRect(-s / 2, -s / 2, s, s); ctx.lineWidth = 1.6; ctx.strokeStyle = INK; ctx.strokeRect(-s / 2, -s / 2, s, s); ctx.restore(); } }
 function updateMap(dt) {
   const maxSel = Math.min(Save.d.cleared, LEVELS.length - 1);
   if (Input.hit('left')) { Game.sel = Math.max(0, Game.sel - 1); Sfx.click(); }
   if (Input.hit('right')) { Game.sel = Math.min(maxSel, Game.sel + 1); Sfx.click(); }
-  if (Input.hit('up')) cycleWeapon('ranged', -1);
-  if (Input.hit('down')) cycleWeapon('ranged', 1);
-  if (Input.hits.has('KeyQ') || Input.padHits.has(4)) cycleWeapon('melee', -1);
-  if (Input.hits.has('KeyE') || Input.padHits.has(5)) cycleWeapon('melee', 1);
+  if (Input.hits.has('KeyQ') || Input.padHits.has(4)) { const a = Math.max(0, actOf(Game.sel) - 1); Game.sel = Math.min(maxSel, ACTS[a].from + 5, Math.max(ACTS[a].from, Game.sel - 6)); Sfx.click(); }
+  if (Input.hits.has('KeyE') || Input.padHits.has(5)) { const a = Math.min(2, actOf(Game.sel) + 1); if (ACTS[a].from <= maxSel) { Game.sel = Math.min(maxSel, ACTS[a].from); Sfx.click(); } }
   if (Input.hits.has('Escape')) { Game.state = 'title'; return; }
+  if ((Input.hits.has('Tab') || Input.padHits.has(3)) && Save.d.cleared > 0) { openArmoury('map'); return; }
   for (const r of uiRects) if (clickIn(r)) {
     if (r.act === 'node') { Game.sel = r.i; Sfx.click(); }
-    else if (r.act === 'r-') cycleWeapon('ranged', -1); else if (r.act === 'r+') cycleWeapon('ranged', 1);
-    else if (r.act === 'm-') cycleWeapon('melee', -1); else if (r.act === 'm+') cycleWeapon('melee', 1);
+    else if (r.act === 'act') { Game.sel = Math.min(maxSel, ACTS[r.i].from); Sfx.click(); }
+    else if (r.act === 'arm') { openArmoury('map'); return; }
     else if (r.act === 'go') { Sfx.bell(); startLevel(Game.sel); return; }
   }
   if (Input.hits.has('Enter') || Input.hits.has('Space') || Input.padHits.has(0) || Input.padHits.has(9)) { Sfx.bell(); startLevel(Game.sel); }
 }
 function drawMap() {
   const t = Game.t; ART.boil = Math.floor(t * 8); uiRects = [];
+  const act = actOf(Game.sel), A = ACTS[act];
+  setBackgrounds(['cathedral', 'crypt', 'void'][act]);
   ctx.drawImage(BG.sky, -100, -140);
-  ctx.fillStyle = 'rgba(12,6,6,0.6)'; ctx.fillRect(0, 0, VW, VH);
-  // parchment
-  cel(ctx, [[34, 92], [762, 86], [770, 692], [30, 698]], '#d8c493', '#a8915e', { seed: 701, lw: 6, j: 2, dx: -6, dy: -8 });
-  ctx.save(); ctx.globalAlpha = 0.18;
-  for (let i = 0; i < 40; i++) { ctx.fillStyle = '#6a4a20'; ctx.beginPath(); ctx.ellipse(60 + Math.abs(hash(i)) * 680, 110 + Math.abs(hash(i + 40)) * 560, 20 + Math.abs(hash(i + 9)) * 50, 8 + Math.abs(hash(i + 3)) * 20, hash(i + 5), 0, TAU); ctx.fill(); }
-  ctx.globalAlpha = 0.35; drawHeraldry(ctx, 640, 600, 1.4, '#6a4a20', '#6a4a20'); ctx.restore();
-  txt(ctx, 'The Crusade', 398, 50, 58, '#f2d27a', 'center', F_TITLE, 10);
-  txt(ctx, 'Hive-Shrine of Saint Gander', 398, 128, 22, '#3a2410', 'center', F_HUD, 0);
-  // route
-  for (let i = 0; i < MAP_NODES.length - 1; i++) {
-    const [ax, ay] = MAP_NODES[i], [bx, by] = MAP_NODES[i + 1], done = i < Save.d.cleared;
+  ctx.fillStyle = 'rgba(12,6,6,0.62)'; ctx.fillRect(0, 0, VW, VH);
+  // header
+  txt(ctx, 'The Crusade', 40, 44, 50, '#f2d27a', 'left', F_TITLE, 9);
+  ACTS.forEach((a, i) => {
+    const r = { x: 330 + i * 220, y: 18, w: 206, h: 52, act: 'act', i }, locked = a.from > Save.d.cleared, sel = i === act;
+    if (!locked) uiRects.push(r);
+    cel(ctx, [[r.x, r.y], [r.x + r.w, r.y - 2], [r.x + r.w + 2, r.y + r.h], [r.x - 2, r.y + r.h + 2]], sel ? '#8a1a14' : locked ? '#2a221c' : hoverIn(r) ? '#4a2a20' : '#3a241c', '#1a0a06', { seed: 600 + i, lw: 3.5, j: 0.8 });
+    txt(ctx, a.name + (locked ? '  •  SEALED' : ''), r.x + r.w / 2, r.y + 17, 16, locked ? '#6a5a4a' : '#ffb0a0');
+    txt(ctx, a.title, r.x + r.w / 2, r.y + 37, 22, locked ? '#6a5a4a' : '#fff2d0', 'center', F_TITLE);
+  });
+  coin(1050, 44, 13); txt(ctx, String(Save.d.tithes || 0), 1070, 45, 28, '#ffd36a', 'left', F_TITLE);
+  txt(ctx, `${Save.d.cleared} / ${LEVELS.length}`, 1240, 34, 22, '#f4e6c0', 'right'); txt(ctx, 'CLEANSED', 1240, 56, 14, '#9a8f86', 'right');
+  // parchment + route
+  const PX = 30, PY = 92;
+  cel(ctx, [[PX, PY + 4], [PX + 750, PY], [PX + 756, PY + 600], [PX - 4, PY + 604]], '#d8c493', '#a8915e', { seed: 701 + act, lw: 6, j: 2, dx: -6, dy: -8 });
+  ctx.save(); ctx.globalAlpha = 0.16;
+  for (let i = 0; i < 40; i++) { ctx.fillStyle = '#6a4a20'; ctx.beginPath(); ctx.ellipse(PX + 30 + Math.abs(hash(i + act * 50)) * 690, PY + 20 + Math.abs(hash(i + 40)) * 560, 20 + Math.abs(hash(i + 9)) * 50, 8 + Math.abs(hash(i + 3)) * 20, hash(i + 5), 0, TAU); ctx.fill(); }
+  ctx.globalAlpha = 0.3; drawHeraldry(ctx, PX + 600, PY + 480, 1.4, '#6a4a20', '#6a4a20'); ctx.restore();
+  txt(ctx, `${A.name}: ${A.title}`, PX + 375, PY + 36, 30, '#3a2410', 'center', F_TITLE, 0);
+  const node = (k) => [PX + ACT_NODES[k][0], PY + ACT_NODES[k][1]];
+  for (let k = 0; k < 5; k++) {
+    const i = A.from + k, [ax, ay] = node(k), [bx, by] = node(k + 1), done = i < Save.d.cleared;
     ctx.save(); ctx.setLineDash([10, 9]); ctx.lineDashOffset = done ? -t * 30 : 0;
-    ctx.beginPath(); ctx.moveTo(ax, ay); ctx.quadraticCurveTo((ax + bx) / 2 + (i % 2 ? 60 : -60), (ay + by) / 2, bx, by);
-    ctx.lineWidth = 7; ctx.strokeStyle = 'rgba(40,24,10,0.6)'; ctx.stroke();
-    ctx.lineWidth = 4; ctx.strokeStyle = done ? '#b8862a' : '#6a4a2a'; ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(ax, ay); ctx.quadraticCurveTo((ax + bx) / 2 + (k % 2 ? 60 : -60), (ay + by) / 2, bx, by);
+    ctx.lineWidth = 7; ctx.strokeStyle = 'rgba(40,24,10,0.6)'; ctx.stroke(); ctx.lineWidth = 4; ctx.strokeStyle = done ? '#b8862a' : '#6a4a2a'; ctx.stroke();
     ctx.restore();
   }
-  MAP_NODES.forEach(([x, y], i) => {
-    const L = LEVELS[i], locked = i > Save.d.cleared, cleared = i < Save.d.cleared, sel = i === Game.sel, big = !!L.boss, r = big ? 44 : 34;
+  for (let k = 0; k < 6; k++) {
+    const i = A.from + k, L = LEVELS[i], [x, y] = node(k), locked = i > Save.d.cleared, cleared = i < Save.d.cleared, sel = i === Game.sel, big = !!L.boss, r = big ? 44 : 34;
     const R = { x: x - r, y: y - r, w: r * 2, h: r * 2, act: 'node', i };
     if (!locked) uiRects.push(R);
     const hov = !locked && hoverIn(R);
     if (sel) { ctx.save(); ctx.globalCompositeOperation = 'lighter'; glow(ctx, x, y, 90 + Math.sin(t * 4) * 8, 'rgba(255,200,90,0.55)'); ctx.restore(); }
-    if (big && !locked) for (let k = 0; k < 7; k++) { const a = -Math.PI / 2 + (k - 3) * 0.32; shp(ctx, [[x + Math.cos(a - 0.1) * (r - 2), y + Math.sin(a - 0.1) * (r - 2)], [x + Math.cos(a) * (r + 18), y + Math.sin(a) * (r + 18)], [x + Math.cos(a + 0.1) * (r - 2), y + Math.sin(a + 0.1) * (r - 2)]], C.gold, { seed: 720 + k + i * 9, lw: 2.4, j: 0.3 }); }
+    if (big && !locked) for (let q = 0; q < 7; q++) { const a = -Math.PI / 2 + (q - 3) * 0.32; shp(ctx, [[x + Math.cos(a - 0.1) * (r - 2), y + Math.sin(a - 0.1) * (r - 2)], [x + Math.cos(a) * (r + 18), y + Math.sin(a) * (r + 18)], [x + Math.cos(a + 0.1) * (r - 2), y + Math.sin(a + 0.1) * (r - 2)]], C.gold, { seed: 720 + q + i * 9, lw: 2.4, j: 0.3 }); }
     cel(ctx, ePts(x, y, r + (hov ? 3 : 0), r + (hov ? 3 : 0), 12), locked ? '#4a3e36' : cleared ? C.gold : '#c42a20', locked ? '#2a221c' : cleared ? C.goldS : '#7a120c', { seed: 710 + i, smooth: true, lw: 4.5 });
     ctx.beginPath(); ctx.arc(x, y, r - 8, 0, TAU); ctx.lineWidth = 2.5; ctx.strokeStyle = locked ? '#2a221c' : cleared ? '#8c6a1e' : '#e0584a'; ctx.stroke();
-    if (locked) {
-      cel(ctx, [[x - 11, y - 2], [x + 11, y - 2], [x + 11, y + 14], [x - 11, y + 14]], '#6b6b73', '#3c3c44', { seed: 730 + i, lw: 2.6, j: 0.3 });
-      ctx.beginPath(); ctx.arc(x, y - 4, 7, Math.PI, TAU); ctx.lineWidth = 4; ctx.strokeStyle = INK; ctx.stroke();
-    } else if (big) drawGooseSkull(ctx, x - 6, y + 2, 1.5, cleared ? '#fff2c0' : '#f0e2c0', cleared ? '#c9a050' : '#a69c80');
-    else txt(ctx, ROMAN[i], x, y + 2, 34, cleared ? '#3a2410' : '#ffe9c0', 'center', F_TITLE, 0);
-    if (L.mini && !locked) { line(ctx, [[x + r - 14, y - r + 2], [x + r + 8, y - r + 24]], 4, INK, 740 + i, 0.2); line(ctx, [[x + r + 8, y - r + 2], [x + r - 14, y - r + 24]], 4, INK, 741 + i, 0.2); line(ctx, [[x + r - 14, y - r + 2], [x + r + 8, y - r + 24]], 2, '#cfd4dc', 742 + i, 0.2); line(ctx, [[x + r + 8, y - r + 2], [x + r - 14, y - r + 24]], 2, '#cfd4dc', 743 + i, 0.2); }
+    if (locked) { cel(ctx, [[x - 11, y - 2], [x + 11, y - 2], [x + 11, y + 14], [x - 11, y + 14]], '#6b6b73', '#3c3c44', { seed: 730 + i, lw: 2.6, j: 0.3 }); ctx.beginPath(); ctx.arc(x, y - 4, 7, Math.PI, TAU); ctx.lineWidth = 4; ctx.strokeStyle = INK; ctx.stroke(); }
+    else if (big) drawGooseSkull(ctx, x - 6, y + 2, 1.5, cleared ? '#fff2c0' : '#f0e2c0', cleared ? '#c9a050' : '#a69c80');
+    else txt(ctx, String(i + 1), x, y + 2, 34, cleared ? '#3a2410' : '#ffe9c0', 'center', F_TITLE, 0);
+    if (L.mini && !locked) { for (const [a0, a1] of [[[x + r - 14, y - r + 2], [x + r + 8, y - r + 24]], [[x + r + 8, y - r + 2], [x + r - 14, y - r + 24]]]) { line(ctx, [a0, a1], 4, INK, 740 + i, 0.2); line(ctx, [a0, a1], 2, '#cfd4dc', 742 + i, 0.2); } }
     const best = Save.d.best[i];
     if (best) { cel(ctx, ePts(x - r + 2, y + r - 6, 14, 14, 8), '#2a1c18', '#1a100c', { seed: 750 + i, smooth: true, lw: 2.6 }); txt(ctx, best.rank, x - r + 2, y + r - 5, 18, '#ffd36a', 'center', F_TITLE, 0); }
     txt(ctx, L.name, x, y + r + 18, 16, locked ? '#6a5a4a' : '#2a180c', 'center', F_HUD, 0);
-  });
-  const [gx, gy] = MAP_NODES[Game.sel], big = !!LEVELS[Game.sel].boss;
-  drawGoose(ctx, { anim: t, face: 1, vx: 0, vy: 0, onGround: true, runPhase: 0, aim: -0.2, sqx: 1, sqy: 1 + Math.abs(Math.sin(t * 4)) * 0.04, muzzle: 0, hurtFlash: 0, ranged: Save.d.ranged, melee: Save.d.melee }, gx, gy - (big ? 46 : 36) - Math.abs(Math.sin(t * 4)) * 6, 0.85);
-  // level info panel
-  const L = LEVELS[Game.sel], px = 800, pw = 450;
-  cel(ctx, [[px - 10, 92], [px + pw, 88], [px + pw + 4, 340], [px - 12, 344]], 'rgba(28,18,14,0.92)', 'rgba(16,10,8,0.92)', { seed: 760, lw: 4, j: 1 });
-  txt(ctx, 'LEVEL ' + ROMAN[Game.sel] + (L.boss ? '  •  BOSS' : L.mini ? '  •  CHAMPION' : ''), px + 10, 118, 18, L.boss ? '#ff6a5a' : '#c9b48a', 'left');
-  txt(ctx, L.name, px + 10, 156, L.name.length > 20 ? 34 : 42, '#f2d27a', 'left', F_TITLE);
-  txt(ctx, L.sub, px + 10, 192, 19, '#bfae8e', 'left');
-  ctx.font = `19px ${F_HUD}`; wrapText(ctx, L.desc, pw - 30).forEach((l, i) => txt(ctx, l, px + 10, 222 + i * 23, 19, '#e6d6b6', 'left'));
-  L.foes.forEach((f, i) => miniFoe(f, px + 40 + i * 62, 322, f === 'brute' ? 0.62 : 0.8));
-  if (L.boss || L.mini) txt(ctx, L.boss || L.mini, px + pw - 8, 118, 17, L.boss ? '#ff8a7a' : '#cfd4dc', 'right');
+  }
+  if (actOf(Game.sel) === act) { const [gx, gy] = node(Game.sel - A.from), big = !!LEVELS[Game.sel].boss;
+    drawGoose(ctx, { anim: t, face: 1, vx: 0, vy: 0, onGround: true, runPhase: 0, aim: -0.2, sqx: 1, sqy: 1 + Math.abs(Math.sin(t * 4)) * 0.04, muzzle: 0, hurtFlash: 0, ranged: Save.d.ranged, melee: Save.d.melee }, gx, gy - (big ? 46 : 36) - Math.abs(Math.sin(t * 4)) * 6, 0.8); }
+  // level card
+  const L = LEVELS[Game.sel], px = 812, pw = 438;
+  panel(px - 10, 92, pw + 10, 300, 760);
+  txt(ctx, `LEVEL ${Game.sel + 1}` + (L.boss ? '  •  BOSS' : L.mini ? '  •  CHAMPION' : ''), px + 4, 116, 17, L.boss ? '#ff6a5a' : '#c9b48a', 'left');
+  if (L.boss || L.mini) txt(ctx, L.boss || L.mini, px + pw - 8, 116, 16, L.boss ? '#ff8a7a' : '#cfd4dc', 'right');
+  txt(ctx, L.name, px + 4, 152, L.name.length > 22 ? 32 : 40, '#f2d27a', 'left', F_TITLE);
+  txt(ctx, L.sub, px + 4, 186, 18, '#bfae8e', 'left');
+  ctx.font = `18px ${F_HUD}`; wrapText(ctx, L.desc, pw - 20).slice(0, 3).forEach((l, i) => txt(ctx, l, px + 4, 214 + i * 22, 18, '#e6d6b6', 'left'));
+  L.foes.forEach((f, i) => miniFoe(f, px + 40 + i * 70, 340, f === 'brute' || f === 'bearer' ? 0.6 : 0.78));
   const best = Save.d.best[Game.sel];
-  txt(ctx, best ? `BEST  ${best.rank}  •  ${best.score.toLocaleString()}` : 'UNCONQUERED', px + pw - 8, 322, 17, '#ffd36a', 'right');
-  // armoury
-  cel(ctx, [[px - 10, 356], [px + pw, 352], [px + pw + 4, 640], [px - 12, 644]], 'rgba(28,18,14,0.92)', 'rgba(16,10,8,0.92)', { seed: 761, lw: 4, j: 1 });
-  txt(ctx, 'The Armoury', px + pw / 2, 380, 30, '#f2d27a', 'center', F_TITLE);
-  const card = (kind, y, defs, key) => {
-    const W = defs[key];
-    const lr = { x: px + 4, y: y + 6, w: 34, h: 70, act: kind[0] + '-' }, rr = { x: px + pw - 40, y: y + 6, w: 34, h: 70, act: kind[0] + '+' };
-    uiRects.push(lr, rr);
-    for (const [r, s] of [[lr, '◀'], [rr, '▶']]) txt(ctx, s, r.x + r.w / 2, r.y + r.h / 2, 30, hoverIn(r) ? '#ffffff' : '#ffd36a');
-    ctx.save(); ctx.translate(px + 70, y + 40);
-    if (kind === 'ranged') { ctx.scale(1.5, 1.5); drawGun(ctx, key, fakeHolder(key)); }
-    else { ctx.translate(-10, 0); ctx.rotate(-0.5); ctx.scale(0.95, 0.95); drawMeleeWeapon(ctx, key, Game.t * 0.6, false); }
-    ctx.restore();
-    txt(ctx, W.name, px + 210, y + 16, 24, '#ffd36a', 'left');
-    ctx.font = `16px ${F_HUD}`; wrapText(ctx, W.desc, 200).slice(0, 2).forEach((l, i) => txt(ctx, l, px + 210, y + 40 + i * 19, 16, '#e6d6b6', 'left', F_HUD, 2.5));
-    W.stats.forEach((v, si) => {
-      txt(ctx, STAT_NAMES[si], px + 210 + si * 74, y + 84, 13, '#9a8f86', 'left', F_HUD, 2);
-      for (let k = 0; k < 5; k++) { ctx.fillStyle = k < v ? '#ffd36a' : '#3a2e28'; ctx.fillRect(px + 210 + si * 74 + k * 12, y + 94, 9, 6); }
-    });
-    const n = Object.keys(defs).filter((k) => defs[k].unlock <= Save.d.cleared).length, tot = Object.keys(defs).length;
-    txt(ctx, `${n}/${tot} unlocked`, px + 70, y + 98, 13, '#9a8f86', 'center', F_HUD, 2);
+  txt(ctx, best ? `BEST  ${best.rank}  •  ${best.score.toLocaleString()}` : 'UNCONQUERED', px + pw - 8, 372, 16, '#ffd36a', 'right');
+  // loadout card
+  panel(px - 10, 404, pw + 10, 186, 761);
+  txt(ctx, 'Loadout', px + 4, 428, 26, '#f2d27a', 'left', F_TITLE);
+  const lo = (y, kind, key) => {
+    const defs = kind === 'ranged' ? RANGED : MELEE;
+    ctx.save(); ctx.translate(px + 56, y); if (kind === 'ranged') { ctx.scale(1.15, 1.15); drawGun(ctx, key, fakeHolder(key)); } else { ctx.rotate(-0.5); ctx.scale(0.75, 0.75); drawMeleeWeapon(ctx, key, Game.t * 0.6, false); } ctx.restore();
+    txt(ctx, defs[key].name, px + 150, y - 8, 21, '#ffd36a', 'left'); pips(px + 156, y + 16, upLevel(key));
   };
-  if (Save.d.cleared > 0) {
-    card('ranged', 398, RANGED, Save.d.ranged);
-    line(ctx, [[px + 20, 516], [px + pw - 20, 516]], 2, 'rgba(220,174,66,0.5)', 9, 0.4);
-    card('melee', 520, MELEE, Save.d.melee);
-  } else { txt(ctx, 'Sealed until The Narthex is cleansed', px + pw / 2, 500, 24, '#9a8f86'); drawGooseSkull(ctx, px + pw / 2 - 10, 560, 2, '#5a4b3c', '#3e3228'); }
-  // begin
-  const go = { x: px + 40, y: 656, w: pw - 80, h: 50, act: 'go' }; uiRects.push(go);
-  const gh = hoverIn(go);
-  cel(ctx, [[go.x, go.y], [go.x + go.w, go.y - 2], [go.x + go.w + 3, go.y + go.h], [go.x - 2, go.y + go.h + 2]], gh ? '#e04a3a' : '#b3261e', '#6a120c', { seed: 770, lw: 4, j: 0.8 });
-  txt(ctx, 'Begin the Purge', go.x + go.w / 2, go.y + go.h / 2, 34, '#fff2d0', 'center', F_TITLE);
-  txt(ctx, '← → level   •   ↑ ↓ gun   •   Q / E melee   •   SPACE begin   •   ESC title', 400, 712, 16, '#bfae8e');
-  // cursor
-  ctx.save(); ctx.translate(Input.mx, Input.my);
-  shp(ctx, [[0, 0], [18, 8], [8, 10], [6, 20]], C.gold, { seed: 780, lw: 2.5, j: 0.2 });
+  lo(470, 'ranged', Save.d.ranged); lo(536, 'melee', Save.d.melee);
+  if (Save.d.cleared > 0) { const ar = { x: px + pw - 150, y: 414, w: 140, h: 40, act: 'arm' }; uiRects.push(ar); button(ar, 'Armoury', false, '#3a4a6a', 24); txt(ctx, 'TAB', ar.x + ar.w / 2, ar.y + ar.h + 12, 12, '#9a8f86'); }
+  else txt(ctx, 'The Armoury opens after level 1', px + pw - 8, 432, 15, '#9a8f86', 'right');
+  const go = { x: px + 30, y: 612, w: pw - 60, h: 58, act: 'go' }; uiRects.push(go);
+  button(go, 'Begin the Purge', false, '#b3261e', 36);
+  txt(ctx, '← → level   •   Q / E act   •   TAB armoury   •   SPACE begin   •   ESC menu', 400, 710, 16, '#bfae8e');
+  cursor();
+}
+function cursor() { ctx.save(); ctx.translate(Input.mx, Input.my); shp(ctx, [[0, 0], [18, 8], [8, 10], [6, 20]], C.gold, { seed: 780, lw: 2.5, j: 0.2 }); ctx.restore(); }
+
+// ---------- the armoury ----------
+function openArmoury(from) { Game.arm = { tab: 'ranged', sel: Math.max(0, Object.keys(RANGED).indexOf(Save.d.ranged)), from, t: 0 }; Game.state = 'armoury'; Sfx.click(); }
+function armList(tab) { return Object.keys(tab === 'ranged' ? RANGED : MELEE); }
+function updateArmoury(dt) {
+  const A = Game.arm, list = armList(A.tab), defs = A.tab === 'ranged' ? RANGED : MELEE;
+  A.t += dt;
+  const move = (d) => { A.sel = clamp(A.sel + d, 0, list.length - 1); Sfx.click(); A.t = 0; };
+  if (Input.hit('left')) move(-1); if (Input.hit('right')) move(1); if (Input.hit('up')) move(-4); if (Input.hit('down')) move(4);
+  const swap = (tab) => { A.tab = tab; A.sel = Math.max(0, armList(tab).indexOf(Save.d[tab])); A.t = 0; Sfx.click(); };
+  if (Input.hits.has('KeyQ') || Input.hits.has('KeyE') || Input.hits.has('Tab') || Input.padHits.has(4) || Input.padHits.has(5)) swap(A.tab === 'ranged' ? 'melee' : 'ranged');
+  const key = list[A.sel], unlocked = defs[key].unlock <= Save.d.cleared;
+  const equip = () => { if (!unlocked) { Sfx.clank(); return; } Save.d[A.tab] = key; Save.write(); Sfx.pickup(); };
+  const upgrade = () => { const lv = upLevel(key); if (!unlocked || lv >= 3) { Sfx.clank(); return; } const c = UP_COST[lv]; if ((Save.d.tithes || 0) < c) { Sfx.clank(); A.deny = 0.5; return; } Save.d.tithes -= c; Save.d.upg = Save.d.upg || {}; Save.d.upg[key] = lv + 1; Save.write(); Sfx.bell(); Sfx.fanfare(); A.flash = 0.6; };
+  A.deny = Math.max(0, (A.deny || 0) - dt); A.flash = Math.max(0, (A.flash || 0) - dt);
+  if (Input.hits.has('Enter') || Input.hits.has('Space') || Input.padHits.has(0)) equip();
+  if (Input.hits.has('KeyU') || Input.padHits.has(3)) upgrade();
+  if (Input.hits.has('Escape') || Input.padHits.has(1)) { Game.state = A.from; Sfx.click(); return; }
+  for (const r of uiRects) {
+    if (r.act === 'card' && hoverIn(r) && Game.lastArmMouse !== Input.mx + ',' + Input.my && r.i !== A.sel) { A.sel = r.i; A.t = 0; }
+    if (!clickIn(r)) continue;
+    if (r.act === 'card') { if (A.sel === r.i) equip(); A.sel = r.i; }
+    if (r.act === 'tab') swap(r.tab);
+    if (r.act === 'equip') equip();
+    if (r.act === 'upg') upgrade();
+    if (r.act === 'back') { Game.state = A.from; Sfx.click(); return; }
+  }
+  Game.lastArmMouse = Input.mx + ',' + Input.my;
+}
+function drawArmoury() {
+  const t = Game.t, A = Game.arm, list = armList(A.tab), defs = A.tab === 'ranged' ? RANGED : MELEE; ART.boil = Math.floor(t * 8); uiRects = [];
+  setBackgrounds('forge');
+  ctx.drawImage(BG.sky, -100, -140); drawLayer(BG.cath, 0, 0, -160, 0, 336);
+  ctx.fillStyle = 'rgba(12,6,6,0.7)'; ctx.fillRect(0, 0, VW, VH);
+  txt(ctx, 'The Armoury', 40, 44, 50, '#f2d27a', 'left', F_TITLE, 9);
+  [['ranged', 'Firearms'], ['melee', 'Blades & Mauls']].forEach(([tab, label], i) => {
+    const r = { x: 360 + i * 230, y: 20, w: 216, h: 48, act: 'tab', tab }; uiRects.push(r);
+    cel(ctx, [[r.x, r.y], [r.x + r.w, r.y - 2], [r.x + r.w + 2, r.y + r.h], [r.x - 2, r.y + r.h + 2]], A.tab === tab ? '#8a1a14' : hoverIn(r) ? '#4a2a20' : '#3a241c', '#1a0a06', { seed: 640 + i, lw: 3.5, j: 0.8 });
+    txt(ctx, label, r.x + r.w / 2, r.y + r.h / 2, 26, '#fff2d0', 'center', F_TITLE);
+  });
+  coin(1100, 44, 14); txt(ctx, String(Save.d.tithes || 0), 1122, 45, 32, A.deny > 0 ? '#ff4a3a' : '#ffd36a', 'left', F_TITLE);
+  txt(ctx, 'TITHES', 1122, 68, 12, '#9a8f86', 'left');
+  // grid
+  list.forEach((k, i) => {
+    const c = i % 4, r = Math.floor(i / 4), R = { x: 34 + c * 156, y: 92 + r * 128, w: 146, h: 118, act: 'card', i }; uiRects.push(R);
+    const W = defs[k], lock = W.unlock > Save.d.cleared, sel = i === A.sel, eq = Save.d[A.tab] === k;
+    cel(ctx, [[R.x, R.y], [R.x + R.w, R.y - 2], [R.x + R.w + 2, R.y + R.h], [R.x - 2, R.y + R.h + 2]], sel ? '#4a2a1e' : '#2a1c16', '#140c08', { seed: 660 + i, lw: sel ? 4.5 : 3, j: 0.6 });
+    if (sel) { ctx.lineWidth = 3; ctx.strokeStyle = C.gold; ctx.strokeRect(R.x + 4, R.y + 4, R.w - 8, R.h - 8); }
+    ctx.save(); ctx.translate(R.x + R.w / 2 - (A.tab === 'ranged' ? 34 : 10), R.y + 52);
+    if (lock) { ART.flash = true; ART.flashCol = '#120a08'; }
+    if (A.tab === 'ranged') { ctx.scale(1.15, 1.15); drawGun(ctx, k, fakeHolder(k)); } else { ctx.rotate(-0.6); ctx.scale(0.62, 0.62); ctx.translate(-30, 0); drawMeleeWeapon(ctx, k, t * (sel ? 2 : 0.3), false); }
+    ART.flash = false; ART.flashCol = '#fff6e6';
+    ctx.restore();
+    if (lock) { txt(ctx, '🔒', R.x + R.w / 2, R.y + 52, 28, '#c9b48a'); txt(ctx, `Level ${W.unlock}`, R.x + R.w / 2, R.y + 98, 15, '#9a8f86'); }
+    else { txt(ctx, W.name.length > 18 ? W.name.split(' ').slice(-1)[0] : W.name, R.x + R.w / 2, R.y + 98, 16, sel ? '#ffd36a' : '#e6d6b6'); pips(R.x + R.w - 44, R.y + 16, upLevel(k), 3, 5); }
+    if (eq) { cel(ctx, [[R.x - 4, R.y + 8], [R.x + 64, R.y + 8], [R.x + 56, R.y + 24], [R.x - 4, R.y + 24]], '#b3261e', '#6a120c', { seed: 680 + i, lw: 2.4, j: 0.3 }); txt(ctx, 'EQUIPPED', R.x + 28, R.y + 16, 12, '#fff2d0'); }
+  });
+  // preview stage
+  const SX = 34, SY = 482, SW = 620, SH = 208;
+  panel(SX, SY, SW, SH, 690);
+  const k = list[A.sel], W = defs[k], lock = W.unlock > Save.d.cleared;
+  ctx.save(); ctx.beginPath(); ctx.rect(SX, SY, SW, SH); ctx.clip();
+  ctx.fillStyle = '#3a2e24'; ctx.fillRect(SX, SY + 180, SW, 30); line(ctx, [[SX, SY + 180], [SX + SW, SY + 180]], 3, INK, 691, 0.5);
+  const hero = { anim: t, face: 1, vx: 0, vy: 0, onGround: true, runPhase: 0, aim: -0.05, sqx: 1, sqy: 1, muzzle: 0, hurtFlash: 0, ranged: A.tab === 'ranged' ? k : Save.d.ranged, melee: A.tab === 'melee' ? k : Save.d.melee, spinPhase: t * 3, charge: 0, shootCd: 0 };
+  if (!lock) {
+    if (A.tab === 'ranged') { const per = { pistols: 0.18, gatling: 0.08, flamer: 0.06, tesla: 0.3 }[k] || 0.6, ph = A.t % per; hero.muzzle = ph < 0.06 ? 0.06 - ph : 0; hero.recoil = Math.max(0, 1 - ph * 8); if (ph < 0.02 && A.lastShot !== Math.floor(A.t / per)) { A.lastShot = Math.floor(A.t / per); } }
+    else {
+      const steps = MELEE[k].steps, total = steps.reduce((s, x) => s + x.dur, 0) + 0.5; let tt = A.t % total, si = 0;
+      while (si < steps.length && tt > steps[si].dur) { tt -= steps[si].dur; si++; }
+      if (si < steps.length) {
+        const st = steps[si], q = meleePose(st, tt); hero.mActive = true; hero.swordA = q.a; hero.swordExt = q.ext; hero.mDir = sgn(st.to - st.wind) || 1; hero.mLean = tt >= st.t0 - 0.04 && tt <= st.t1 + 0.08 ? (st.spin ? 0 : st.thrust ? 0.16 : 0.13 * hero.mDir) : 0;
+        hero.trail = []; for (let x = Math.max(0, st.t0 - 0.02); x <= Math.min(tt, st.t1 + 0.07); x += 1 / 120) { const qq = meleePose(st, x); hero.trail.push({ a: qq.a, ext: qq.ext, t: x }); }
+        hero.anim = tt;
+      }
+    }
+  }
+  drawGoose(ctx, hero, SX + 170, SY + 180, 1.12);
+  if (A.tab === 'ranged' && !lock && hero.muzzle > 0) { ctx.save(); ctx.globalCompositeOperation = 'lighter'; glow(ctx, SX + 300, SY + 110, 120, 'rgba(255,200,100,0.6)'); ctx.restore(); }
   ctx.restore();
+  txt(ctx, 'PREVIEW', SX + SW - 12, SY + 18, 13, '#9a8f86', 'right');
+  // detail panel
+  const DX = 690, DY = 92, DW = 560;
+  panel(DX, DY, DW, 598, 692);
+  ctx.save(); ctx.translate(DX + 150, DY + 90); ctx.globalCompositeOperation = 'lighter'; glow(ctx, 40, 0, 140, lock ? 'rgba(80,80,80,0.2)' : 'rgba(255,190,90,0.3)'); ctx.restore();
+  ctx.save(); ctx.translate(DX + 100, DY + 92); if (lock) { ART.flash = true; ART.flashCol = '#120a08'; }
+  if (A.tab === 'ranged') { ctx.scale(2.6, 2.6); drawGun(ctx, k, fakeHolder(k)); } else { ctx.rotate(-0.35); ctx.scale(1.35, 1.35); ctx.translate(-30, 0); drawMeleeWeapon(ctx, k, t, true); }
+  ART.flash = false; ART.flashCol = '#fff6e6'; ctx.restore();
+  const lv = upLevel(k);
+  txt(ctx, W.name, DX + 24, DY + 196, W.name.length > 22 ? 34 : 40, lock ? '#9a8f86' : '#f2d27a', 'left', F_TITLE);
+  ctx.font = `19px ${F_HUD}`; wrapText(ctx, W.desc, DW - 50).slice(0, 3).forEach((l, i) => txt(ctx, l, DX + 24, DY + 234 + i * 23, 19, '#e6d6b6', 'left'));
+  W.stats.forEach((v, si) => {
+    const y = DY + 320 + si * 30, val = Math.min(7, v + (si === 0 ? Math.min(lv, 2) * 0.5 : si === 2 ? Math.min(lv, 2) * 0.25 : 0));
+    txt(ctx, STAT_NAMES[si], DX + 24, y, 17, '#c9b48a', 'left');
+    for (let q = 0; q < 7; q++) { ctx.fillStyle = q < Math.floor(val) ? (q >= v ? '#ff9a3a' : '#ffd36a') : q < val ? '#a07a2a' : '#3a2e28'; ctx.fillRect(DX + 120 + q * 34, y - 8, 30, 14); ctx.lineWidth = 2; ctx.strokeStyle = INK; ctx.strokeRect(DX + 120 + q * 34, y - 8, 30, 14); }
+  });
+  // upgrades
+  line(ctx, [[DX + 20, DY + 410], [DX + DW - 20, DY + 410]], 2, 'rgba(220,174,66,0.5)', 9, 0.4);
+  txt(ctx, 'Sanctification', DX + 24, DY + 438, 28, '#f2d27a', 'left', F_TITLE);
+  pips(DX + 220, DY + 440, lv, 3, 10);
+  if (A.flash > 0) { ctx.save(); ctx.globalCompositeOperation = 'lighter'; glow(ctx, DX + 250, DY + 440, 120 * A.flash, 'rgba(255,220,120,0.8)'); ctx.restore(); }
+  const perkTxt = A.tab === 'ranged' ? W.perk : MELEE_PERK;
+  if (lv < 3) { txt(ctx, `Next: ${upText(lv, A.tab === 'melee')}`, DX + 24, DY + 474, 18, '#e6d6b6', 'left'); }
+  else txt(ctx, 'Fully sanctified', DX + 24, DY + 474, 18, '#ffd36a', 'left');
+  ctx.font = `15px ${F_HUD}`; wrapText(ctx, 'RELIC PERK (III): ' + perkTxt, DW - 250).slice(0, 2).forEach((l, q) => txt(ctx, l, DX + 24, DY + 500 + q * 18, 15, lv >= 3 ? '#ff9a3a' : '#8a7a6a', 'left'));
+  if (!lock && lv < 3) {
+    const ur = { x: DX + DW - 200, y: DY + 452, w: 176, h: 46, act: 'upg' }; uiRects.push(ur);
+    const can = (Save.d.tithes || 0) >= UP_COST[lv];
+    button(ur, '', false, can ? '#3a6a2a' : '#3a3430', 24);
+    txt(ctx, 'Upgrade', ur.x + 64, ur.y + ur.h / 2, 24, can ? '#fff2d0' : '#8a7a6a', 'center', F_TITLE); coin(ur.x + 124, ur.y + ur.h / 2, 9); txt(ctx, String(UP_COST[lv]), ur.x + 136, ur.y + ur.h / 2 + 1, 20, can ? '#ffd36a' : '#8a7a6a', 'left');
+    txt(ctx, 'U', ur.x + ur.w / 2, ur.y + ur.h + 12, 12, '#9a8f86');
+  }
+  const eq = { x: DX + 24, y: DY + 528, w: 250, h: 52, act: 'equip' }, back = { x: DX + DW - 200, y: DY + 528, w: 176, h: 52, act: 'back' };
+  uiRects.push(eq, back);
+  if (lock) txt(ctx, `Unlocks after level ${W.unlock}`, eq.x + eq.w / 2, eq.y + eq.h / 2, 22, '#9a8f86');
+  else if (Save.d[A.tab] === k) txt(ctx, '✔ Equipped', eq.x + eq.w / 2, eq.y + eq.h / 2, 30, '#ffd36a', 'center', F_TITLE);
+  else button(eq, 'Equip', false, '#b3261e', 32);
+  button(back, 'Back', false, '#3a2e28', 28);
+  txt(ctx, '← ↑ → ↓ browse   •   Q / E / TAB switch   •   ENTER equip   •   U upgrade   •   ESC back', 340, 710, 15, '#bfae8e');
+  cursor();
 }
