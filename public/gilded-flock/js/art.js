@@ -157,26 +157,6 @@ function drawWing(ctx, x, y, ang, seed) {
   line(ctx, [[-16, 0], [-44, -6]], 2, 'rgba(20,14,11,0.5)', 62);
   ctx.restore();
 }
-function drawBolter(ctx, muzzle) {
-  cel(ctx, [[8, -9], [40, -10], [45, -6], [45, 2], [27, 3], [25, 12], [17, 12], [16, 3], [6, 3]], C.gun, C.gunS, { seed: 31, j: 0.5, lw: 3 });
-  cel(ctx, [[45, -7], [58, -7], [58, 0], [45, 0]], C.steel, C.steelS, { seed: 32, j: 0.4, lw: 2.8 });
-  line(ctx, [[10, -9], [40, -9]], 2.4, colr(C.gold), 33, 0.3);
-  drawGooseSkull(ctx, 30, -2, 0.42);
-  circ(ctx, 9, 0, 5.6, C.armour, 3);
-  if (muzzle > 0) {
-    star(ctx, 64, -3, 22 * (muzzle / 0.06 + 0.4), 7, 6, ART.boil, '#ffe27a');
-    star(ctx, 64, -3, 11, 4, 6, ART.boil + 0.5, '#fff');
-  }
-}
-function drawChainsword(ctx, rev) {
-  cel(ctx, [[-7, -3.5], [8, -3.5], [8, 3.5], [-7, 3.5]], C.gun, C.gunS, { seed: 41, lw: 2.6, j: 0.3 });
-  cel(ctx, [[8, -8], [13, -8], [13, 8], [8, 8]], C.gold, C.goldS, { seed: 42, lw: 2.6, j: 0.3 });
-  cel(ctx, [[13, -5.5], [54, -5.5], [60, 0], [54, 5.5], [13, 5.5]], C.steel, C.steelS, { seed: 43, lw: 3, j: 0.4 });
-  ctx.beginPath();
-  const off = (rev * 60) % 5;
-  for (let i = 0; i < 9; i++) { const x = 14 + i * 5 + off; ctx.moveTo(x, -5.5); ctx.lineTo(x + 2.5, -9.5); ctx.lineTo(x + 5, -5.5); }
-  ctx.fillStyle = colr('#b8322a'); ctx.fill(); ctx.lineWidth = 1.6; ctx.strokeStyle = INK; ctx.stroke();
-}
 function drawGooseHead(ctx, hx, hy, open, angry = true) {
   cel(ctx, [[hx - 12, hy + 2], [hx - 10, hy - 7], [hx - 2, hy - 11], [hx + 8, hy - 10], [hx + 12, hy - 4], [hx + 11, hy + 5], [hx + 2, hy + 9], [hx - 8, hy + 8]], C.white, C.whiteS, { seed: 21, smooth: true, lw: 3.2 });
   if (open) {
@@ -431,7 +411,7 @@ function drawServo(ctx, e) {
 }
 
 // ---------- Mor'Krumb, the Leavened One ----------
-function drawBoss(ctx, b) {
+function drawKrumbBody(ctx, b) {
   ctx.save(); ctx.translate(b.x, b.y);
   const sq = 1 + Math.sin(b.t * 3) * 0.035;
   ctx.scale(sq, 2 - sq);
@@ -583,11 +563,15 @@ function drawGib(ctx, p) {
   ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.rot);
   const a = p.life < 0.5 ? p.life / 0.5 : 1; ctx.globalAlpha = a;
   switch (p.gib) {
-    case 'feather':
-      ctx.beginPath(); ctx.ellipse(0, 0, p.size * 1.6, p.size * 0.6, 0, 0, TAU);
-      ctx.fillStyle = p.col; ctx.fill(); ctx.lineWidth = 1.5; ctx.strokeStyle = INK; ctx.stroke();
-      ctx.beginPath(); ctx.moveTo(-p.size * 1.8, 0); ctx.lineTo(p.size * 1.4, 0); ctx.lineWidth = 1; ctx.stroke();
+    case 'feather': { // a soft, curved downy feather that drifts and fades
+      const L = p.size * 2.2, W = p.size * 0.7;
+      ctx.globalAlpha = a * 0.85;
+      ctx.beginPath(); ctx.moveTo(-L, 0); ctx.quadraticCurveTo(-L * 0.2, -W * 1.6, L, -W * 0.2); ctx.quadraticCurveTo(-L * 0.1, W * 1.2, -L, 0); ctx.closePath();
+      ctx.fillStyle = p.col; ctx.fill();
+      ctx.lineWidth = 1; ctx.strokeStyle = 'rgba(40,30,30,0.35)'; ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(-L * 1.2, W * 0.15); ctx.quadraticCurveTo(0, -W * 0.3, L * 0.95, -W * 0.2); ctx.lineWidth = 1; ctx.strokeStyle = 'rgba(120,100,90,0.6)'; ctx.stroke();
       break;
+    }
     case 'chunk': cel(ctx, ePts(0, 0, p.size, p.size * 0.8, 6), p.col, '#4a0a06', { seed: p.seed, lw: 2.2, j: 0.8, dx: -1, dy: -2 }); break;
     case 'swanhead':
       limb(ctx, [[-12, 4], [-4, 2], [0, 0]], 6, C.white, p.seed);
@@ -610,7 +594,7 @@ function drawGib(ctx, p) {
     case 'bone': cel(ctx, [[-8, -2], [8, -2], [8, 2], [-8, 2]], C.bone, C.boneS, { seed: p.seed, lw: 2, j: 0.3 }); break;
     case 'plate': cel(ctx, ePts(0, 0, p.size, p.size * 0.7, 6), C.armour, C.armourS, { seed: p.seed, lw: 2.4, j: 0.6 }); break;
     case 'wood': cel(ctx, [[-p.size, -3], [p.size, -4], [p.size, 3], [-p.size, 4]], C.wood, C.woodS, { seed: p.seed, lw: 2, j: 0.4 }); break;
-    case 'stone': cel(ctx, ePts(0, 0, p.size, p.size * 0.8, 5), '#6b5d4e', '#3e342b', { seed: p.seed, lw: 2, j: 0.6 }); break;
+    case 'stone': if (p.size < 5) { ctx.beginPath(); ctx.arc(0, 0, p.size * 0.8, 0, TAU); ctx.fillStyle = (World.theme && World.theme.stone && World.theme.stone[1]) || '#3e342b'; ctx.fill(); } else cel(ctx, ePts(0, 0, p.size, p.size * 0.8, 7), '#5a4e42', '#2e261f', { seed: p.seed, lw: 2, j: 0.4, hi: false }); break;
     case 'crumb': cel(ctx, ePts(0, 0, p.size, p.size * 0.8, 6), C.crust, C.crustS, { seed: p.seed, lw: 2.2, j: 0.8 }); break;
     case 'stake': cel(ctx, [[-22, -2.5], [12, -2.5], [20, 0], [12, 2.5], [-22, 2.5]], '#8a8f98', '#4a4f58', { seed: 330, lw: 2.2, j: 0.2 }); shp(ctx, [[-22, -2.5], [-28, -7], [-26, 0], [-28, 7], [-22, 2.5]], C.red, { lw: 1.6, j: 0.2 }); break;
     case 'shell': ctx.fillStyle = C.brass; ctx.fillRect(-3, -1.5, 6, 3); ctx.lineWidth = 1; ctx.strokeStyle = INK; ctx.strokeRect(-3, -1.5, 6, 3); break;
@@ -628,6 +612,7 @@ const BG_PAL = {
   bakery: { sky: ['#120814', '#2a1230', '#5a2a5a', '#9a5070', '#2a1426'], sun: 'rgba(230,110,255,0.3)', sun2: 'rgba(255,190,240,0.3)', sil: '#22122a', spire: '#2a1630', cath: '#1c0e20', near: '#140a16', glass: ['#6a1a7a', '#a54a9a', '#3a2a6a', '#c46a4a', '#5a1a4a'], rose: 'rgba(240,170,255,0.8)', banner: '#3a0a3a', smog: 'rgba(60,20,60,', win: [230, 140, 255], statue: 'loaf' },
   sewer: { sky: ['#040806', '#0a1610', '#163024', '#24442e', '#0a140e'], sun: 'rgba(110,220,110,0.18)', sun2: 'rgba(170,255,170,0.15)', sil: '#0e1a12', spire: '#122018', cath: '#0c1610', near: '#08100a', glass: ['#1a4a2a', '#3a6a2a', '#1a3a3a', '#4a5a1a', '#1a2a1a'], rose: 'rgba(170,255,150,0.45)', banner: '#0e2a14', smog: 'rgba(20,50,30,', win: [140, 230, 120], statue: null, arches: true },
   spire: { sky: ['#03050c', '#0a1230', '#1e2c58', '#4a5c8e', '#121a30'], sun: 'rgba(190,215,255,0.25)', sun2: 'rgba(235,245,255,0.5)', sil: '#121a2c', spire: '#182036', cath: '#10142a', near: '#0a0c1a', glass: ['#1a3a6a', '#4a7aa0', '#2a2a5a', '#8aa0c0', '#1a2a4a'], rose: 'rgba(200,225,255,0.7)', banner: '#14244a', smog: 'rgba(30,40,70,', win: [170, 210, 255], statue: 'gander', moon: true, snow: true },
+  ossuary: { sky: ['#080504', '#1e140c', '#4a3220', '#8a6a44', '#24180e'], sun: 'rgba(255,200,140,0.3)', sun2: 'rgba(255,235,200,0.35)', sil: '#1e160e', spire: '#2a1e14', cath: '#1c140c', near: '#120c08', glass: ['#8a6a44', '#c4a070', '#6a2a1a', '#e8d0a0', '#4a3020'], rose: 'rgba(255,220,170,0.5)', banner: '#5a1a10', smog: 'rgba(80,50,30,', win: [255, 210, 150], statue: 'gander', moon: true },
   crypt: { sky: ['#030606', '#0a1614', '#18302a', '#2a4a40', '#0a1412'], sun: 'rgba(150,240,200,0.2)', sun2: 'rgba(220,255,240,0.35)', sil: '#0e1a18', spire: '#14221e', cath: '#0e1816', near: '#0a100e', glass: ['#1a4a40', '#3a7a6a', '#1a3a4a', '#6a8a7a', '#1a2a2a'], rose: 'rgba(200,255,230,0.5)', banner: '#122a24', smog: 'rgba(30,60,50,', win: [160, 240, 210], statue: 'gander', moon: true },
   library: { sky: ['#120604', '#3a1406', '#7a2a0a', '#c4501a', '#3a1608'], sun: 'rgba(255,120,40,0.4)', sun2: 'rgba(255,200,120,0.4)', sil: '#2a1008', spire: '#2a140c', cath: '#1e0e08', near: '#140a06', glass: ['#c4501a', '#9a2a0a', '#e08a2a', '#6a1a08', '#c4a03a'], rose: 'rgba(255,170,80,0.8)', banner: '#4a1a08', smog: 'rgba(90,40,15,', win: [255, 150, 60], statue: 'gander', chimneys: true },
   sanctum: { sky: ['#06020a', '#1a0624', '#3a0a40', '#6a1a4a', '#1a0420'], sun: 'rgba(220,60,160,0.32)', sun2: 'rgba(255,150,220,0.3)', sil: '#14061a', spire: '#1c0a22', cath: '#14061a', near: '#0c0410', glass: ['#6a0a4a', '#a51a5a', '#3a0a6a', '#c43a6a', '#4a0a2a'], rose: 'rgba(255,110,190,0.7)', banner: '#2a0420', smog: 'rgba(50,10,50,', win: [255, 90, 180], statue: 'swan' },

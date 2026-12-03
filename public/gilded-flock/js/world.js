@@ -7,6 +7,7 @@ const THEMES = {
   bakery: { tint: '#ecd0e6', overlay: 'rgba(70,15,90,0.18)', stone: ['#5e4a44', '#46362f', '#322620', '#231a16'], ledge: '#9a7a5a', ledgeHi: '#c49a6a', moss: '#7a3a8a', drip: '#c45ad0', weather: 'spores', liquid: ['#4a1a5a', '#7a2a8a', '#e07aff', 'rgba(200,80,255,0.25)'] },
   sewer: { tint: '#cfe0bc', overlay: 'rgba(15,55,35,0.22)', stone: ['#4a5246', '#363d33', '#272c25', '#1b1f1a'], ledge: '#68735e', ledgeHi: '#86917a', moss: '#5a8a2a', drip: '#6aa03a', weather: 'drips', liquid: ['#3f6a16', '#5c9a22', '#a6e850', 'rgba(120,220,40,0.25)'] },
   spire: { tint: '#c4d0ec', overlay: 'rgba(15,30,80,0.24)', stone: ['#555a68', '#3f434f', '#2e313a', '#20222a'], ledge: '#cfd8e8', ledgeHi: '#f4f8ff', moss: '#e8eef8', drip: '#9ab0d0', weather: 'snow', liquid: ['#2a4a6a', '#4a7aa0', '#bfe4ff', 'rgba(120,200,255,0.22)'] },
+  ossuary: { tint: '#e0d8c8', overlay: 'rgba(60,40,20,0.18)', stone: ['#8a8070', '#6a6254', '#4a443a', '#2e2a24'], ledge: '#d8ccb0', ledgeHi: '#f4ead0', moss: '#8a6a4a', drip: '#b0442a', weather: 'embers', liquid: ['#4a0a08', '#7a1a10', '#ff6a3a', 'rgba(255,90,40,0.25)'] },
   crypt: { tint: '#c8d4cc', overlay: 'rgba(20,50,50,0.22)', stone: ['#575a52', '#40433c', '#2e302b', '#1f211d'], ledge: '#9a9a88', ledgeHi: '#c8c6b0', moss: '#5a7a6a', drip: '#7aa090', weather: 'spores', liquid: ['#2a4a40', '#3a6a5a', '#9ae0c0', 'rgba(120,230,190,0.22)'] },
   library: { tint: '#f0c8a0', overlay: 'rgba(120,40,10,0.18)', stone: ['#5a4430', '#433224', '#30241a', '#211912'], ledge: '#8a6a44', ledgeHi: '#b08a5a', moss: '#3a2a18', drip: '#ff9a3a', weather: 'embers', liquid: ['#7a2a08', '#c4520e', '#ffb03a', 'rgba(255,120,30,0.3)'] },
   sanctum: { tint: '#d0b8dc', overlay: 'rgba(50,0,60,0.26)', stone: ['#48364e', '#35283a', '#261c2a', '#1a131d'], ledge: '#6a4a72', ledgeHi: '#9a6aa0', moss: '#8a1a3a', drip: '#c0302a', weather: 'ash', liquid: ['#4a0a2a', '#8a1a4a', '#ff5aa0', 'rgba(255,60,140,0.25)'] },
@@ -336,7 +337,64 @@ function L18() {
   b.shrine().bossRoom('godgander', true);
   return b.finish();
 }
-const ACTS = [{ name: 'Act I', title: 'The Hive-Shrine', from: 0 }, { name: 'Act II', title: 'The Underhive', from: 6 }, { name: 'Act III', title: 'The Spire of Heresy', from: 12 }];
+function L19() {
+  const b = new LB();
+  b.start().flat(8, ['zealot', 'zealot', 'bearer']).bridge(14, '~', ['gargoyle', 'crow', 'crow']).flat(8, ['brute', 'preacher']).shrine();
+  b.tower(['marksman'], ['bloater']).gauntlet(12, ['zealot', 'brute', 'swan', 'swan']).shrine();
+  b.arena('THE OSSUARY GATE', 'Walls of skulls, and the skulls are singing', [
+    [['zealot', 5], ['zealot', 21], ['bloater', 13], ['crow', 9], ['crow', 17]],
+    [['brute', 6], ['brute', 20], ['preacher', 13, 11], ['marksman', 8, 14], ['marksman', 18, 14]],
+    [['bearer', 13], ['zealot', 4], ['zealot', 22], ['gargoyle', 9, 14], ['gargoyle', 17, 14], ['bloater', 13]],
+  ], [null, 'bread', 'zeal']);
+  b.flat(4).exit();
+  return b.finish();
+}
+function L20() {
+  const b = new LB();
+  b.start().flat(7, ['bearer', 'brute', 'zealot']).bridge(16, '^', ['crow', 'gargoyle', 'crow']).snipers(12, ['marksman', 'marksman'], ['zealot', 'zealot', 'bloater']);
+  b.flat(8, ['preacher', 'brute', 'duck']).shrine().pit(8, '~').flat(6, ['gargoyle']).shrine();
+  b.bossRoom('skullhorn', false).flat(5, ['duck']).exit();
+  return b.finish();
+}
+function L21() {
+  const b = new LB();
+  b.start().flat(8, ['crow', 'crow', 'zealot']).tower(['crow', 'crow'], ['marksman']).bridge(14, '~', ['crow', 'gargoyle']);
+  b.flat(8, ['bearer', 'brute', 'crow']).shrine().gauntlet(12, ['zealot', 'zealot', 'crow', 'swan']).flat(5).shrine();
+  b.bossRoom('corvina', true);
+  return b.finish();
+}
+function L22() {
+  const b = new LB();
+  b.start().flat(8, ['preacher', 'zealot', 'zealot']).snipers(12, ['marksman', 'crow'], ['brute', 'bearer']).bridge(14, '~', ['gargoyle', 'gargoyle']);
+  b.flat(8, ['bloater', 'bloater', 'zealot']).shrine().tower(['marksman'], ['preacher']).pit(10, '^').shrine();
+  b.arena('THE WARP-CHOIR', 'A thousand voices, none of them sane', [
+    [['preacher', 7, 14], ['preacher', 19, 14], ['zealot', 5], ['zealot', 21], ['zealot', 13]],
+    [['bearer', 13], ['brute', 6], ['brute', 20], ['bloater', 10], ['bloater', 16]],
+    [['marksman', 13, 11], ['gargoyle', 5, 14], ['gargoyle', 21, 14], ['zealot', 8], ['zealot', 18], ['crow', 11], ['crow', 15]],
+  ], [null, 'bread', 'zeal']);
+  b.flat(4).exit();
+  return b.finish();
+}
+function L23() {
+  const b = new LB();
+  b.start().gauntlet(12, ['brute', 'brute', 'bearer', 'zealot']).flat(8, ['marksman', 'preacher']).shrine();
+  b.bridge(16, '^', ['gargoyle', 'crow', 'gargoyle']).flat(8, ['bloater', 'brute', 'zealot', 'zealot']).shrine();
+  b.bossRoom('engine', false).flat(5, ['duck', 'duck']).exit();
+  return b.finish();
+}
+function L24() {
+  const b = new LB();
+  b.start().flat(8, ['bearer', 'brute', 'brute', 'zealot']).bridge(14, '~', ['gargoyle', 'crow', 'crow']).snipers(12, ['marksman', 'marksman'], ['bearer', 'zealot', 'zealot']);
+  b.flat(4).shrine();
+  b.arena('THE GILDED ABYSS', 'The last of the faithful, the worst of the heresy', [
+    [['brute', 5], ['brute', 21], ['bearer', 13], ['zealot', 8], ['zealot', 18], ['crow', 13]],
+    [['preacher', 7, 14], ['preacher', 19, 14], ['bloater', 10], ['bloater', 16], ['gargoyle', 13], ['marksman', 13, 11]],
+    [['bearer', 9], ['bearer', 17], ['brute', 4], ['brute', 22], ['zealot', 7], ['zealot', 19], ['crow', 11], ['crow', 15]],
+  ], [null, 'bread', 'zeal']);
+  b.shrine().bossRoom('emperor', true);
+  return b.finish();
+}
+const ACTS = [{ name: 'Act I', title: 'The Hive-Shrine', from: 0 }, { name: 'Act II', title: 'The Underhive', from: 6 }, { name: 'Act III', title: 'The Spire of Heresy', from: 12 }, { name: 'Act IV', title: 'The Gilded Abyss', from: 18 }];
 const LEVELS = [
   { name: 'The Narthex', sub: 'Thy penance begins', theme: 'cathedral', build: L1, desc: 'Learn the rites, then cleanse the Chapel of Feathers.', foes: ['swan', 'pigeon', 'rat', 'servo'] },
   { name: 'The Manufactorum', sub: 'Where the furnaces sing', theme: 'forge', build: L2, desc: 'Shield-bearing Brutes and Bomb-Ducks guard the forge. The Cleaver Abbess waits within.', foes: ['brute', 'duck', 'swan', 'pigeon'], mini: 'Abbess Swanhilde' },
@@ -356,6 +414,12 @@ const LEVELS = [
   { name: 'The Ossuary Deep', sub: 'Bones all the way down', theme: 'crypt', build: L16, desc: 'The deepest crypt of the hive, choked with heretic dead.', foes: ['bloater', 'gargoyle', 'zealot', 'marksman'] },
   { name: 'Echo of the Heresiarch', sub: 'Prophets do not die easily', theme: 'sanctum', build: L17, desc: 'The Heresiarch\u2019s shade bars the road to the summit.', foes: ['preacher', 'bearer', 'gargoyle', 'brute'], mini: 'The Heresiarch\u2019s Echo' },
   { name: 'The Hollow Halo', sub: 'At the summit, a god of gold', theme: 'void', build: L18, desc: 'The heresy\u2019s final lie: a golden god with nothing inside. End it. End all of it.', foes: ['brute', 'preacher', 'marksman', 'gargoyle'], boss: 'The Hollow God-Gander' },
+  { name: 'The Ossuary Gate', sub: 'Beyond the halo, the bones of a heresy', theme: 'ossuary', build: L19, desc: 'The God-Gander was a lie. Beneath it lies the true heart of the heresy: the Gilded Abyss.', foes: ['zealot', 'bearer', 'gargoyle', 'marksman'] },
+  { name: 'Bridge of Bones', sub: 'Gorehorn had a brother', theme: 'ossuary', build: L20, desc: 'Cross the bone bridge. Skullhorn the Unbroken bars the way.', foes: ['bearer', 'brute', 'crow', 'marksman'], mini: 'Skullhorn the Unbroken' },
+  { name: 'The Rookery', sub: 'A cathedral of black wings', theme: 'throne', build: L21, desc: 'Every crow in the hive nests here, and their mother is a saint of murder.', foes: ['crow', 'zealot', 'gargoyle', 'bearer'], boss: 'Saint Corvina' },
+  { name: 'The Warp-Choir', sub: 'A thousand voices, none of them sane', theme: 'void', build: L22, desc: 'Silence the endless choir before the hymn unmakes the hive.', foes: ['preacher', 'bloater', 'marksman', 'gargoyle'] },
+  { name: 'The Engine Nave', sub: 'Where war is worshipped', theme: 'forge', build: L23, desc: 'A walking chapel of guns guards the road to the throne.', foes: ['brute', 'bearer', 'bloater', 'crow'], mini: 'The Cathedral Engine' },
+  { name: 'The Gilded Abyss', sub: 'The throne at the bottom of everything', theme: 'throne', build: L24, desc: 'The Swan-Emperor waits on his throne. Purge the heresy at its root.', foes: ['brute', 'bearer', 'preacher', 'marksman'], boss: 'The Swan-Emperor' },
 ];
 
 function buildLevel(i) {
@@ -528,7 +592,7 @@ function tileEdges(x, tx, ty) {
 // little props on top of exposed ground (baked into the chunk canvases)
 function drawDecor(x, X, Y, sd) {
   const k = World.themeKey, r = Math.abs(hash(sd + 91)), pickT = (arr) => arr[Math.floor(r * arr.length) % arr.length];
-  const kinds = { cathedral: ['skulls', 'candles', 'rubble', 'moss'], forge: ['gear', 'rubble', 'pipe', 'skulls'], bakery: ['crumbs', 'candles', 'rubble', 'skulls'], sewer: ['shrooms', 'bones', 'moss', 'rubble'], spire: ['snow', 'snow', 'rubble', 'skulls'], throne: ['feathers', 'candles', 'skulls', 'rubble'] }[k] || ['rubble'];
+  const kinds = { cathedral: ['skulls', 'candles', 'rubble', 'moss'], forge: ['gear', 'rubble', 'pipe', 'skulls'], bakery: ['crumbs', 'candles', 'rubble', 'skulls'], sewer: ['shrooms', 'bones', 'moss', 'rubble'], spire: ['snow', 'snow', 'rubble', 'skulls'], throne: ['feathers', 'candles', 'skulls', 'rubble'], ossuary: ['skulls', 'bones', 'candles', 'skulls'] }[k] || ['rubble'];
   const kind = pickT(kinds);
   switch (kind) {
     case 'skulls': drawGooseSkull(x, X, Y - 7, 0.75, C.bone, C.boneS); if (r > 0.5) drawGooseSkull(x, X + 14, Y - 6, 0.6, C.bone, C.boneS); break;
