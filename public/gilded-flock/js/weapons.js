@@ -17,6 +17,8 @@ const RANGED = {
   storm: { name: 'Storm Bolter', desc: 'Twin-linked bolters roaring in two-round bursts. The Crusade\u2019s workhorse.', unlock: 6, stats: [4, 4, 3], perk: 'Three-round bursts.' },
   inferno: { name: 'Inferno Pistol', short: 'Inferno', desc: 'A compact melta-pistol. A short, searing blast that cooks whatever it touches.', unlock: 20, stats: [6, 4, 1], perk: 'The blast reaches twice as far.' },
   exitus: { name: 'Exitus Rifle', short: 'Exitus', desc: 'A bolt-action assassin\u2019s rifle with a laser sight. One slow, hitscan round tears through every heretic in the line.', unlock: 23, stats: [7, 1, 6], perk: 'Rounds deal triple damage to champions and bosses.' },
+  grav: { name: 'Grav-Gun', short: 'Grav', desc: 'Fires a gravitic singularity that drags heretics into a knot, then crushes them flat.', unlock: 17, stats: [5, 2, 2], perk: 'The singularity is far larger and crushes twice.' },
+  volkite: { name: 'Volkite Caliver', short: 'Volkite', desc: 'A relic deflagration-beam. Any heretic it slays bursts into flame and ignites the heretics around it.', unlock: 21, stats: [4, 3, 3], perk: 'Deflagrations chain without limit and burn hotter.' },
   melta: { name: 'Meltagun', desc: 'A short, shrieking heat-ray. Turns armour, shields and heretics to slag at close range.', unlock: 13, stats: [6, 2, 2], perk: 'The ray reaches twice as far.' },
 };
 const UP_COST = [120, 240, 400];
@@ -46,6 +48,7 @@ const MELEE_RELIC = {
   eviscerator: { name: 'Execution Protocol', text: 'The roaring finisher instantly slays any heretic below half health.', onHit: (p, e, s, fin) => { if (fin && !e.dead && e.hp < e.maxHp * 0.5) { e.hurt(999, p.face * 400, -400, 'heavy'); G.text(e.cx, e.y - 20, 'EXECUTED!', '#ff5a3a', 24); } } },
   powersword: { name: 'Blade of the Primarch', text: 'The lunging thrust hurls a blade of blue power-light.', onFinish: (p) => G.shots.push(new Shot('slashwave', p.cx + p.face * 30, p.y + p.h - 44, p.face > 0 ? 0 : Math.PI, { dmg: 8, speed: 1250, life: 0.5 })) },
   crozius: { name: 'Litany of Hate', text: 'The holy shockwave is wider and stuns every heretic it touches.', slam: 1.6, onSlam: (p, x, y) => { for (const e of G.enemies) if (!e.dead && Math.abs(e.cx - x) < 240 && Math.abs(e.cy - y) < 160) e.stunned && e.stunned(1.4); } },
+  chainfist: { name: 'Breach-Grinder', text: 'The grinding thrust shreds armour: every heretic it chews takes double damage for 3 seconds.', onHit: (p, e) => { e.sunderT = G.time + 3; } },
   chainaxe: { name: 'Gore Harvest', text: 'Every heretic it kills feeds your Zeal.', onHit: (p, e) => { if (e.dead) p.zeal = Math.min(100, (p.zeal || 0) + 8); } },
   glaive: { name: 'Twin Gale', text: 'The spinning finisher hurls blade-waves in both directions.', onFinish: (p) => { for (const d of [0, Math.PI]) G.shots.push(new Shot('slashwave', p.cx + Math.cos(d) * 30, p.y + p.h - 40, d, { dmg: 6 })); } },
 };
@@ -113,6 +116,14 @@ const MELEE = {
       { dur: 0.66, t0: 0.28, t1: 0.36, from: -1.2, wind: -2.6, to: 1.4, box: [-10, -110, 120, 116], dmg: 10, kx: 520, ky: -420, lunge: 80, hs: 0.12, shake: 14, heavy: true, slam: { r: 150, dmg: 9 } },
     ],
   },
+  chainfist: {
+    name: 'Chainfist', desc: 'A power fist with a roaring chainblade. Two hammering jabs, then a grinding thrust that chews through anything.', unlock: 19, rest: 0.5, reach: [6, 96], stats: [6, 2, 4],
+    steps: [
+      { dur: 0.3, t0: 0.08, t1: 0.16, from: 0.4, wind: 0.65, to: 0.05, ext: 20, box: [0, -78, 118, 54], dmg: 5, kx: 420, ky: -120, lunge: 280, hs: 0.06, shake: 6, thrust: true, heavy: true },
+      { dur: 0.3, t0: 0.08, t1: 0.16, from: 0.2, wind: -0.3, to: 0.1, ext: 20, box: [0, -84, 118, 60], dmg: 5, kx: 420, ky: -160, lunge: 280, hs: 0.06, shake: 6, thrust: true, heavy: true },
+      { dur: 0.7, t0: 0.12, t1: 0.56, from: 0.15, wind: 0.4, to: 0.0, ext: 30, box: [0, -80, 128, 56], dmg: 1.6, multi: 0.06, final: 7, kx: 700, ky: -300, lunge: 220, hs: 0.03, shake: 3, thrust: true, heavy: true },
+    ],
+  },
   powersword: {
     name: 'Power Sword', desc: 'A blade wreathed in a crackling power field. A swift cut, a backhand, then a lunging thrust.', unlock: 5, rest: -2.3, reach: [26, 92], stats: [4, 4, 4],
     steps: [
@@ -166,6 +177,14 @@ function meleePose(s, t) {
 }
 
 // ---------- player projectiles ----------
+function gravWellAt(s) { s.well = true; s.vx = s.vy = 0; s.life = s.big ? 0.95 : 0.75; s.crushes = s.big ? 2 : 1; s.wt = 0; Sfx.whirr(); Sfx.zap(0.3); }
+function gravCrush(s) {
+  const R = s.big ? 170 : 120;
+  for (const e of G.enemies) if (!e.dead && e.spawnT <= 0 && !e.intangible && dist(e.cx, e.cy, s.x, s.y) < R + e.w / 2) { e.hurt(s.crush, 0, 260, 'heavy'); e.stunned(0.8); }
+  if (G.boss && G.boss.alive() && G.boss.hitRect({ x: s.x - R, y: s.y - R, w: R * 2, h: R * 2 })) G.boss.hurt(s.crush * 0.8);
+  P({ kind: 'ring', x: s.x, y: s.y, life: 0.3, size: R, col: '#b8a0ff' }); P({ kind: 'light', x: s.x, y: s.y, life: 0.2, size: R * 2.4, col: 'rgba(150,120,255,0.8)' });
+  sparks(s.x, s.y, 18, '#d8c8ff', 500); dust(s.x, s.y, 8); G.addShake(8); Sfx.boom(0.7);
+}
 class Shot {
   constructor(kind, x, y, a, o = {}) {
     const base = {
@@ -181,13 +200,39 @@ class Shot {
       stake: { speed: 1850, dmg: 6, life: 0.7, r: 7, pierce: true, maxHits: 4 },
       plasma: { speed: 900, dmg: 5, life: 1.0, r: 13 },
       toll: { speed: 760, dmg: 2.5, life: 0.5, r: 34, pierce: true },
+      grav: { speed: 620, dmg: 0, life: 0.75, r: 12, pierce: true },
         }[kind];
     Object.assign(this, base, o);
     this.kind = kind; this.x = x; this.y = y; this.a = a;
     this.vx = Math.cos(a) * this.speed; this.vy = Math.sin(a) * this.speed;
     this.dead = false; this.hit = new Set(); this.t = 0; this.size = 6;
   }
+  gravUpdate(dt) {
+    this.t += dt; this.life -= dt;
+    if (!this.well) {
+      for (let i = 0; i < 3; i++) {
+        this.x += this.vx * dt / 3; this.y += this.vy * dt / 3;
+        if (solidPx(this.x, this.y)) { this.x -= this.vx * dt / 3; this.y -= this.vy * dt / 3; gravWellAt(this); return; }
+        for (const e of G.enemies) if (!e.dead && e.spawnT <= 0 && !e.intangible && ptInRect(this.x, this.y, e, 10)) { gravWellAt(this); return; }
+        if (G.boss && G.boss.alive() && G.boss.hit(this.x, this.y)) { gravWellAt(this); return; }
+      }
+      if (this.life <= 0) gravWellAt(this);
+      return;
+    }
+    this.wt += dt; const R = this.big ? 300 : 220;
+    for (const e of G.enemies) {
+      if (e.dead || e.spawnT > 0 || e.intangible || e.cage) continue;
+      const dx = this.x - e.cx, dy = this.y - e.cy, d = Math.hypot(dx, dy);
+      if (d > R || d < 4) continue;
+      const pull = 900 * (1 - d / R) + 180; e.knockT = Math.max(e.knockT, 0.12);
+      e.vx = approach(e.vx, (dx / d) * pull, 4000 * dt); if (!e.grav || Math.abs(dy) > 30) { e.vy = approach(e.vy, (dy / d) * pull, 4000 * dt); e.onGround = false; }
+    }
+    if (Math.random() < 0.9) { const a = Math.random() * TAU, r = R * (0.5 + Math.random() * 0.5); P({ kind: 'spark', x: this.x + Math.cos(a) * r, y: this.y + Math.sin(a) * r, vx: -Math.cos(a) * r * 2.4, vy: -Math.sin(a) * r * 2.4, life: 0.35, size: 2.4, col: '#c8b8ff', add: true }); }
+    if (this.crushes > 1 && this.life < 0.45 && !this.mid) { this.mid = true; gravCrush(this); }
+    if (this.life <= 0) { gravCrush(this); this.dead = true; }
+  }
   update(dt) {
+    if (this.kind === 'grav') { this.gravUpdate(dt); return; }
     this.life -= dt; this.t += dt;
     if (this.life <= 0) { if (this.kind === 'rocket') this.pop(); this.dead = true; return; }
     if (this.kind === 'micro') {
@@ -246,7 +291,7 @@ class Shot {
   }
   check() {
     for (const e of G.enemies) {
-      if (e.dead || e.spawnT > 0 || this.hit.has(e.id) || !ptInRect(this.x, this.y, e, this.r)) continue;
+      if (e.dead || e.spawnT > 0 || e.intangible || this.hit.has(e.id) || !ptInRect(this.x, this.y, e, this.r)) continue;
       if (e.blocks && e.blocks(this)) { sparks(this.x, this.y, 8, '#fff', 300); Sfx.clank(); this.dead = true; return true; }
       e.hurt(this.dmg * (this.exitus && e.elite ? 3 : 1), this.kind === 'flame' ? 0 : sgn(this.vx) * (this.kind === 'pellet' ? 260 : this.kind === 'toll' ? 700 : 200), this.kind === 'flame' ? 0 : this.kind === 'toll' ? -320 : -110, this.kind);
       if (this.kind !== 'flame') G.fx.push({ type: 'hit', x: this.x, y: this.y, t: 0, max: 0.12 });
@@ -334,6 +379,32 @@ function fireSnipe(p, a, dmg, perk) { // Exitus: a hypersonic round that pierces
   for (let d = 30; d < L; d += 46) smoke(x0 + Math.cos(a) * d, y0 + Math.sin(a) * d, 1, 7, 'rgba(200,190,175,');
   if (hits.length >= 2) G.addShake(4 + hits.length);
   return hits.length;
+}
+function deflagrate(x, y, dmg, depth, perk) { // a volkite kill bursts and ignites the heretics around it
+  fire(x, y, 14, 22, 20); P({ kind: 'light', x, y, life: 0.16, size: 200, col: 'rgba(255,120,40,0.8)' }); P({ kind: 'ring', x, y, life: 0.22, size: 70, col: '#ffb060' }); Sfx.pop(); G.addShake(2);
+  setTimeout(() => {
+    if (G.player && G.player.dead) return;
+    for (const e of G.enemies) if (!e.dead && e.spawnT <= 0 && !e.intangible && dist(e.cx, e.cy, x, y) < 95 + e.w / 2) {
+      e.hurt(dmg, sgn(e.cx - x) * 260, -200, 'boom'); e.burn = Math.max(e.burn || 0, perk ? 2.5 : 1.4);
+      if (e.dead && (perk || depth < 3)) deflagrate(e.cx, e.cy, dmg, depth + 1, perk);
+    }
+  }, 70);
+}
+function fireVolkite(p, a, dmg, perk) {
+  const sh = p.shoulder();
+  let x = sh.x + Math.cos(a) * 92, y = sh.y + Math.sin(a) * 92;
+  const x0 = x, y0 = y, hit = new Set(); let n = 0;
+  for (let d = 0; d < 820 && n < 3; d += 8) {
+    x += Math.cos(a) * 8; y += Math.sin(a) * 8;
+    if (solidPx(x, y)) { const c = tilePx(x, y); if (c === 'C' || c === 'B') { const pr = World.props.get(Math.floor(x / TS) + ',' + Math.floor(y / TS)); if (pr) damageProp(pr, 4); } sparks(x, y, 10, '#ffb060', 380); break; }
+    for (const e of G.enemies) if (!e.dead && e.spawnT <= 0 && !e.intangible && !hit.has(e.id) && ptInRect(x, y, e, 6)) {
+      hit.add(e.id); n++; e.hurt(dmg, Math.cos(a) * 300, -140, 'beam'); sparks(x, y, 8, '#ffd080', 300);
+      if (e.dead) deflagrate(e.cx, e.cy, dmg * 0.8, 0, perk);
+    }
+    if (G.boss && G.boss.alive() && !hit.has('boss') && G.boss.hit(x, y)) { hit.add('boss'); n = 3; G.boss.hurt(dmg); sparks(x, y, 12, '#ffd080'); }
+  }
+  G.fx.push({ type: 'beam', x0, y0, x1: x, y1: y, w: 9, t: 0, max: 0.18, col: '#ff7a2a', glow: '255,120,40' });
+  P({ kind: 'light', x: x0, y: y0, life: 0.12, size: 160, col: 'rgba(255,130,50,0.8)' });
 }
 function fireBeam(p, a, power) {
   const sh = p.shoulder(), dmg = 3 + 12 * power;

@@ -11,7 +11,7 @@ function gfill(ctx, pts, stops, x0, y0, x1, y1, o = {}) {
   if (o.rim && !ART.flash) { ctx.save(); ctx.clip(); ctx.translate(o.rdx || 3, o.rdy || 3); pathPts(ctx, pts, o.seed || 1, o.j === undefined ? 0.7 : o.j, !!o.smooth); ctx.lineWidth = o.rw || 5; ctx.strokeStyle = o.rim; ctx.stroke(); ctx.restore(); pathPts(ctx, pts, o.seed || 1, o.j === undefined ? 0.7 : o.j, !!o.smooth); }
   if (o.lw !== 0) { ctx.lineWidth = o.lw || 3.5; ctx.strokeStyle = INK; ctx.lineJoin = 'round'; ctx.stroke(); }
 }
-function bossShadow(ctx, x, y, w, a = 0.45) { ctx.save(); ctx.fillStyle = `rgba(0,0,0,${a})`; ctx.beginPath(); ctx.ellipse(x, y, w, w * 0.16, 0, 0, TAU); ctx.fill(); ctx.restore(); }
+function bossShadow(ctx, x, y, w, a = 0.45) { if (typeof BFX !== 'undefined' && BFX.sink) { bfxCapture('shadow', x, y, w, null, a); return; } ctx.save(); ctx.fillStyle = `rgba(0,0,0,${a})`; ctx.beginPath(); ctx.ellipse(x, y, w, w * 0.16, 0, 0, TAU); ctx.fill(); ctx.restore(); }
 function aura(ctx, x, y, r, col, a = 1) { if (ART.flash) return; ctx.save(); ctx.globalCompositeOperation = 'lighter'; glow(ctx, x, y, r, col, a); ctx.restore(); }
 function eyeGlow(ctx, x, y, r, col = '#ff3a1a', core = '#fff2c0') {
   if (!ART.flash) { ctx.save(); ctx.globalCompositeOperation = 'lighter'; glow(ctx, x, y, r * 4, col, 0.9); ctx.restore(); }

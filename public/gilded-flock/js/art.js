@@ -90,6 +90,7 @@ function ePts(cx, cy, rx, ry, n = 10, rot = 0) {
 // rect as two triangles and occasionally drop one, leaving stray right-angled "triangle" shards.
 function glow(ctx, x, y, r, c, a = 1) {
   if (!(r > 2) || !(a > 0.01) || !isFinite(x) || !isFinite(y)) return;
+  if (typeof BFX !== 'undefined' && BFX.sink) { bfxCapture('glow', x, y, r, c, a * ctx.globalAlpha); return; }
   const g = ctx.createRadialGradient(x, y, 0, x, y, r);
   g.addColorStop(0, c); g.addColorStop(1, 'rgba(0,0,0,0)');
   ctx.globalAlpha = Math.min(1, a); ctx.fillStyle = g;

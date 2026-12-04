@@ -166,7 +166,7 @@ function updatePlay(dt) {
   if (B && B.state === 'idle' && !p.dead && p.cx > B.trigger * TS) {
     B.state = 'active'; setGates(B.gates, true); Sfx.gate(); G.addShake(8);
     G.camLock = { x0: B.x0 * TS, x1: (B.x1 + 1) * TS };
-    G.boss = new BOSS_TYPES[B.type](B); Music.boss = true;
+    G.boss = new BOSS_TYPES[B.type](B); scaleBossBox(G.boss); Music.boss = true;
     G.cine = { t: 0, max: 4.2, b: G.boss, key: B.type }; Sfx.roar(); Sfx.sting();
   }
   for (const tr of G.traps) tr.update(dt);
@@ -316,8 +316,33 @@ function visRange() {
   const cx = G.cam.x, cy = G.cam.y;
   return { tx0: Math.max(0, Math.floor(cx / TS) - 1), tx1: Math.min(World.W - 1, Math.floor((cx + VW) / TS) + 1), ty0: Math.max(0, Math.floor(cy / TS) - 1), ty1: Math.min(World.H - 1, Math.floor((cy + VH) / TS) + 1) };
 }
-const ENEMY_DRAW = { cage: drawCage, swan: drawSwan, pigeon: drawPigeon, rat: drawRat, servo: drawServo, brute: drawBrute, crow: drawCrow, duck: drawDuck, preacher: drawPreacher, zealot: drawZealot, bloater: drawBloater, marksman: drawMarksman, gargoyle: drawGargoyle, bearer: drawBearer };
+const ENEMY_DRAW = { cage: drawCage, swan: drawSwan, pigeon: drawPigeon, rat: drawRat, servo: drawServo, brute: drawBrute, crow: drawCrow, duck: drawDuck, preacher: drawPreacher, zealot: drawZealot, bomber: drawBomber, flagellant: drawFlagellant, banshee: drawBanshee, marksman: drawMarksman, gargoyle: drawGargoyle, bearer: drawBearer };
+// Bosses are drawn (and hit) larger than their movement bodies, scaled about their feet,
+// or about their centre for the fliers, so they tower over the goose.
+function bossScale(b) {
+  if (b instanceof Krumb || b instanceof Organ || b instanceof GodGander) return null;
+  if (b instanceof BlackSwan || b instanceof Corvina) return { s: 1.35, ax: b.x, ay: b.y - 120 };
+  const s = b instanceof Abbess ? 1.75 : b instanceof Warlord ? 1.7 : b instanceof SwanEmperor ? 1.45 : b instanceof Walker ? 1.3 : b instanceof Heron ? 1.35 : 1;
+  return { s, ax: b.x + b.w / 2, ay: b.y + b.h };
+}
+function scaleBossBox(b) { // wrap box() so hitboxes grow with the art
+  if (b.subs) { for (const s of b.subs) scaleBossBox(s); return; }
+  if (b._boxWrapped || !bossScale(b)) return;
+  const ob = b.box.bind(b); b._boxWrapped = true;
+  b.box = () => { const r = ob(), k = bossScale(b); if (!k) return r; const s = 1 + (k.s - 1) * 0.6; return { x: k.ax + (r.x - k.ax) * s, y: k.ay + (r.y - k.ay) * s, w: r.w * s, h: r.h * s }; };
+}
 function drawBossAny(b) {
+  if (b.subs) { for (const s of b.subs) if (!s.dead) drawBossScaled(s, () => drawAbbess(ctx, s)); return; }
+  drawBossScaled(b, () => drawBossRaw(b));
+}
+function drawBossScaled(b, fn) {
+  const k = bossScale(b);
+  renderBossFX(b, () => {
+    if (!k || k.s === 1) { fn(); return; }
+    ctx.save(); ctx.translate(k.ax, k.ay); ctx.scale(k.s, k.s); ctx.translate(-k.ax, -k.ay); fn(); ctx.restore();
+  });
+}
+function drawBossRaw(b) {
   if (b instanceof Krumb) drawBoss(ctx, b);
   else if (b instanceof Abbess) drawAbbess(ctx, b);
   else if (b instanceof Walker) drawWalker(ctx, b);
@@ -367,18 +392,13 @@ function drawWorld() {
     ctx.save();
     const fx = e.cx, fy = e.y + e.h, vs = e.elite ? 1.0 : 1.12; // champions already have a bigger body
     if (e.onGround && e.type !== 'crow') { ctx.fillStyle = 'rgba(0,0,0,0.35)'; ctx.beginPath(); ctx.ellipse(fx, fy - 1, e.w * 0.7 + 6, 5, 0, 0, TAU); ctx.fill(); }
-    if (e.elite) { ctx.save(); ctx.globalCompositeOperation = 'lighter'; glow(ctx, fx, e.cy, e.h * 1.1, 'rgba(255,190,80,0.35)'); ctx.restore(); }
+    if (e.marked) { ctx.save(); ctx.globalCompositeOperation = 'lighter'; glow(ctx, fx, e.cy, e.h * 1.1, 'rgba(255,60,40,0.3)'); ctx.restore(); }
     ctx.translate(fx, fy); ctx.scale(vs * (e.elite ? 1.2 : 1), vs * (e.elite ? 1.2 : 1)); if (e.flash > 0) ctx.scale(1.14, 0.9); ctx.translate(-fx, -fy);
     if (e.elite) { const sx = e.x, sy = e.y, sw = e.w, sh = e.h; e.w /= 1.2; e.h /= 1.2; e.x = fx - e.w / 2; e.y = fy - e.h; ART.remap = e.remap; ENEMY_DRAW[e.type](ctx, e); e.x = sx; e.y = sy; e.w = sw; e.h = sh; }
     else { ART.remap = e.remap; ENEMY_DRAW[e.type](ctx, e); }
     ART.remap = null;
     ctx.restore();
-    if (e.elite && !e.dead) { // champion's crown of gold spikes
-      const hx = e.cx, hy = e.y - 14 + Math.sin(t * 3 + e.id) * 2;
-      for (let i = 0; i < 5; i++) shp(ctx, [[hx - 12 + i * 6 - 2.5, hy], [hx - 12 + i * 6 + 2.5, hy], [hx - 12 + i * 6, hy - (i === 2 ? 14 : 8)]], C.gold, { seed: 2100 + i, lw: 1.8, j: 0.1 });
-      line(ctx, [[hx - 15, hy], [hx + 15, hy]], 3, C.gold, 2105, 0.1);
-    }
-    if (e.wardT > 0 && e.type !== 'preacher') { ctx.save(); ctx.globalAlpha = 0.35 + Math.sin(t * 8) * 0.1; ctx.beginPath(); ctx.ellipse(e.cx, e.cy, e.w * 0.9 + 6, e.h * 0.6 + 6, 0, 0, TAU); ctx.lineWidth = 3; ctx.strokeStyle = '#c070ff'; ctx.stroke(); ctx.restore(); }
+    if (e.wardT > 0 && e.type !== 'preacher') drawWard(e, t);
     if (e.burn > 0) { ctx.save(); ctx.globalAlpha = 0.25; ctx.fillStyle = '#ff6a1a'; ctx.fillRect(e.x, e.y, e.w, e.h); ctx.restore(); }
     if (e.bark && e.barkT > 0) drawBark(e);
   }
@@ -505,6 +525,7 @@ function groundBelow(x) {
 function drawEShot(s, t) {
   const mine = s.owner === 'p';
   switch (s.kind) {
+    case 'flask': drawFlask(s, t); break;
     case 'bullet': circ(ctx, s.x, s.y, 6, mine ? '#9fe6ff' : '#ff9a3a', 2.6); circ(ctx, s.x - 1.5, s.y - 1.5, 2, '#fff', 0); break;
     case 'crumb':
       ctx.save(); ctx.translate(s.x, s.y); ctx.rotate(s.t * 8);
@@ -576,7 +597,7 @@ function drawEShot(s, t) {
       }
       break;
     case 'ring': {
-      const k = s.life / 2.4;
+      const k = s.life / (s.life0 || 2.4);
       ctx.beginPath(); ctx.arc(s.x, s.y, s.rad, 0, TAU); ctx.lineWidth = 26; ctx.strokeStyle = `rgba(30,10,40,${0.5 * k})`; ctx.stroke();
       ctx.lineWidth = 10; ctx.strokeStyle = `rgba(200,90,255,${0.9 * k})`; ctx.stroke();
       ctx.lineWidth = 3; ctx.strokeStyle = `rgba(255,255,255,${k})`; ctx.stroke();
@@ -653,9 +674,9 @@ function drawFx(t) {
       ctx.save(); ctx.lineCap = 'round';
       ctx.beginPath(); ctx.moveTo(f.x0, f.y0); ctx.lineTo(f.x1, f.y1);
       ctx.lineWidth = w + 8; ctx.strokeStyle = INK; ctx.stroke();
-      ctx.lineWidth = w; ctx.strokeStyle = '#7ac8ff'; ctx.stroke();
+      ctx.lineWidth = w; ctx.strokeStyle = f.col || '#7ac8ff'; ctx.stroke();
       ctx.lineWidth = w * 0.4; ctx.strokeStyle = '#ffffff'; ctx.stroke();
-      ctx.globalCompositeOperation = 'lighter'; ctx.lineWidth = w * 3; ctx.strokeStyle = `rgba(120,200,255,${0.3 * (1 - k)})`; ctx.stroke();
+      ctx.globalCompositeOperation = 'lighter'; ctx.lineWidth = w * 3; ctx.strokeStyle = `rgba(${f.glow || '120,200,255'},${0.3 * (1 - k)})`; ctx.stroke();
       ctx.restore();
     } else if (f.type === 'lightning') {
       ctx.save(); ctx.lineJoin = 'round';

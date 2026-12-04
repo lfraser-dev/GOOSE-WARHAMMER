@@ -221,7 +221,7 @@ class Player {
   }
   fire() {
     const rage = this.rage > 0, W = this.ranged, sh = this.shoulder();
-    const spec = { bolter: [0.135, 0.085], pistols: [0.085, 0.04], scatter: [0.55, 0.2], flamer: [0.035, 0.02], mortar: [0.7, 0.26], arbalest: [0.62, 0.24], gatling: [lerp(0.13, 0.036, this.spin), 0.013], tesla: [0.24, 0.12], swarm: [0.6, 0.22], saw: [0.42, 0.16], melta: [0.7, 0.3], storm: [0.32, 0.12], inferno: [0.42, 0.2], exitus: [0.9, 0.3], plasma: [0.5, 0.3], organ: [0.095, 0.03], bell: [0.8, 0.22] }[W];
+    const spec = { bolter: [0.135, 0.085], pistols: [0.085, 0.04], scatter: [0.55, 0.2], flamer: [0.035, 0.02], mortar: [0.7, 0.26], arbalest: [0.62, 0.24], gatling: [lerp(0.13, 0.036, this.spin), 0.013], tesla: [0.24, 0.12], swarm: [0.6, 0.22], saw: [0.42, 0.16], melta: [0.7, 0.3], storm: [0.32, 0.12], inferno: [0.42, 0.2], exitus: [0.9, 0.3], grav: [0.85, 0.3], volkite: [0.42, 0.17], plasma: [0.5, 0.3], organ: [0.095, 0.03], bell: [0.8, 0.22] }[W];
     const up = upLevel(W), perk = up >= 3, um = 1 + 0.2 * Math.min(up, 2);
     this.shootCd = spec[0] * (rage ? 0.55 : 1) * (1 - 0.05 * Math.min(up, 2));
     if (!rage && !(perk && W === 'gatling' && this.spin > 0.9)) this.heat += spec[1] * (1 - 0.12 * Math.min(up, 2));
@@ -313,6 +313,15 @@ class Player {
       case 'inferno':
         fireMelta(this, a, 7 * dm, perk ? 420 : 210);
         this.vx -= Math.cos(a) * 90; this.muzzle = 0.1; this.recoil = 0.8; Sfx.flame(); Sfx.zap(0.5); G.addShake(4); G.kick(a, 10);
+        break;
+      case 'grav':
+        G.shots.push(new Shot('grav', mx, my, a, { crush: 9 * dm, big: perk }));
+        this.vx -= Math.cos(a) * 120; this.muzzle = 0.1; this.recoil = 1; Sfx.zap(0.6); Sfx.whirr(); G.addShake(4); G.kick(a, 12);
+        P({ kind: 'ring', x: mx, y: my, life: 0.2, size: 40, col: '#b8a0ff' });
+        break;
+      case 'volkite':
+        fireVolkite(this, a, 3.4 * dm, perk);
+        this.vx -= Math.cos(a) * 50; this.muzzle = 0.08; this.recoil = 0.6; Sfx.zap(0.4); Sfx.flame(); G.addShake(2.5); G.kick(a, 6);
         break;
       case 'exitus':
         fireSnipe(this, a, 9 * dm, perk);
@@ -483,7 +492,7 @@ class EShot {
     Object.assign(this, { kind, x, y, vx: Math.cos(a) * speed, vy: Math.sin(a) * speed, speed, life: 4, dead: false, owner: 'e', dmg: 1, r: 6, t: 0, reflectable: true, grav: 0, hp: 0, shootable: false });
     const k = {
       crumb: { r: 11, grav: 260 }, orb: { r: 15, hp: 2, shootable: true, life: 6.5, turn: 1.8 }, missile: { r: 11, hp: 1, shootable: true, life: 5, turn: 2.6 },
-      wave: { reflectable: false, r: 0 }, rock: { reflectable: false, r: 20, warn: 0.75, life: 5 }, bomb: { r: 10, grav: 900, life: 4 },
+      wave: { reflectable: false, r: 0 }, rock: { reflectable: false, r: 20, warn: 0.75, life: 5 }, bomb: { r: 10, grav: 900, life: 4 }, flask: { r: 9, grav: 900, life: 4 },
       cleaver: { r: 17, life: 3.2 }, hex: { r: 9, hp: 1, shootable: true, life: 4.5, turn: 1.3 }, shell: { r: 11, grav: 850, life: 4 }, feather: { r: 9, life: 3.5 }, ring: { reflectable: false, r: 0, life: 2.4, rad: 20 }, flamepatch: { reflectable: false, r: 0, life: 1.6 }, gas: { reflectable: false, r: 0, life: 3.2 }, bile: { r: 10, grav: 900, life: 3 }, pillar: { reflectable: false, r: 0, life: 2.4, warn: 0.95 },
     }[kind];
     Object.assign(this, k || {}, o);
@@ -511,8 +520,17 @@ class EShot {
       if (G.boss && G.boss.alive() && G.boss.hitRect({ x: this.x - r, y: this.y - r, w: r * 2, h: r * 2 })) G.boss.hurt(ed);
     } else if (!p.dead && dist(p.cx, p.cy, this.x, this.y) < r) p.hurt(pd, this.x);
   }
+  shatter() { // Grenadier's fire-flask
+    this.dead = true; fire(this.x, this.y, 14, 18, 18); sparks(this.x, this.y, 8, '#ffb040'); Sfx.pop(); Sfx.flame();
+    for (let k = 0; k < 6; k++) gib(this.x, this.y, 'stone', { col: '#e8c8a0', size: rand(2, 4), life: 0.8 });
+    if (this.owner === 'p') { for (const e of G.enemies) if (!e.dead && e.spawnT <= 0 && dist(e.cx, e.cy, this.x, this.y) < 70) { e.hurt(4, 0, -200, 'boom'); e.burn = Math.max(e.burn || 0, 2); } return; }
+    let gy = this.y; for (let k = 0; k < 4 && !solidPx(this.x, gy + 4); k++) gy += 8;
+    for (const dx of [-30, 0, 30]) if (solidPx(this.x + dx, gy + 6) && !solidPx(this.x + dx, gy - 6)) G.eshots.push(new EShot('flamepatch', this.x + dx, gy, 0, 0, { life: 2.6 }));
+    const p = G.player; if (!p.dead && dist(p.cx, p.cy, this.x, this.y) < 50) p.hurt(1, this.x);
+  }
   update(dt) {
     this.t += dt; this.life -= dt;
+    if (this.kind === 'flask' && this.life <= 0) { this.shatter(); return; }
     if (this.life <= 0) { if (this.kind === 'bomb' || this.kind === 'shell') this.boom(70, 1, 6); this.dead = true; return; }
     const p = G.player;
     if (this.turn && this.owner !== 'p' && !p.dead) {
@@ -566,6 +584,7 @@ class EShot {
       if (isSolidT(c) || ((this.kind === 'rock' || this.kind === 'bomb' || this.kind === 'shell') && c === '=' && this.vy > 0)) {
         if (this.kind === 'cleaver' && this.owner !== 'p') { this.t = Math.max(this.t, 0.6); this.x -= (this.vx * dt) / 3; this.y -= (this.vy * dt) / 3; sparks(this.x, this.y, 4, '#fff', 200); Sfx.clank(); break; }
         if (this.kind === 'bomb' || this.kind === 'shell') { this.boom(this.kind === 'shell' ? 85 : 70, 1, 6); return; }
+        if (this.kind === 'flask') { this.y -= (this.vy * dt) / 3; this.shatter(); return; }
         if (this.kind === 'bile') { this.dead = true; G.eshots.push(new EShot('gas', this.x, this.y - 30, 0, 0, { life: 2.2 })); Sfx.squelch(); return; }
         this.dead = true; sparks(this.x, this.y, 5, '#ffb060', 200);
         if (this.kind === 'rock') { for (let k = 0; k < 6; k++) gib(this.x, this.y - 6, this.style === 'dark' ? 'stone' : 'crumb', { size: rand(4, 8), life: 1.2 }); G.addShake(4); Sfx.pop(); dust(this.x, this.y, 5); }
@@ -575,11 +594,13 @@ class EShot {
       if (this.owner === 'p') {
         for (const e of G.enemies) if (!e.dead && e.spawnT <= 0 && ptInRect(this.x, this.y, e, this.r)) {
           if (this.kind === 'bomb' || this.kind === 'shell') { this.boom(80, 0, 8); return; }
+          if (this.kind === 'flask') { this.shatter(); return; }
           e.hurt(this.dmg, sgn(this.vx) * 300, -160, 'reflect'); this.dead = true; sparks(this.x, this.y, 8, '#9fe6ff'); return;
         }
         if (G.boss && G.boss.alive() && G.boss.hit(this.x, this.y)) { if (this.kind === 'bomb' || this.kind === 'shell') { this.boom(80, 0, 10); return; } G.boss.hurt(this.dmg + 2); this.dead = true; sparks(this.x, this.y, 10, '#9fe6ff'); return; }
       } else if (!p.dead && ptInRect(this.x, this.y, p, this.r - 2)) {
         if (this.kind === 'bomb' || this.kind === 'shell') { if (p.dashT <= 0 && p.iframes <= 0) { this.boom(70, 1, 0); return; } continue; }
+        if (this.kind === 'flask') { if (p.dashT <= 0) { this.shatter(); return; } continue; }
         const was = p.iframes;
         p.hurt(this.dmg, this.x - this.vx);
         if (was <= 0 && p.dashT <= 0 && this.kind !== 'cleaver') { this.dead = true; return; }
@@ -599,7 +620,8 @@ class Enemy {
   get cy() { return this.y + this.h / 2; }
   hurt(d, kx, ky, src) {
     if (this.dead || this.spawnT > 0) return;
-    if (this.wardT > 0 && src !== 'burn') { d *= 0.5; if (Math.random() < 0.5) sparks(this.cx, this.cy, 4, '#c070ff', 200); }
+    if (this.wardT > 0 && src !== 'burn') { d *= 0.5; this.wardHit = G.time; if (Math.random() < 0.5) sparks(this.cx, this.cy, 4, '#c070ff', 200); }
+    if (this.sunderT && this.sunderT > G.time) d *= 2;
     this.hp -= d; this.flash = 0.09;
     if (kx || ky) {
       this.vx = kx * this.knockMul; if (ky) { this.vy = ky * this.knockMul; this.onGround = false; }
@@ -920,28 +942,6 @@ class Zealot extends Enemy {
   gibs() { feathers(this.cx, this.cy, 14); blood(this.cx, this.cy, 20, 0); gib(this.cx, this.y, 'swanhead', { vy: -700 }); gib(this.cx, this.cy, 'chunk'); gib(this.cx, this.cy, 'chunk', { col: '#e8d0c0' }); }
 }
 const BEARER_BARKS = ['RALLY TO THE BROKEN HALO!', 'Fight, ye wretches!', 'For the Heresiarch!'];
-class Bloater extends Enemy {
-  constructor(x, y) { super(x, y, 44, 60, 14); this.type = 'bloater'; this.score = 260; this.knockMul = 0.25; this.spitCd = rand(1.5, 2.5); this.face = -1; }
-  contact() { return true; }
-  ai(dt) {
-    const p = G.player, dx = p.cx - this.cx, ad = Math.abs(dx);
-    if (!this.aggro && this.canSee(p, 520, 200)) { this.aggro = true; Sfx.grunt(); }
-    if (p.dead) this.aggro = false;
-    if (this.knockT > 0) return;
-    if (!this.aggro) { this.vx = this.face * 30; if (!safeFloorAhead(this, this.face) || wallAhead(this, this.face)) this.face *= -1; return; }
-    this.face = sgn(dx) || this.face;
-    this.vx = safeFloorAhead(this, this.face) && !wallAhead(this, this.face) ? this.face * 55 : 0;
-    this.spitCd -= dt;
-    if (this.spitCd <= 0 && ad < 340 && ad > 70) {
-      this.spitCd = rand(2.2, 3); const tF = 0.7;
-      G.eshots.push(new EShot('bile', this.cx + this.face * 20, this.y + 10, 0, 0, { vx: dx / tF, vy: (p.cy - this.y - 0.5 * 900 * tF * tF) / tF }));
-      Sfx.squelch();
-    }
-    if (ad < 56 && Math.abs(p.cy - this.cy) < 60) this.hurt(99, 0, 0, 'pop');
-  }
-  kill(src) { if (this.dead) return; super.kill(src); G.eshots.push(new EShot('gas', this.cx, this.cy, 0, 0)); }
-  gibs() { blood(this.cx, this.cy, 30, 0, '#6a8a20'); for (let i = 0; i < 5; i++) gib(this.cx, this.cy, 'chunk', { col: i % 2 ? '#8aa030' : C.robe, size: rand(6, 10) }); feathers(this.cx, this.cy, 10); G.addShake(5); Sfx.boom(0.5); }
-}
 class Marksman extends Enemy {
   constructor(x, y) { super(x, y, 34, 44, 4); this.type = 'marksman'; this.score = 220; this.cd = rand(1, 2); this.aimT = 0; this.aimA = Math.PI; this.face = -1; }
   ai(dt) {
@@ -1009,7 +1009,10 @@ function spawnEnemy(type, x, y) {
   else if (type === 'duck') out.push(new Duck(x, y));
   else if (type === 'preacher') out.push(new Preacher(x, y));
   else if (type === 'zealot') out.push(new Zealot(x, y));
-  else if (type === 'bloater') out.push(new Bloater(x, y));
+  else if (type === 'bomber') out.push(new Grenadier(x, y));
+  else if (type === 'flagellant') out.push(new Flagellant(x, y));
+  else if (type === 'banshee') out.push(new Banshee(x, y));
+  else if (type === 'bloater') return spawnEnemy(pick(['bomber', 'flagellant', 'banshee']), x, y);
   else if (type === 'marksman') out.push(new Marksman(x, y));
   else if (type === 'gargoyle') out.push(new Gargoyle(x, y));
   else if (type === 'bearer') out.push(new Bearer(x, y));
@@ -1033,11 +1036,6 @@ function dressHeretic(e) {
   const lv = (typeof Game !== 'undefined' && Game.level) || 0;
   const pool = [CULT_KEYS[lv % 6], CULT_KEYS[(lv * 7 + 2) % 6], 'crimson'];
   e.remap = CULTS[pick(pool)];
-  const eliteOk = !['rat', 'servo', 'crow', 'duck'].includes(e.type) && lv > 0;
-  if (eliteOk && Math.random() < Math.min(0.2, 0.05 + lv * 0.007)) {
-    e.elite = true; e.maxHp = e.hp = Math.ceil(e.hp * 1.9);
-    const fx = e.x + e.w / 2, fy = e.y + e.h; e.w = Math.round(e.w * 1.2); e.h = Math.round(e.h * 1.2); e.x = fx - e.w / 2; e.y = fy - e.h;
-  }
 }
 
 // ---------- crates & promethium barrels ----------

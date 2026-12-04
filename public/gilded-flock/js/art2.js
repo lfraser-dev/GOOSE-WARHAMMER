@@ -1,7 +1,7 @@
 'use strict';
 // Weapons, new heretics, minibosses, the Black Swan and the exit gate.
 
-const SMEAR_COL = { chainsword: [255, 236, 190], hammer: [190, 228, 255], halberd: [255, 220, 150], talons: [255, 250, 230], greataxe: [255, 170, 150], sabre: [170, 225, 255], flail: [255, 210, 140], powerfist: [160, 210, 255], powersword: [140, 200, 255], crozius: [255, 225, 150], chainaxe: [255, 190, 150], eviscerator: [255, 200, 170], glaive: [255, 140, 120] };
+const SMEAR_COL = { chainfist: [255, 200, 140], chainsword: [255, 236, 190], hammer: [190, 228, 255], halberd: [255, 220, 150], talons: [255, 250, 230], greataxe: [255, 170, 150], sabre: [170, 225, 255], flail: [255, 210, 140], powerfist: [160, 210, 255], powersword: [140, 200, 255], crozius: [255, 225, 150], chainaxe: [255, 190, 150], eviscerator: [255, 200, 170], glaive: [255, 140, 120] };
 // ---------- new heretics ----------
 function drawBrute(ctx, e) {
   const f = e.face, t = e.t;
@@ -153,28 +153,6 @@ function drawZealot(ctx, e) {
   if (e.stun > 0) stunStars(ctx, e.cx, e.y - 30, t);
 }
 
-function drawBloater(ctx, e) {
-  const f = e.face, t = e.t;
-  ctx.save(); ctx.translate(e.cx, e.y + e.h); ctx.scale(f, 1);
-  ART.flash = e.flash > 0;
-  const wob = Math.sin(t * 5) * 2, walk = Math.abs(e.vx) > 10 ? Math.sin(t * 8) * 4 : 0;
-  shp(ctx, [[-14 + walk, -4], [-2 + walk, -4], [0 + walk, 1], [-16 + walk, 1]], INK, { lw: 0 });
-  shp(ctx, [[2 - walk, -4], [14 - walk, -4], [16 - walk, 1], [0 - walk, 1]], INK, { lw: 0 });
-  cel(ctx, ePts(0, -28, 26 + wob, 26 - wob * 0.5, 14), '#8a3a2a', '#4a1a12', { seed: e.id + 1, smooth: true, lw: 3.5 });
-  cel(ctx, ePts(6, -20, 15, 14, 10), '#a8b060', '#6a7a30', { seed: e.id + 2, smooth: true, lw: 2.6 });
-  for (let i = 0; i < 4; i++) circ(ctx, -14 + i * 7 + hash(i) * 3, -40 + Math.abs(hash(i + 3)) * 20, 2.5 + (i % 2), '#c8d070', 1.2);
-  line(ctx, [[-22, -36], [20, -38]], 3, colr('#3a3a40'), e.id + 3, 0.4);
-  drawSigil(ctx, -10, -26, 0.7, '#e0583a');
-  const np = [[4, -50], [10, -60], [6, -68], [12, -76]];
-  limb(ctx, np, 8, '#d8d0b8', e.id + 4);
-  const [hx, hy] = np[3];
-  cel(ctx, ePts(hx, hy, 9, 7.5, 9), '#d8d0b8', '#9a9478', { seed: e.id + 5, smooth: true });
-  cel(ctx, [[hx + 8, hy - 3], [hx + 20, hy], [hx + 8, hy + 4]], '#a06a30', '#6a4018', { seed: e.id + 6, lw: 2.2, j: 0.2 });
-  heretichood(ctx, hx, hy, e.id + 7, '#5a4a2a', '#2e2614', false, 0.95);
-  circ(ctx, hx + 2, hy - 1, 2.6, '#c8ff5a', 1.4);
-  ART.flash = false; ctx.restore();
-  if (e.stun > 0) stunStars(ctx, e.cx, e.y - 30, t);
-}
 function drawMarksman(ctx, e) {
   const f = e.face, t = e.t;
   if (e.state === 'aim') {

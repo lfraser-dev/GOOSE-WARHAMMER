@@ -185,6 +185,38 @@ function drawGun(ctx, kind, p) {
       gunGrip(ctx, 4115);
       break;
     }
+    case 'grav': { // a bulky graviton projector: coil rings around a dark lens, a glowing violet core
+      mt(ctx, [[-8, -12], [26, -14], [30, 10], [-8, 10]], 'gun', 4301, { lw: 3.2, rim: 'rgba(220,220,255,0.35)' });
+      cel(ctx, [[0, -18], [20, -18], [20, -13], [0, -13]], '#3a2a5a', '#1a1030', { seed: 4302, lw: 2, j: 0.1 });
+      mt(ctx, [[26, -10], [62, -12], [62, 10], [26, 8]], ['#5a5f68', '#2a2e36'], 4303, { lw: 2.8 });
+      const pul = 0.6 + Math.sin(t * 7) * 0.25 + (mz > 0 ? 0.6 : 0);
+      for (const x of [32, 42, 52]) { ctx.beginPath(); ctx.ellipse(x, -1, 4, 15, 0, 0, TAU); ctx.lineWidth = 6; ctx.strokeStyle = INK; ctx.stroke(); ctx.lineWidth = 3.4; ctx.strokeStyle = colr(WG); ctx.stroke(); }
+      ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = `rgba(170,130,255,${0.45 * pul})`; ctx.fillRect(28, -6, 34, 10); ctx.restore();
+      mt(ctx, [[60, -16], [72, -18], [74, 16], [60, 14]], ['#8a8f98', '#4a4f58', '#22262e'], 4304, { lw: 3 });
+      ctx.beginPath(); ctx.ellipse(73, -1, 4.4, 14, 0, 0, TAU); ctx.fillStyle = colr('#0a0614'); ctx.fill();
+      ctx.beginPath(); ctx.ellipse(73, -1, 2.6, 9 * pul, 0, 0, TAU); ctx.fillStyle = colr('#b090ff'); ctx.fill();
+      aura(ctx, 73, -1, 22 + pul * 14, `rgba(150,110,255,${0.5 * pul})`);
+      drawSigil(ctx, 12, -2, 0.7, colr(WG), 1.6);
+      gunGrip(ctx, 4305);
+      if (mz > 0) { aura(ctx, 80, -1, 40, 'rgba(180,150,255,0.8)'); }
+      break;
+    }
+    case 'volkite': { // a long brass deflagration-caliver with heat fins and a ruby focusing lens
+      mt(ctx, [[-20, -4], [4, -7], [6, 7], [-18, 9]], 'wood', 4311, { lw: 3 });
+      mt(ctx, [[2, -11], [36, -12], [38, 7], [2, 8]], 'brass', 4312, { lw: 3, rim: 'rgba(255,240,200,0.5)' });
+      mt(ctx, [[36, -7], [86, -6], [86, 3], [36, 4]], 'gun', 4313, { lw: 2.6 });
+      for (let i = 0; i < 6; i++) { const x = 42 + i * 7; cel(ctx, [[x, -12], [x + 3, -12], [x + 3, 8], [x, 8]], WG, WGS, { seed: 4314 + i, lw: 1.4, j: 0.1 }); }
+      const hot = 0.5 + Math.sin(t * 8) * 0.2 + (mz > 0 ? 0.6 : 0);
+      ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = `rgba(255,110,40,${0.35 * hot})`; ctx.fillRect(40, -5, 46, 6); ctx.restore();
+      mt(ctx, [[84, -10], [94, -10], [96, 7], [84, 7]], 'brass', 4320, { lw: 2.6 });
+      circ(ctx, 95, -1.5, 4.4, colr('#e02a1a'), 2); circ(ctx, 94, -3, 1.6, '#ffd0c0', 0);
+      aura(ctx, 96, -2, 16 + hot * 12, `rgba(255,90,40,${0.5 * hot})`);
+      line(ctx, [[8, -12], [16, -20], [30, -20], [34, -12]], 3.4, colr('#3a2a1e'), 4321, 0.2); // carry handle
+      drawGooseSkull(ctx, 18, -2, 0.42, C.bone, C.boneS);
+      gunGrip(ctx, 4322);
+      if (mz > 0) flash(ctx, 100, -2, mz, 0.9);
+      break;
+    }
     case 'exitus': { // a long assassin's rifle with a scope and a skull stock
       mt(ctx, [[-22, -4], [6, -8], [8, 6], [-20, 9]], 'wood', 4121, { lw: 3 });
       mt(ctx, [[4, -9], [40, -9], [42, 4], [4, 5]], 'gun', 4122, { lw: 3 });
@@ -385,6 +417,16 @@ function drawMeleeWeapon(ctx, kind, rev, active) {
     // the power field
     aura(ctx, 60, 0, active ? 66 : 34, 'rgba(120,190,255,0.55)');
     for (let i = 0; i < (active ? 4 : 2); i++) { const a = hash(ART.boil * 5 + i) * Math.PI * 2, r = active ? 36 : 24; line(ctx, [[60, 0], [60 + Math.cos(a) * r * 0.5 + hash(i + ART.boil) * 6, Math.sin(a) * r * 0.5], [60 + Math.cos(a) * r, Math.sin(a) * r]], 2, '#dff4ff', 439 + i + ART.boil, 2); }
+  } else if (kind === 'chainfist') {
+    // a power fist whose knuckles house a roaring chainblade
+    mt(ctx, [[-14, -12], [20, -14], [22, 14], [-14, 12]], 'gun', 4401, { lw: 3 });
+    line(ctx, [[-12, -12], [-4, -20], [14, -18]], 5, INK, 4402, 0.3); line(ctx, [[-12, -12], [-4, -20], [14, -18]], 2.6, colr('#a03a20'), 4403, 0.3);
+    mt(ctx, [[18, -24], [52, -26], [60, -18], [60, 20], [52, 26], [18, 24]], ['#9a8f86', '#5a5248', '#2a2620'], 4404, { lw: 3.6, rim: 'rgba(255,230,190,0.5)' });
+    for (const y of [-14, 14]) { line(ctx, [[22, y], [56, y]], 3, '#e8c040', 4405 + y, 0.1); for (let i = 0; i < 4; i++) line(ctx, [[24 + i * 9, y - 3], [28 + i * 9, y + 3]], 2.4, INK, 4406 + i + y, 0); } // hazard stripes
+    drawGooseSkull(ctx, 36, 0, 0.6, C.bone, C.boneS);
+    chainBlade(ctx, 58, 108, 9, t, 6, 4410, active ? 110 : 40);
+    mt(ctx, [[54, -12], [62, -12], [62, 12], [54, 12]], 'gold', 4411, { lw: 2.2 });
+    if (active) aura(ctx, 84, 0, 50, 'rgba(255,170,90,0.4)');
   } else if (kind === 'powersword') { // a straight blade sheathed in a crackling blue power field
     hilt(ctx, 4201, 14, 13);
     cel(ctx, [[12, -4], [18, -4], [18, 4], [12, 4]], WG, WGS, { seed: 4202, lw: 1.8, j: 0.1 });
@@ -477,8 +519,8 @@ function ribbon(ctx, x, y, t, seed) { // a pair of crimson prayer-ribbons tied o
   cel(ctx, ePts(x + 1.5, y, 3, 2.4, 6), WG, WGS, { seed: seed + 3, smooth: true, lw: 1.2 });
 }
 // anchors: [body x, body top y, muzzle/tip x, muzzle y]
-const GUN_ANCHOR = { storm: [20, -16, 64, -8], inferno: [12, -10, 40, -2], exitus: [20, -9, 98, -2], bolter: [24, -13, 66, -5], pistols: [22, -9, 50, -4], scatter: [24, -10, 64, -3], flamer: [24, -10, 66, -2], mortar: [30, -19, 50, -2], arbalest: [22, -5, 44, 0], gatling: [16, -13, 68, -3], tesla: [14, -10, 64, -2], swarm: [18, -20, 46, -6], saw: [18, -10, 42, -2], melta: [14, -14, 66, -2], plasma: [16, -14, 68, -2], organ: [10, -26, 70, -1], bell: [22, -8, 62, -1] };
-const MELEE_TIP = { powersword: 94, crozius: 88, chainaxe: 90, chainsword: 76, hammer: 96, talons: 54, halberd: 126, greataxe: 98, sabre: 92, flail: 70, powerfist: 72, eviscerator: 120, glaive: 116 };
+const GUN_ANCHOR = { grav: [14, -12, 62, -2], volkite: [20, -9, 84, -2], storm: [20, -16, 64, -8], inferno: [12, -10, 40, -2], exitus: [20, -9, 98, -2], bolter: [24, -13, 66, -5], pistols: [22, -9, 50, -4], scatter: [24, -10, 64, -3], flamer: [24, -10, 66, -2], mortar: [30, -19, 50, -2], arbalest: [22, -5, 44, 0], gatling: [16, -13, 68, -3], tesla: [14, -10, 64, -2], swarm: [18, -20, 46, -6], saw: [18, -10, 42, -2], melta: [14, -14, 66, -2], plasma: [16, -14, 68, -2], organ: [10, -26, 70, -1], bell: [22, -8, 62, -1] };
+const MELEE_TIP = { chainfist: 108, powersword: 94, crozius: 88, chainaxe: 90, chainsword: 76, hammer: 96, talons: 54, halberd: 126, greataxe: 98, sabre: 92, flail: 70, powerfist: 72, eviscerator: 120, glaive: 116 };
 function scroll(ctx, x, y, w, seed) { // gilded scrollwork
   ctx.save(); ctx.beginPath(); ctx.moveTo(x, y); for (let k = 0; k <= 12; k++) { const u = k / 12; ctx.lineTo(x + w * u, y + Math.sin(u * Math.PI * 3) * 2.2); } ctx.lineWidth = 3; ctx.strokeStyle = INK; ctx.stroke(); ctx.lineWidth = 1.4; ctx.strokeStyle = colr(WG); ctx.stroke(); ctx.restore();
 }
@@ -486,7 +528,7 @@ function runes(ctx, x, y, n, t, col = '255,220,120') { // a row of small glowing
   if (ART.flash) return;
   for (let k = 0; k < n + 1; k++) { const cx = x + k * 7, a = 0.6 + Math.sin(t * 3 + k * 1.7) * 0.3; ctx.save(); ctx.translate(cx, y); ctx.rotate(Math.PI / 4); ctx.fillStyle = INK; ctx.fillRect(-2.6, -2.6, 5.2, 5.2); ctx.fillStyle = `rgba(${col},${a})`; ctx.fillRect(-1.6, -1.6, 3.2, 3.2); ctx.restore(); }
 }
-const RELIC_FIELD = { powersword: '120,190,255', crozius: '255,220,130', chainaxe: '255,170,90', chainsword: '255,200,110', hammer: '140,200,255', talons: '255,240,200', halberd: '255,210,140', greataxe: '255,110,80', sabre: '150,215,255', flail: '255,170,90', powerfist: '140,200,255', eviscerator: '255,190,110', glaive: '255,120,100' };
+const RELIC_FIELD = { chainfist: '255,170,90', powersword: '120,190,255', crozius: '255,220,130', chainaxe: '255,170,90', chainsword: '255,200,110', hammer: '140,200,255', talons: '255,240,200', halberd: '255,210,140', greataxe: '255,110,80', sabre: '150,215,255', flail: '255,170,90', powerfist: '140,200,255', eviscerator: '255,190,110', glaive: '255,120,100' };
 function upgradeDecor(ctx, key, melee, t) {
   const lv = typeof upLevel === 'function' ? upLevel(key) : 0; if (!lv) return;
   if (!melee) {
