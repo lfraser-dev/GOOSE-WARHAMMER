@@ -15,6 +15,16 @@ function drawShot(s) {
   ctx.lineCap = 'round';
   const a = Math.atan2(s.vy, s.vx), tr = trailOf(s, s.kind === 'slug' ? 6 : s.kind === 'micro' || s.kind === 'grenade' ? 14 : 9);
   switch (s.kind) {
+    case 'grav': {
+      const R = s.well ? (s.big ? 70 : 52) * (0.8 + Math.sin(s.t * 30) * 0.06) : 13;
+      ctx.save(); ctx.globalCompositeOperation = 'lighter';
+      glow(ctx, s.x, s.y, R * 2.4, 'rgba(140,100,255,0.5)');
+      if (s.well) for (let i = 0; i < 3; i++) { ctx.beginPath(); ctx.arc(s.x, s.y, R * (1.6 - i * 0.35), s.t * (6 + i * 3), s.t * (6 + i * 3) + 4.2); ctx.lineWidth = 3; ctx.strokeStyle = `rgba(200,180,255,${0.7 - i * 0.15})`; ctx.stroke(); }
+      ctx.restore();
+      circ(ctx, s.x, s.y, s.well ? R * 0.45 : R, '#0a0614', 3);
+      ctx.beginPath(); ctx.arc(s.x, s.y, s.well ? R * 0.45 : R, 0, TAU); ctx.lineWidth = 2.4; ctx.strokeStyle = '#c8b0ff'; ctx.stroke();
+      break;
+    }
     case 'bolt': { // a mass-reactive bolt: brass casing, steel tip, rocket flare and a smoke wake
       trailLine(tr, s.splash ? 9 : 7, 'rgba(190,180,165,0.9)', 0.45);
       trailLine(tr, 4, 'rgba(255,170,60,1)', 0.8, true);

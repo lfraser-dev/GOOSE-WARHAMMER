@@ -400,7 +400,7 @@ class Walker extends BossBase {
 class BlackSwan extends BossBase {
   constructor(A) {
     super(A, 760); this.name = 'Lord Cygnar, the Black Swan'; this.sub = 'King of the Heretic Flock'; this.col = ['#b04ad0', '#3a0a4a'];
-    this.w = 160; this.h = 130; this.x = A.spawnX * TS; this.y = -300; this.ty = 9.2 * TS; this.st = 3.4; this.face = -1;
+    this.w = 160; this.h = 130; this.x = A.spawnX * TS; this.y = -300; this.ty = 10.4 * TS; this.st = 3.4; this.face = -1;
   }
   box() { return { x: this.x - 70, y: this.y - 52, w: 140, h: 104 }; }
   get cx() { return this.x; }
@@ -827,7 +827,7 @@ class CathedralEngine extends WalkerMk2 {
 class Corvina extends BossBase {
   constructor(A) {
     super(A, 680); this.name = 'Saint Corvina'; this.sub = 'Mother of Crows, Abbess of the Rookery'; this.col = ['#ff5a3a', '#2a0a10'];
-    this.w = 150; this.h = 120; this.x = A.spawnX * TS; this.y = -300; this.ty = 8.6 * TS; this.st = 3.2; this.face = -1;
+    this.w = 150; this.h = 120; this.x = A.spawnX * TS; this.y = -300; this.ty = 9.8 * TS; this.st = 3.2; this.face = -1;
   }
   box() { return { x: this.x - 60, y: this.y - 50, w: 120, h: 110 }; }
   get cx() { return this.x; }

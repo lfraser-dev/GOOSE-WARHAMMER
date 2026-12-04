@@ -6,9 +6,9 @@ const clickIn = (r) => Input.mLHit && Input.mx >= r.x && Input.mx <= r.x + r.w &
 const hoverIn = (r) => Input.mx >= r.x && Input.mx <= r.x + r.w && Input.my >= r.y && Input.my <= r.y + r.h;
 function fakeHolder(kind) { return { muzzle: 0, anim: Game.t, charge: kind === 'lance' ? 0.6 + Math.sin(Game.t * 3) * 0.3 : 0, spinPhase: Game.t * 2, shootCd: 0 }; }
 function miniFoe(type, x, y, s) {
-  const proto = { swan: Swan, pigeon: Pigeon, rat: Rat, servo: Servo, brute: Brute, crow: Crow, duck: Duck, preacher: Preacher, zealot: Zealot, bloater: Bloater, marksman: Marksman, gargoyle: Gargoyle, bearer: Bearer }[type];
+  const proto = { swan: Swan, pigeon: Pigeon, rat: Rat, servo: Servo, brute: Brute, crow: Crow, duck: Duck, preacher: Preacher, zealot: Zealot, bomber: Grenadier, flagellant: Flagellant, banshee: Banshee, marksman: Marksman, gargoyle: Gargoyle, bearer: Bearer }[type];
   const e = Object.create(proto.prototype);
-  Object.assign(e, { w: { swan: 30, pigeon: 36, rat: 22, servo: 30, brute: 44, crow: 34, duck: 24, preacher: 32, zealot: 28, bloater: 44, marksman: 34, gargoyle: 40, bearer: 32 }[type], h: { swan: 58, pigeon: 44, rat: 16, servo: 26, brute: 76, crow: 26, duck: 26, preacher: 66, zealot: 58, bloater: 60, marksman: 44, gargoyle: 36, bearer: 62 }[type], face: -1, t: Game.t + x, flash: 0, stun: 0, state: 'patrol', vx: 0, onGround: true, id: 50 + x, aimA: Math.PI, shieldDown: 0, fuse: 0, burn: 0 });
+  Object.assign(e, { w: { swan: 30, pigeon: 36, rat: 22, servo: 30, brute: 44, crow: 34, duck: 24, preacher: 32, zealot: 28, bomber: 32, flagellant: 30, banshee: 34, marksman: 34, gargoyle: 40, bearer: 32 }[type], h: { swan: 58, pigeon: 44, rat: 16, servo: 26, brute: 76, crow: 26, duck: 26, preacher: 66, zealot: 58, bomber: 60, flagellant: 60, banshee: 50, marksman: 44, gargoyle: 36, bearer: 62 }[type], face: -1, t: Game.t + x, flash: 0, stun: 0, state: 'patrol', vx: 0, onGround: true, id: 50 + x, aimA: Math.PI, shieldDown: 0, fuse: 0, burn: 0 });
   e.x = -e.w / 2; e.y = -e.h;
   ctx.save(); ctx.translate(x, y); ctx.scale(s, s); ENEMY_DRAW[type](ctx, e); ctx.restore();
 }
@@ -432,7 +432,7 @@ function updateArmoury(dt) {
   const A = Game.arm, list = armList(A.tab), defs = A.tab === 'ranged' ? RANGED : MELEE;
   A.t += dt;
   const move = (d) => { A.sel = clamp(A.sel + d, 0, list.length - 1); Sfx.click(); A.t = 0; };
-  if (Input.hit('left')) move(-1); if (Input.hit('right')) move(1); if (Input.hit('up')) move(-6); if (Input.hit('down')) move(6);
+  if (Input.hit('left')) move(-1); if (Input.hit('right')) move(1); if (Input.hit('up')) move(-7); if (Input.hit('down')) move(7);
   const swap = (tab) => { A.tab = tab; A.sel = Math.max(0, armList(tab).indexOf(Save.d[tab])); A.t = 0; Sfx.click(); };
   if (Input.hits.has('KeyQ') || Input.hits.has('KeyE') || Input.hits.has('Tab') || Input.padHits.has(4) || Input.padHits.has(5)) swap(A.tab === 'ranged' ? 'melee' : 'ranged');
   const key = list[A.sel], unlocked = defs[key].unlock <= Save.d.cleared;
@@ -468,13 +468,13 @@ function drawArmoury() {
   txt(ctx, 'TITHES', 1122, 68, 12, '#9a8f86', 'left');
   // grid
   list.forEach((k, i) => {
-    const c = i % 6, r = Math.floor(i / 6), R = { x: 34 + c * 104, y: 92 + r * 126, w: 98, h: 116, act: 'card', i }; uiRects.push(R);
+    const c = i % 7, r = Math.floor(i / 7), R = { x: 30 + c * 89, y: 92 + r * 126, w: 84, h: 116, act: 'card', i }; uiRects.push(R);
     const W = defs[k], lock = W.unlock > Save.d.cleared, sel = i === A.sel, eq = Save.d[A.tab] === k;
     cel(ctx, [[R.x, R.y], [R.x + R.w, R.y - 2], [R.x + R.w + 2, R.y + R.h], [R.x - 2, R.y + R.h + 2]], sel ? '#4a2a1e' : '#2a1c16', '#140c08', { seed: 660 + i, lw: sel ? 4.5 : 3, j: 0.6 });
     if (sel) { ctx.lineWidth = 3; ctx.strokeStyle = C.gold; ctx.strokeRect(R.x + 4, R.y + 4, R.w - 8, R.h - 8); }
-    ctx.save(); ctx.translate(R.x + R.w / 2 - (A.tab === 'ranged' ? 30 : 12), R.y + 56);
+    ctx.save(); ctx.translate(R.x + R.w / 2 - (A.tab === 'ranged' ? 27 : 12), R.y + 56);
     if (lock) { ART.flash = true; ART.flashCol = '#120a08'; }
-    if (A.tab === 'ranged') { ctx.scale(0.8, 0.8); drawGun(ctx, k, fakeHolder(k)); } else { ctx.rotate(-0.6); ctx.scale(0.44, 0.44); ctx.translate(-30, 0); drawMeleeWeapon(ctx, k, t * (sel ? 2 : 0.3), false); }
+    if (A.tab === 'ranged') { ctx.scale(0.66, 0.66); drawGun(ctx, k, fakeHolder(k)); } else { ctx.rotate(-0.6); ctx.scale(0.4, 0.4); ctx.translate(-30, 0); drawMeleeWeapon(ctx, k, t * (sel ? 2 : 0.3), false); }
     ART.flash = false; ART.flashCol = '#fff6e6';
     ctx.restore();
     if (lock) { txt(ctx, '🔒', R.x + R.w / 2, R.y + 52, 28, '#c9b48a'); txt(ctx, `Level ${W.unlock}`, R.x + R.w / 2, R.y + 100, 15, '#9a8f86'); }
