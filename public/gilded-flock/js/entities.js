@@ -73,7 +73,7 @@ function updateParts(dt) {
 
 // ---------- the Penitent Goose ----------
 class Player {
-  constructor(x, y, lo = {}) { this.w = 30; this.h = 60; this.maxHp = 8; this.hp = 8; this.zeal = 0; this.ranged = lo.ranged || 'bolter'; this.melee = lo.melee || 'chainsword'; this.spawn(x, y); }
+  constructor(x, y, lo = {}) { this.w = 30; this.h = 60; this.maxHp = typeof diff === 'function' ? diff().hp : 8; this.hp = this.maxHp; this.zeal = 0; this.ranged = lo.ranged || 'bolter'; this.melee = lo.melee || 'chainsword'; this.spawn(x, y); }
   spawn(x, y) {
     Object.assign(this, {
       x: x - this.w / 2, y: y - this.h, vx: 0, vy: 0, face: 1, onGround: false, coyote: 0, jumpBuf: 0, flaps: 1, glide: false, flapT: 0,
@@ -467,6 +467,7 @@ class Player {
   hurt(d, fromX, ignoreIframes) {
     if (this.dead) return;
     if (!ignoreIframes && (this.iframes > 0 || this.dashT > 0)) return;
+    if (typeof diff === 'function') d = Math.ceil(d * diff().dmg);
     this.hp -= d; this.iframes = 1.1; this.hurtFlash = 0.12;
     this.vx = (sgn(this.cx - fromX) || -this.face) * 380; this.vy = -420;
     Sfx.hurt(); G.addShake(10); G.freeze = 0.09; G.flash = 0.3; G.flashCol = '#a01010';
@@ -1017,7 +1018,7 @@ function spawnEnemy(type, x, y) {
   else if (type === 'gargoyle') out.push(new Gargoyle(x, y));
   else if (type === 'bearer') out.push(new Bearer(x, y));
   else if (type === 'cage') out.push(new Cage(x, y));
-  for (const en of out) dressHeretic(en);
+  for (const en of out) { dressHeretic(en); if (typeof diff === 'function' && !en.cage) { const k = diff().ehp; en.maxHp = en.hp = Math.max(1, Math.round(en.hp * k)); } }
   G.enemies.push(...out);
   return out;
 }
@@ -1033,7 +1034,7 @@ const CULTS = {
 const CULT_KEYS = Object.keys(CULTS);
 function dressHeretic(e) {
   if (e.cage) return;
-  const lv = (typeof Game !== 'undefined' && Game.level) || 0;
+  const lv = typeof Game !== 'undefined' && typeof Game.level === 'number' ? Game.level : 20;
   const pool = [CULT_KEYS[lv % 6], CULT_KEYS[(lv * 7 + 2) % 6], 'crimson'];
   e.remap = CULTS[pick(pool)];
 }
