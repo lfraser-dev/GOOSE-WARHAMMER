@@ -67,6 +67,13 @@ G.onKill = function (e, src) {
   const big = G.combo >= 5;
   G.text(e.cx, e.y - 10, w, big ? '#ffd36a' : '#ff5a3a', big ? 36 : 28, { font: F_TITLE });
   G.addShake(4);
+  // juice: a white kill-pop, a sliver of hit-stop, slow-motion on multi-kills, callouts on combo milestones
+  G.fx.push({ type: 'killpop', x: e.cx, y: e.cy, r: Math.max(e.w, e.h) * 0.9, t: 0, max: 0.28, a: Math.random() * TAU });
+  G.freeze = Math.max(G.freeze, 0.03);
+  G.recentKills = (G.recentKills || []).filter((k) => G.time - k < 0.35); G.recentKills.push(G.time);
+  if (G.recentKills.length === 3) { G.slow = Math.min(G.slow, 0.3); G.zoomP = Math.max(G.zoomP || 0, 1); G.text(G.player.cx, G.player.y - 70, 'MULTI-PURGE!', '#ffe27a', 34, { font: F_TITLE, max: 1.2 }); Sfx.bell(); }
+  const CALL = { 5: 'RIGHTEOUS!', 10: 'ZEALOUS!', 15: 'UNSTOPPABLE!', 20: 'SAINTLY!', 30: 'DIVINE WRATH!', 50: 'HEAVEN HONKS!' }[G.combo];
+  if (CALL) { G.callout = { text: CALL, t: 0 }; G.zoomP = Math.max(G.zoomP || 0, 0.8); Sfx.sting && Sfx.sting(); }
 };
 G.onBossDead = function (b) {
   const B = G.bossArena; Music.boss = false;
@@ -179,6 +186,7 @@ function updatePlay(dt) {
   }
   if (G.exitT > 0) { G.exitT -= realDt; if (G.exitT <= 0) { completeLevel(); return; } }
   G.comboT -= dt; if (G.comboT <= 0) G.combo = 0;
+  G.zoomP = Math.max(0, (G.zoomP || 0) - dt * 3); if (G.callout) { G.callout.t += dt; if (G.callout.t > 1.4) G.callout = null; }
   for (const s of G.signs) s.a = approach(s.a, !p.dead && Math.abs(p.cx - s.x) < 120 && Math.abs(p.y + p.h - s.y) < 120 ? 1 : 0, dt * 5);
   for (const b of G.braziers) if (Math.abs(b.x - camMid) < 800 && Math.random() < 0.7) P({ kind: 'fire', x: b.x + rand(-9, 9), y: b.y - 40, vx: rand(-20, 20), vy: rand(-140, -60), life: rand(0.3, 0.6), size: rand(8, 14), drag: 1, add: true });
   updateFx(dt);
@@ -266,9 +274,12 @@ function renderFrame() {
     const bx = (b.cx !== undefined ? b.cx : b.x) - cx, by = VH - 60; // zoom from the floor line so feet stay in frame
     ctx.translate(bx, by); ctx.scale(z, z); ctx.translate(-bx, -by);
   }
+  if (G.zoomP > 0.01 && !G.cine) { const z = 1 + 0.045 * G.zoomP * G.zoomP, px = G.player.cx - cx, py = G.player.cy - cy; ctx.translate(px, py); ctx.scale(z, z); ctx.translate(-px, -py); }
   ctx.translate(-Math.round(cx) + sx + G.kickX, -Math.round(cy) + sy + G.kickY);
   drawWorld(); drawChase(ctx);
   ctx.restore();
+  drawLighting(cx, cy, sx + G.kickX, sy + G.kickY);
+  drawHaze(cx);
   drawForeground(cx);
   postFx();
   if (Game.state === 'title') drawTitle();
@@ -292,9 +303,11 @@ function drawBackground(cx, cy) {
   ctx.fillStyle = 'rgba(120,64,30,0.22)'; ctx.fillRect(0, 0, VW, VH);
   if (World.theme.overlay) { ctx.fillStyle = World.theme.overlay; ctx.fillRect(0, 0, VW, VH); }
   drawLayer(BG.cath, 0.3, 0.2, -204, cx, cy);
+  if (BG.cathGlow && !lowFx()) { ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.55 + Math.sin(G.time * 1.3) * 0.08; drawLayer(BG.cathGlow, 0.3, 0.2, -204, cx, cy); ctx.restore(); }
   const g = ctx.createLinearGradient(0, 300, 0, VH);
   g.addColorStop(0, 'rgba(60,30,20,0)'); g.addColorStop(1, 'rgba(70,40,25,0.55)');
   ctx.fillStyle = g; ctx.fillRect(0, 0, VW, VH);
+  drawGodRays(cx, cy);
   drawLayer(BG.near, 0.55, 0.4, -40, cx, cy);
   if (World.theme.overlay) { ctx.fillStyle = World.theme.overlay; ctx.fillRect(0, 0, VW, VH); }
 }
@@ -320,9 +333,9 @@ const ENEMY_DRAW = { cage: drawCage, swan: drawSwan, pigeon: drawPigeon, rat: dr
 // Bosses are drawn (and hit) larger than their movement bodies, scaled about their feet,
 // or about their centre for the fliers, so they tower over the goose.
 function bossScale(b) {
-  if (b instanceof Krumb || b instanceof Organ || b instanceof GodGander) return null;
+  if (b instanceof Krumb || b instanceof Organ || b instanceof GodGander || b.noFX) return null;
   if (b instanceof BlackSwan || b instanceof Corvina) return { s: 1.35, ax: b.x, ay: b.y - 120 };
-  const s = b instanceof Abbess ? 1.75 : b instanceof Warlord ? 1.7 : b instanceof SwanEmperor ? 1.45 : b instanceof Walker ? 1.3 : b instanceof Heron ? 1.35 : 1;
+  const s = b instanceof Abbess ? 1.75 : b instanceof Warlord ? 1.7 : b instanceof Walker ? 1.3 : b instanceof Heron ? 1.35 : 1;
   return { s, ax: b.x + b.w / 2, ay: b.y + b.h };
 }
 function scaleBossBox(b) { // wrap box() so hitboxes grow with the art
@@ -353,7 +366,8 @@ function drawBossRaw(b) {
   else if (b instanceof GodGander) drawGodGander(ctx, b);
   else if (b instanceof Twins) { for (const s of b.subs) if (!s.dead) drawAbbess(ctx, s); }
   else if (b instanceof Corvina) drawCorvina(ctx, b);
-  else if (b instanceof SwanEmperor) drawSwanEmperor(ctx, b);
+  else if (b instanceof Hydra) drawHydra(ctx, b);
+  else if (b instanceof Threnody) drawThrenody(ctx, b);
 }
 function drawWorld() {
   const t = G.time, V = visRange(), T = World.theme;
@@ -495,7 +509,6 @@ function drawTelegraphs(b, t) {
   }
   if (b instanceof Heron && b.state === 'sweepWind') { ctx.save(); ctx.beginPath(); ctx.moveTo(b.cx, b.y + 40); ctx.arc(b.cx, b.y + 40, 220, b.face > 0 ? -0.6 : Math.PI - 0.9, b.face > 0 ? 0.9 : Math.PI + 0.6); ctx.closePath(); ctx.fillStyle = `rgba(255,40,30,${0.22 * pulse})`; ctx.fill(); ctx.lineWidth = 3; ctx.strokeStyle = `rgba(255,80,60,${pulse})`; ctx.stroke(); ctx.restore(); }
   if (b instanceof Corvina && b.state === 'swoopWind') band(fl - 80, 130, sgn(b.sx1 - b.sx0) || 1, b.sx0);
-  if (b instanceof SwanEmperor) { if (b.state === 'bladeWind') band(b.y + b.h * 0.6, 200, b.face, b.cx); if (b.state === 'leap' && b.leapX) ring(b.leapX, 110); }
   if (b instanceof BlackSwan) { if (b.state === 'diveWind') band(fl - 70, 120, b.face, b.x); if (b.state === 'hymn' && !b.sang) { ctx.save(); ctx.globalCompositeOperation = 'lighter'; glow(ctx, b.x, b.y, 260 + Math.sin(t * 20) * 30, 'rgba(200,80,255,0.5)'); ctx.restore(); } }
 }
 function drawBark(e) {

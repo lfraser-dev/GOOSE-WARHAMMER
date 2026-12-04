@@ -385,7 +385,7 @@ function L24() {
     [['preacher', 7, 14], ['preacher', 19, 14], ['banshee', 10], ['bomber', 16], ['gargoyle', 13], ['marksman', 13, 11]],
     [['bearer', 9], ['bearer', 17], ['brute', 4], ['brute', 22], ['zealot', 7], ['zealot', 19], ['crow', 11], ['crow', 15]],
   ], [null, 'bread', 'zeal']);
-  b.shrine().bossRoom('emperor', true);
+  b.shrine().bossRoom('hydra', true);
   return b.finish();
 }
 function L25() { // escape from the collapsing Abyss
@@ -431,10 +431,10 @@ function L29() { // hold the line before the throne
   ]).flat(4).exit();
   return b.finish();
 }
-function L30() { // the Swan-Emperor, ascended
+function L30() { // Threnody, the Hollow Song
   const b = new LB();
   b.start().flat(10, ['bearer', 'brute']).traps(14, ['pendulum', 'jet']).shrine();
-  b.bossRoom('ascendant', true);
+  b.bossRoom('threnody', true);
   return b.finish();
 }
 const ACTS = [{ name: 'Act I', title: 'The Hive-Shrine', from: 0 }, { name: 'Act II', title: 'The Underhive', from: 6 }, { name: 'Act III', title: 'The Spire of Heresy', from: 12 }, { name: 'Act IV', title: 'The Gilded Abyss', from: 18 }, { name: 'Act V', title: 'The Abyssal Heart', from: 24 }];
@@ -462,13 +462,13 @@ const LEVELS = [
   { name: 'The Rookery', sub: 'A cathedral of black wings', theme: 'throne', build: L21, desc: 'Every crow in the hive nests here, and their mother is a saint of murder.', foes: ['crow', 'zealot', 'gargoyle', 'bearer'], boss: 'Saint Corvina' },
   { name: 'The Warp-Choir', sub: 'A thousand voices, none of them sane', theme: 'void', build: L22, desc: 'Silence the endless choir before the hymn unmakes the hive.', foes: ['preacher', 'banshee', 'marksman', 'gargoyle'] },
   { name: 'The Engine Nave', sub: 'Where war is worshipped', theme: 'forge', build: L23, desc: 'A walking chapel of guns guards the road to the throne.', foes: ['brute', 'bearer', 'bomber', 'crow'], mini: 'The Cathedral Engine' },
-  { name: 'The Gilded Abyss', sub: 'The throne at the bottom of everything', theme: 'throne', build: L24, desc: 'The Swan-Emperor waits on his throne. Purge the heresy at its root.', foes: ['brute', 'bearer', 'preacher', 'marksman'], boss: 'The Swan-Emperor' },
-  { name: 'The Collapse', sub: 'The Abyss falls in on itself', theme: 'void', kind: 'escape', chase: 240, build: L25, desc: 'The Emperor fled deeper. The Abyss is collapsing behind him. Outrun it.', foes: ['zealot', 'gargoyle', 'crow', 'marksman'] },
+  { name: 'The Gilded Abyss', sub: 'The throne at the bottom of everything', theme: 'throne', build: L24, desc: 'Something with a thousand throats sings beneath the gold. Silence it.', foes: ['brute', 'bearer', 'preacher', 'marksman'], boss: 'The Thousand-Throat' },
+  { name: 'The Collapse', sub: 'The Abyss falls in on itself', theme: 'void', kind: 'escape', chase: 240, build: L25, desc: 'The Thousand-Throat\u2019s death-scream split the Abyss. Outrun the collapse.', foes: ['zealot', 'gargoyle', 'crow', 'marksman'] },
   { name: 'The Choir-Cells', sub: 'Where the faithful are sung into swans', theme: 'ossuary', kind: 'rescue', build: L26, desc: 'The last faithful geese are caged here. Free every one before the Song takes them.', foes: ['zealot', 'brute', 'bearer', 'preacher'] },
-  { name: 'Halls of the Captains', sub: 'Hunt the Emperor\u2019s chosen', theme: 'throne', kind: 'hunt', build: L27, desc: 'Four Choir-Captains lead what is left of the army. Hunt them all.', foes: ['brute', 'preacher', 'bearer', 'marksman'] },
+  { name: 'Halls of the Captains', sub: 'Hunt the Song\u2019s chosen', theme: 'throne', kind: 'hunt', build: L27, desc: 'Four Choir-Captains lead what is left of the army. Hunt them all.', foes: ['brute', 'preacher', 'bearer', 'marksman'] },
   { name: 'The Killing Nave', sub: 'Blades, fire and iron', theme: 'forge', kind: 'traps', build: L28, desc: 'No army left. Only the Abyss\u2019s own defences between you and the throne.', foes: ['zealot'] },
   { name: 'The Last Wall', sub: 'Hold the line', theme: 'sanctum', kind: 'holdout', build: L29, desc: 'Every heretic left in the Abyss throws itself at you. Survive.', foes: ['zealot', 'brute', 'flagellant', 'gargoyle'] },
-  { name: 'The Abyssal Throne', sub: 'Where the Song began', theme: 'void', build: L30, desc: 'Saint Cygnus wears the halo now. Bring him back down.', foes: ['bearer', 'brute'], boss: 'The Swan-Emperor Ascendant' },
+  { name: 'The Abyssal Throne', sub: 'Where the Song began', theme: 'void', build: L30, desc: 'Threnody wears Saint Cygnus\u2019s halo. Unsing it.', foes: ['bearer', 'brute'], boss: 'Threnody, the Hollow Song' },
 ];
 
 function buildLevel(i) {

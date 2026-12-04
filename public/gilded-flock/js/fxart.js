@@ -158,6 +158,14 @@ function drawShot(s) {
 // ---------- impacts ----------
 // A shot-specific burst, drawn by drawFx through FX_DRAW.
 const FX_DRAW = {
+  killpop(f, k) { // k = time remaining (1..0): a white burst, a ring and a spray of light rays
+    const q = 1 - k, r = f.r * (0.6 + q * 1.4);
+    ctx.save(); ctx.globalCompositeOperation = 'lighter';
+    if (q < 0.35) { ctx.globalAlpha = 1 - q / 0.35; glow(ctx, f.x, f.y, f.r * 2.2, 'rgba(255,240,210,0.9)'); ctx.globalAlpha = 1; }
+    ctx.beginPath(); ctx.arc(f.x, f.y, r, 0, TAU); ctx.lineWidth = 6 * k; ctx.strokeStyle = `rgba(255,236,200,${k})`; ctx.stroke();
+    for (let i = 0; i < 8; i++) { const a = f.a + (i / 8) * TAU, r0 = r * 0.7, r1 = r * (1.1 + (i % 2) * 0.5); ctx.beginPath(); ctx.moveTo(f.x + Math.cos(a) * r0, f.y + Math.sin(a) * r0); ctx.lineTo(f.x + Math.cos(a) * r1, f.y + Math.sin(a) * r1); ctx.lineWidth = 4 * k; ctx.strokeStyle = `rgba(255,220,160,${k})`; ctx.lineCap = 'round'; ctx.stroke(); }
+    ctx.restore();
+  },
   slash(f, k) { // a tapered, glowing cut across the target
     const c = f.col || [255, 236, 190], q = 1 - k, l = f.len * (0.45 + q * 0.7), w = 16 * k;
     const cut = (ang, L, W) => {
