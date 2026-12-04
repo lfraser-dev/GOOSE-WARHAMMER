@@ -288,7 +288,7 @@ function renderFrame() {
   postFx();
   if (Game.state === 'title') drawTitle();
   else {
-    drawHUD();
+    drawHUD(); TouchPad.draw();
     if (Game.state === 'pause') drawPause();
     if (Game.state === 'dead') drawDead();
     if (Game.state === 'modeover') drawModeOver();
@@ -720,7 +720,7 @@ function postFx() {
     if (p.hp <= 2) { const a = 0.25 + Math.sin(G.time * 6) * 0.12; const r = ctx.createRadialGradient(VW / 2, VH / 2, VH * 0.4, VW / 2, VH / 2, VH); r.addColorStop(0, 'rgba(0,0,0,0)'); r.addColorStop(1, `rgba(160,10,10,${a})`); ctx.fillStyle = r; ctx.fillRect(0, 0, VW, VH); }
     if (p.rage > 0) { ctx.lineWidth = 18; ctx.strokeStyle = `rgba(255,200,80,${0.25 + Math.sin(G.time * 12) * 0.1})`; ctx.strokeRect(0, 0, VW, VH); }
   }
-  if (G.flash > 0) { ctx.globalAlpha = Math.min(1, G.flash); ctx.fillStyle = G.flashCol; ctx.fillRect(0, 0, VW, VH); ctx.globalAlpha = 1; }
+  if (G.flash > 0 && !Opts.d.noflash) { ctx.globalAlpha = Math.min(1, G.flash); ctx.fillStyle = G.flashCol; ctx.fillRect(0, 0, VW, VH); ctx.globalAlpha = 1; }
   const ox = (Math.random() * 256) | 0, oy = (Math.random() * 256) | 0;
   for (let x = -ox; x < VW; x += 256) for (let y = -oy; y < VH; y += 256) ctx.drawImage(BG.grain, x, y);
 }
@@ -758,7 +758,7 @@ function boot() {
   canvas = document.getElementById('c'); ctx = canvas.getContext('2d');
   resize(); addEventListener('resize', resize);
   Input.init(canvas, toLogical);
-  Save.load(); Opts.load();
+  Save.load(); Opts.load(); applyKeyBinds(); applyColourVision(); TouchPad.init(canvas, toLogical);
   setBackgrounds('cathedral');
   buildLevel(0); G.player = new Player(200, 912, Save.d); G.cam.y = World.H * TS - VH;
   const q = new URLSearchParams(location.search);

@@ -186,7 +186,7 @@ function updateTitle(dt) {
   const I = Input;
   if (Game.panel) {
     if (Game.panel === 'options') {
-      const n = 5;
+      const n = 7;
       if (I.hit('up')) { Game.optSel = (Game.optSel + n - 1) % n; Sfx.click(); }
       if (I.hit('down')) { Game.optSel = (Game.optSel + 1) % n; Sfx.click(); }
       let act = I.hit('confirm') || I.hit('left') || I.hit('right') ? Game.optSel : -1;
@@ -195,6 +195,8 @@ function updateTitle(dt) {
       if (act === 1) { Opts.d.music = !Opts.d.music; Sfx.setMusic(Opts.d.music); }
       if (act === 2) { Opts.d.shake = !Opts.d.shake; G.addShake(10); }
       if (act === 3) { Opts.d.lowfx = !Opts.d.lowfx; }
+      if (act === 5) { Opts.d.cb = ((Opts.d.cb || 0) + 1) % CB_MODES.length; applyColourVision(); }
+      if (act === 6) { Opts.d.noflash = !Opts.d.noflash; }
       if (act === 4) { Opts.d.diff = ((Opts.d.diff === undefined ? 1 : Opts.d.diff) + (I.hit('left') ? 3 : 1)) % 4; }
       if (act >= 0) { Opts.write(); Sfx.click(); }
     }
@@ -202,7 +204,8 @@ function updateTitle(dt) {
       if (I.hits.has('KeyY') || uiRects.some((r) => r.act === 'yes' && clickIn(r))) { Save.d.cleared = 0; Save.d.best = {}; Save.d.ranged = 'bolter'; Save.d.melee = 'chainsword'; Save.d.tithes = 0; Save.d.upg = {}; Save.d.seen = {}; Save.write(); Game.panel = null; Sfx.bell(); beginLevel(0); return; }
       if (I.hits.has('KeyN') || uiRects.some((r) => r.act === 'no' && clickIn(r))) { Game.panel = null; Sfx.click(); return; }
     }
-    if (I.hits.has('Escape') || I.hits.has('Backspace') || I.padHits.has(1) || (Game.panel !== 'options' && Game.panel !== 'confirm' && (I.hit('confirm') || I.mLHit))) { Game.panel = null; Sfx.click(); }
+    if (Game.panel === 'controls' && updateRemap()) return;
+    if (I.hits.has('Escape') || I.hits.has('Backspace') || I.padHits.has(1) || (Game.panel !== 'options' && Game.panel !== 'confirm' && Game.panel !== 'controls' && (I.hit('confirm') || I.mLHit))) { Game.panel = null; Sfx.click(); }
     return;
   }
   const items = menuItems();
@@ -275,18 +278,17 @@ function parchment(x, y, w, h, seed) {
 function drawMenuPanel() {
   const t = Game.t;
   if (Game.panel === 'controls') {
-    parchment(700, 250, 480, 410, 950);
-    txt(ctx, 'The Rites of War', 940, 284, 38, '#3a2410', 'center', F_TITLE, 0);
-    const rows = [['A / D', 'March'], ['SPACE', 'Jump, flap, hold to glide'], ['S + SPACE', 'Drop through girders'], ['MOUSE', 'Aim'], ['LEFT CLICK / K', 'Fire'], ['RIGHT CLICK / J', 'Melee combo, parries'], ['SHIFT / L', 'Dash'], ['E', 'HONK'], ['Q', 'HOLY HONK'], ['ESC', 'Pause']];
-    rows.forEach(([k, v], i) => { txt(ctx, k, 920, 326 + i * 30, 20, '#7a1a12', 'right', F_HUD, 0); txt(ctx, v, 936, 326 + i * 30, 20, '#2a180c', 'left', F_HUD, 0); });
-    txt(ctx, 'Gamepad works too', 940, 632, 17, '#5a4020', 'center', F_HUD, 0);
+    parchment(700, 214, 480, 470, 950);
+    drawRemap(720, 248);
+    txt(ctx, 'Mouse: aim, left click fire, right click melee  •  Gamepad and touch work too', 940, 600, 12, '#5a4020', 'center', F_HUD, 0);
+    txt(ctx, 'ENTER or click a rite to rebind it  •  ESC to return', 940, 622, 13, '#5a4020', 'center', F_HUD, 0);
   } else if (Game.panel === 'options') {
     parchment(720, 280, 440, 420, 951);
     txt(ctx, 'Options', 940, 318, 40, '#3a2410', 'center', F_TITLE, 0);
-    const rows = [['Sound', !Sfx.muted], ['Music', Opts.d.music], ['Screen shake', Opts.d.shake], ['Fancy lighting', !Opts.d.lowfx], ['Difficulty', diff().name]];
+    const rows = [['Sound', !Sfx.muted], ['Music', Opts.d.music], ['Screen shake', Opts.d.shake], ['Fancy lighting', !Opts.d.lowfx], ['Difficulty', diff().name], ['Colour vision', CB_MODES[(Opts.d.cb || 0) % CB_MODES.length]], ['Reduce flashing', !!Opts.d.noflash]];
     Game.optSel = Game.optSel || 0;
     rows.forEach(([k, on], i) => {
-      const y = 372 + i * 54, R = { x: 760, y: y - 24, w: 360, h: 48, act: 'opt', i }; uiRects.push(R);
+      const y = 362 + i * 42, R = { x: 760, y: y - 19, w: 360, h: 38, act: 'opt', i }; uiRects.push(R);
       if (i === Game.optSel || hoverIn(R)) { ctx.fillStyle = 'rgba(165,36,26,0.18)'; ctx.fillRect(R.x, R.y, R.w, R.h); }
       txt(ctx, k, 790, y, 28, '#2a180c', 'left', F_HUD, 0);
       if (typeof on === 'string') { cel(ctx, [[970, y - 16], [1100, y - 16], [1100, y + 16], [970, y + 16]], '#8a1a14', '#4a0a08', { seed: 960 + i, lw: 3, j: 0.4 }); txt(ctx, on, 1035, y + 1, 20, '#fff2d0'); }

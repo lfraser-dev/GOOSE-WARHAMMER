@@ -65,6 +65,7 @@ const Input = {
   },
   padDown(i) { const b = this.pad && this.pad.buttons[i]; return !!b && (b.pressed || b.value > 0.5); },
   down(a) {
+    if (typeof TouchPad !== 'undefined' && TouchPad.held.has(a)) return true;
     if (this.bind[a] && this.bind[a].some((k) => this.keys.has(k))) return true;
     if (a === 'shoot' && this.mL) return true;
     if (a === 'melee' && this.mR) return true;
@@ -79,6 +80,7 @@ const Input = {
     return false;
   },
   hit(a) {
+    if (typeof TouchPad !== 'undefined' && TouchPad.hits.has(a)) return true;
     if (this.bind[a] && this.bind[a].some((k) => this.hits.has(k))) return true;
     if (a === 'shoot' && this.mLHit) return true;
     if (a === 'melee' && this.mRHit) return true;
@@ -90,12 +92,14 @@ const Input = {
     if (this.down('left')) x -= 1;
     if (this.down('right')) x += 1;
     if (this.pad && Math.abs(this.pad.axes[0]) > 0.35) x = clamp(this.pad.axes[0] * 1.3, -1, 1);
+    if (typeof TouchPad !== 'undefined' && Math.abs(TouchPad.ax) > 0.15) x = clamp(TouchPad.ax * 1.2, -1, 1);
     return x;
   },
   padAim() {
+    if (typeof TouchPad !== 'undefined' && TouchPad.on && TouchPad.aim !== null && TouchPad.held.has('shoot')) return TouchPad.aim;
     if (!this.pad) return null;
     const x = this.pad.axes[2] || 0, y = this.pad.axes[3] || 0;
     return Math.hypot(x, y) > 0.4 ? Math.atan2(y, x) : null;
   },
-  endFrame() { this.hits.clear(); this.mLHit = this.mRHit = false; this.anyHit = false; this.padHits.clear(); },
+  endFrame() { if (typeof TouchPad !== 'undefined') TouchPad.endFrame(); this.hits.clear(); this.mLHit = this.mRHit = false; this.anyHit = false; this.padHits.clear(); },
 };
