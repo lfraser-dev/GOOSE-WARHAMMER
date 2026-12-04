@@ -86,8 +86,8 @@ class Player {
   }
   get cx() { return this.x + this.w / 2; }
   get cy() { return this.y + this.h / 2; }
-  shoulder() { return { x: this.cx + this.face * 6, y: this.y + this.h - 39 }; }
-  head() { return { x: this.cx + this.face * 21, y: this.y + this.h - 86 }; }
+  shoulder() { return { x: this.cx + this.face * 6, y: this.y + this.h - 45 }; }
+  head() { return { x: this.cx + this.face * 21, y: this.y + this.h - 92 }; }
   update(dt) {
     const I = Input;
     this.anim += dt;

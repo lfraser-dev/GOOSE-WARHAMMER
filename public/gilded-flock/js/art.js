@@ -201,120 +201,133 @@ function ceramite(ctx, pts, seed, y0, y1, o = {}) {
   gfill(ctx, pts, o.cols || ['#98a4c4', '#5c6684', '#262c3e'], 0, y0, 0, y1, { seed, smooth: o.smooth, lw: o.lw || 3, rim: 'rgba(210,228,255,0.7)', rdx: -2, rdy: 2, rw: 3 });
 }
 function drawGoose(ctx, p, X, Y, S = 1) {
-  if (p.onGround && !ART.flash) { ctx.save(); ctx.fillStyle = 'rgba(0,0,0,0.35)'; ctx.beginPath(); ctx.ellipse(X, Y - 1, 22 * S, 5 * S, 0, 0, TAU); ctx.fill(); ctx.restore(); }
+  if (p.onGround && !ART.flash) { ctx.save(); ctx.fillStyle = 'rgba(0,0,0,0.38)'; ctx.beginPath(); ctx.ellipse(X, Y - 1, 24 * S, 5.5 * S, 0, 0, TAU); ctx.fill(); ctx.restore(); }
   const t = p.anim, f = p.face;
   ctx.save(); ctx.translate(X, Y); ctx.scale(f * S * 1.15 * (p.sqx || 1), S * 1.15 * (p.sqy || 1));
   ART.flash = p.hurtFlash > 0; ART.flashCol = p.ghostCol || '#fff6e6';
-  const moving = p.onGround && Math.abs(p.vx) > 40;
-  const rp = p.runPhase || 0;
-  const bob = moving ? -Math.abs(Math.sin(rp)) * 3.5 : Math.sin(t * 2.4) * 1;
+  const moving = p.onGround && Math.abs(p.vx) > 40, rp = p.runPhase || 0;
+  const bob = moving ? -Math.abs(Math.sin(rp)) * 3.5 : Math.sin(t * 2.4) * 1, ub = bob - 5;
   let aa = p.aim; if (f < 0) aa = Math.PI - aa; aa = Math.atan2(Math.sin(aa), Math.cos(aa)); aa = clamp(aa, -1.55, 1.55);
   ctx.rotate(p.dashT > 0 ? 0.28 : (p.mLean || 0) - (p.recoil || 0) * 0.07 + (moving ? 0.07 * Math.sign(p.vx * f) : 0));
-  if (p.glide || p.flapT > 0) {
-    const fl = p.flapT > 0 ? Math.sin(p.flapT * 28) * 0.75 : Math.sin(t * 5) * 0.1;
-    drawWing(ctx, -8, -44 + bob, fl, 60);
+  const sway = clamp(p.vx * f, -200, 420) / 420, air = p.onGround ? 0 : clamp(p.vy, -400, 400) / 400, vent = p.dashT > 0 || p.rage > 0;
+  if (p.glide || p.flapT > 0) { const fl = p.flapT > 0 ? Math.sin(p.flapT * 28) * 0.75 : Math.sin(t * 5) * 0.1; drawWing(ctx, -8, -46 + ub, fl, 60); }
+
+  // ---- back-banner on a pole from the reliquary pack ----
+  { const px = -26, top = -98 + ub, wv = (k) => Math.sin(t * 7 + k) * 3 - sway * 6 - air * 4;
+    line(ctx, [[px + 2, -52 + ub], [px, top]], 3.4, colr('#3a2418'), 40, 0.1);
+    circ(ctx, px, top - 2, 3.4, C.gold, 1.8);
+    const fp = [[px - 1, top + 3], [px - 22 + wv(0), top + 2], [px - 24 + wv(1), top + 20], [px - 18 + wv(2), top + 16], [px - 12 + wv(3), top + 26], [px - 6 + wv(2), top + 18], [px - 1, top + 22]];
+    if (typeof gfill === 'function') gfill(ctx, fp, ['#e8d8b0', '#c8b48a', '#7a6640'], 0, top, 0, top + 26, { seed: 41, lw: 2.2, rim: 'rgba(255,250,230,0.6)', rdx: -1.5, rdy: 1.5, rw: 2 }); else cel(ctx, fp, C.parch, C.parchS, { seed: 41, lw: 2.2 });
+    drawSigil(ctx, px - 11 + wv(1) * 0.4, top + 11, 0.5, '#b3261e', 1.4);
   }
-  // cape
-  const cw = (k) => Math.sin(t * 9 + k) * 3 - clamp(p.vx * f, -200, 420) / 420 * 9 + (p.onGround ? 0 : -clamp(p.vy, -400, 400) / 100);
-  const capePts = [[-8, -50 + bob], [4, -48 + bob], [0, -26 + bob], [-6 + cw(1) * 0.3, -4], [-12, -1 + cw(5) * 0.3], [-17, -5 + cw(2) * 0.4], [-23, 0 + cw(6) * 0.4], [-30 + cw(3), -7 + cw(2)], [-33 + cw(4) * 0.6, -28], [-20, -46 + bob]];
-  if (typeof gfill === 'function') gfill(ctx, capePts, ['#d0402e', '#a5241a', '#4a0a08'], 0, -50, -30, 0, { seed: 8, lw: 3, rim: 'rgba(255,190,150,0.5)', rdx: -2, rdy: 2, rw: 3 }); else cel(ctx, capePts, C.cape, C.capeS, { seed: 8, dy: -3, dx: 3 });
-  line(ctx, [[-14, -40 + bob], [-20 + cw(2) * 0.2, -14]], 1.6, 'rgba(40,0,0,0.5)', 10, 0.3); line(ctx, [[-6, -38 + bob], [-9, -10]], 1.6, 'rgba(40,0,0,0.5)', 11, 0.3); // folds
+  // ---- cloak: a heavy red half-cape, torn at the hem, gold-trimmed ----
+  const cw = (k) => Math.sin(t * 9 + k) * 3 - sway * 9 - air * 4;
+  const capePts = [[-8, -52 + ub], [4, -50 + ub], [0, -26 + ub], [-5 + cw(1) * 0.3, -6], [-10, -2 + cw(5) * 0.3], [-15, -7 + cw(2) * 0.4], [-21, -1 + cw(6) * 0.4], [-27 + cw(3), -8 + cw(2)], [-31 + cw(4) * 0.6, -28], [-20, -48 + ub]];
+  if (typeof gfill === 'function') gfill(ctx, capePts, ['#d8442e', '#a5241a', '#3e0806'], 0, -52, -30, 0, { seed: 8, lw: 3, rim: 'rgba(255,190,150,0.5)', rdx: -2, rdy: 2, rw: 3 }); else cel(ctx, capePts, C.cape, C.capeS, { seed: 8 });
   line(ctx, [capePts[3], capePts[4], capePts[5], capePts[6], capePts[7]].map(([x, y]) => [x, y - 3]), 2.4, colr(C.gold), 9, 0.4);
-  // power pack
-  const vent = p.dashT > 0 || p.rage > 0;
-  // twin exhaust stacks, belching when dashing or enraged (and a lazy wisp otherwise)
-  for (const [vx, h] of [[-27, 16], [-19, 13]]) {
-    cel(ctx, [[vx - 3.5, -55 + bob - h], [vx + 3.5, -55 + bob - h], [vx + 3.5, -54 + bob], [vx - 3.5, -54 + bob]], C.steel, C.steelS, { seed: 81 + vx, lw: 2.6, j: 0.2 });
-    cel(ctx, [[vx - 5, -58 + bob - h], [vx + 5, -58 + bob - h], [vx + 5, -54 + bob - h], [vx - 5, -54 + bob - h]], C.gold, C.goldS, { seed: 85 + vx, lw: 2.2, j: 0.1 });
-    ctx.beginPath(); ctx.ellipse(vx, -58 + bob - h, 4, 1.6, 0, 0, TAU); ctx.fillStyle = vent ? '#ffb040' : INK; ctx.fill();
-    if (!ART.flash) { const k = (t * (vent ? 3 : 0.8) + vx * 0.05) % 1; ctx.save(); ctx.globalAlpha = (vent ? 0.6 : 0.25) * (1 - k); circ(ctx, vx - k * 10, -62 + bob - h - k * 22, 3 + k * 6, vent ? '#ffb070' : '#9a9088', 0); ctx.restore(); }
+  line(ctx, [[-14, -42 + ub], [-19 + cw(2) * 0.2, -14]], 1.6, 'rgba(40,0,0,0.5)', 10, 0.3); line(ctx, [[-6, -40 + ub], [-9, -10]], 1.6, 'rgba(40,0,0,0.5)', 11, 0.3);
+  // ---- reliquary power-pack: an arched shrine with a glowing window and organ-pipe exhausts ----
+  for (const [vx, h, a] of [[-31, 18, -0.35], [-24, 22, -0.2], [-17, 16, -0.05]]) {
+    ctx.save(); ctx.translate(vx, -58 + ub); ctx.rotate(a);
+    if (typeof gfill === 'function') gfill(ctx, [[-3, 0], [3, 0], [3, -h], [-3, -h]], ['#fff0b0', '#d8a83a', '#7a5418'], -3, 0, 3, 0, { seed: 81 + vx, lw: 2.2 }); else cel(ctx, [[-3, 0], [3, 0], [3, -h], [-3, -h]], C.gold, C.goldS, { seed: 81 + vx, lw: 2.2 });
+    ctx.beginPath(); ctx.ellipse(0, -h, 3.6, 1.6, 0, 0, TAU); ctx.fillStyle = vent ? '#ffb040' : INK; ctx.fill();
+    if (!ART.flash) { const k = (t * (vent ? 3 : 0.8) + vx * 0.05) % 1; ctx.save(); ctx.globalAlpha = (vent ? 0.6 : 0.22) * (1 - k); circ(ctx, -k * 8, -h - 4 - k * 20, 3 + k * 6, vent ? '#ffb070' : '#9a9088', 0); ctx.restore(); }
+    ctx.restore();
   }
-  ceramite(ctx, [[-30, -58 + bob], [-9, -60 + bob], [-7, -30 + bob], [-28, -28 + bob]], 83, -60 + bob, -28 + bob, { lw: 3.2 });
-  if (!ART.flash) { ctx.save(); ctx.globalCompositeOperation = 'lighter'; const vg = 0.35 + Math.sin(t * 6) * 0.1 + (vent ? 0.4 : 0); circ(ctx, -18, -33 + bob, 3, `rgba(255,170,80,${vg})`, 0); ctx.restore(); }
-  for (let i = 0; i < 3; i++) line(ctx, [[-26, -52 + i * 5 + bob], [-12, -53 + i * 5 + bob]], 1.6, INK, 86 + i, 0.1); // intake grille
-  line(ctx, [[-27, -36 + bob], [-10, -37 + bob]], 2.4, colr(C.gold), 84, 0.3);
-  // legs
+  ceramite(ctx, [[-32, -30 + ub], [-33, -54 + ub], [-27, -64 + ub], [-17, -67 + ub], [-9, -62 + ub], [-7, -30 + ub]], 83, -67 + ub, -30 + ub, { lw: 3.2 });
+  { const wx = -20, wy = -52 + ub; ctx.save(); ctx.beginPath(); ctx.moveTo(wx - 5, wy + 8); ctx.lineTo(wx - 5, wy - 3); ctx.quadraticCurveTo(wx, wy - 10, wx + 5, wy - 3); ctx.lineTo(wx + 5, wy + 8); ctx.closePath();
+    const gl = 0.6 + Math.sin(t * 5) * 0.15 + (vent ? 0.3 : 0); ctx.fillStyle = ART.flash ? ART.flashCol : `rgba(255,${180 + (vent ? 40 : 0)},90,${gl})`; ctx.fill(); ctx.lineWidth = 2.2; ctx.strokeStyle = INK; ctx.stroke();
+    line(ctx, [[wx, wy - 6], [wx, wy + 8]], 1.2, INK, 87, 0); line(ctx, [[wx - 5, wy + 2], [wx + 5, wy + 2]], 1.2, INK, 88, 0); ctx.restore();
+    if (!ART.flash) { ctx.save(); ctx.globalCompositeOperation = 'lighter'; glow(ctx, wx, wy, 16, `rgba(255,170,80,${0.4 * gl})`); ctx.restore(); } }
+  line(ctx, [[-32, -38 + ub], [-8, -39 + ub]], 2.4, colr(C.gold), 84, 0.3);
+  // censer swinging from the pack
+  { const ca = Math.sin(t * 3) * 0.4 - sway * 0.5, cx0 = -30, cy0 = -34 + ub, ex = cx0 + Math.sin(ca) * 12, ey = cy0 + Math.cos(ca) * 12;
+    line(ctx, [[cx0, cy0], [ex, ey]], 1.2, colr(C.gold), 89, 0); cel(ctx, ePts(ex, ey + 3, 3.4, 4, 8), C.brass, C.brassS, { seed: 90, smooth: true, lw: 1.6 });
+    if (!ART.flash && Math.random() < 0.15 && typeof P === 'function' && p.cx !== undefined && G.player === p) P({ kind: 'smoke', x: p.cx - f * 34, y: p.y + p.h - 34, vx: rand(-10, 10), vy: -rand(10, 30), life: 0.9, size: 4, drag: 1, col: 'rgba(220,210,190,' }); }
+
+  // ---- legs: plated thighs, gilded knees, greaves and armoured webbed boots ----
   let la = 0.05, lb = -0.05, bend = 0.15;
-  if (moving) { la = Math.sin(rp) * 0.75; lb = -la; bend = 0.35; }
-  else if (!p.onGround) { la = 0.55; lb = -0.25; bend = 0.9; }
+  if (moving) { la = Math.sin(rp) * 0.75; lb = -la; bend = 0.35; } else if (!p.onGround) { la = 0.55; lb = -0.25; bend = 0.9; }
   const leg = (hx, ang, front) => {
-    const hy = -22 + bob * 0.5;
-    const kx = hx + Math.sin(ang) * 11, ky = hy + Math.cos(ang) * 11;
-    const fx = kx + Math.sin(ang - bend) * 11, fy = ky + Math.cos(ang - bend) * 11;
-    limb(ctx, [[hx, hy], [kx, ky], [fx, fy]], 9.5, front ? C.armour : C.armourS, front ? 71 : 72);
-    if (front) { const gx = (kx + fx) / 2, gy = (ky + fy) / 2, ga = Math.atan2(fy - ky, fx - kx); ctx.save(); ctx.translate(gx, gy); ctx.rotate(ga); ceramite(ctx, [[-6, -6], [6, -6.5], [7, 6], [-6, 6.5]], 78, -6, 6, { lw: 2.2 }); ctx.restore(); } // greave
-    cel(ctx, ePts(kx + 1, ky, 5.5, 4.5, 7), C.gold, C.goldS, { seed: front ? 76 : 77, smooth: true, lw: 2.4 });
-    shp(ctx, [[fx - 6, fy - 3], [fx + 6, fy - 3], [fx + 15, fy - 1], [fx + 12, fy + 1], [fx + 8, fy], [fx + 5, fy + 2], [fx - 7, fy + 2]], C.beak, { seed: front ? 73 : 74, lw: 2.6, j: 0.3 });
+    const hy = -27 + bob * 0.5, kx = hx + Math.sin(ang) * 13.5, ky = hy + Math.cos(ang) * 13.5, fx = kx + Math.sin(ang - bend) * 13.5, fy = ky + Math.cos(ang - bend) * 13.5;
+    const dark = front ? null : ['#6a7490', '#3e4660', '#1c2232'];
+    limb(ctx, [[hx, hy], [kx, ky], [fx, fy]], 10, front ? C.armour : C.armourS, front ? 71 : 72);
+    ctx.save(); ctx.translate((hx + kx) / 2, (hy + ky) / 2); ctx.rotate(Math.atan2(ky - hy, kx - hx) - Math.PI / 2); ceramite(ctx, [[-7, -6], [7, -6], [6, 6], [-6, 7]], front ? 70 : 69, -6, 7, { lw: 2.4, cols: dark || undefined }); ctx.restore(); // thigh plate
+    ctx.save(); ctx.translate((kx + fx) / 2, (ky + fy) / 2); ctx.rotate(Math.atan2(fy - ky, fx - kx) - Math.PI / 2); ceramite(ctx, [[-6, -6], [6, -6], [7, 5], [-6, 6]], front ? 78 : 79, -6, 6, { lw: 2.2, cols: dark || undefined }); ctx.restore(); // greave
+    cel(ctx, ePts(kx + 1, ky, 5.5, 5, 8), C.gold, C.goldS, { seed: front ? 76 : 77, smooth: true, lw: 2.4 });
+    if (front) drawSigil(ctx, kx + 1, ky, 0.28, '#7a1a10', 1);
+    ceramite(ctx, [[fx - 7, fy - 6], [fx + 5, fy - 7], [fx + 8, fy - 1], [fx - 7, fy - 1]], front ? 73 : 74, fy - 7, fy - 1, { lw: 2.2, cols: dark || undefined }); // boot
+    shp(ctx, [[fx - 2, fy - 2], [fx + 8, fy - 2.5], [fx + 16, fy - 0.5], [fx + 13, fy + 1.5], [fx + 9, fy + 0.5], [fx + 6, fy + 2], [fx - 3, fy + 2]], C.beak, { seed: front ? 75 : 74, lw: 2.4, j: 0.2 });
+    circ(ctx, fx + 15, fy, 1.4, '#e8e0d0', 0.8);
   };
   leg(-4, lb, false);
-  // melee arm (resting behind the body unless mid-swing)
+  // ---- melee arm, behind the body unless swinging ----
   const mk = p.melee || 'chainsword', mActive = !!p.mActive;
-  const sa = p.swordA !== undefined ? p.swordA : MELEE[mk].rest + Math.sin(t * 2) * 0.04;
-  const sext = p.swordExt || 0;
+  const sa = p.swordA !== undefined ? p.swordA : MELEE[mk].rest + Math.sin(t * 2) * 0.04, sext = p.swordExt || 0;
   const drawMeleeArm = () => {
-    ctx.save(); ctx.translate(mActive ? 2 : -2, -41 + bob); ctx.rotate(sa);
-    limb(ctx, [[0, 0], [13 + sext, 0]], 9, mActive ? C.armour : C.armourS, 75);
-    ctx.translate(16 + sext, 0); ctx.scale(1.12, 1.12);
+    ctx.save(); ctx.translate(mActive ? 2 : -2, -41 + ub); ctx.rotate(sa);
+    limb(ctx, [[0, 0], [13 + sext, 0]], 9.5, mActive ? C.armour : C.armourS, 75);
+    ceramite(ctx, [[4 + sext * 0.5, -6], [13 + sext, -6], [14 + sext, 6], [4 + sext * 0.5, 6]], 66, -6, 6, { lw: 2, cols: mActive ? undefined : ['#6a7490', '#3e4660', '#1c2232'] }); // vambrace
+    ctx.translate(16 + sext, 0); ctx.scale(1.0, 1.0);
     if (mActive && (p.mDir || 0) > 0) ctx.scale(1, -1);
     drawMeleeWeapon(ctx, mk, p.anim * (mActive ? 5 : 0.4), mActive);
     circ(ctx, 0, 0, 6, C.armourS, 2.6);
     ctx.restore();
   };
   if (!mActive && !p.bare) drawMeleeArm();
-  // torso
-  ceramite(ctx, [[-16, -50 + bob], [8, -53 + bob], [18, -40 + bob], [16, -22 + bob], [5, -15], [-13, -16], [-19, -34 + bob]], 11, -53 + bob, -15, { smooth: true });
-  ceramite(ctx, [[-6, -46 + bob], [10, -48 + bob], [15, -37 + bob], [11, -27 + bob], [-4, -27 + bob]], 18, -48 + bob, -27 + bob, { smooth: true, lw: 2.4, cols: ['#b0bad6', '#727c9a', '#3a4258'] });
-  line(ctx, [[-12, -50 + bob], [8, -52 + bob], [17, -41 + bob]], 2.8, colr(C.gold), 19, 0.3);
-  if (!ART.flash) { // specular glints on the ceramite
-    line(ctx, [[-14, -44 + bob], [-15, -32 + bob]], 1.8, 'rgba(220,232,255,0.6)', 191, 0.1);
-    line(ctx, [[-2, -44 + bob], [8, -45 + bob]], 1.6, 'rgba(220,232,255,0.55)', 192, 0.1);
-    ctx.save(); ctx.globalAlpha = 0.35; cel(ctx, [[-13, -22], [14, -24], [12, -17], [-11, -16]], '#1a1d28', '#1a1d28', { seed: 193, lw: 0, j: 0.2 }); ctx.restore();
-  }
-  drawGooseSkull(ctx, 3, -37 + bob, 0.6, C.gold, C.goldS);
-  line(ctx, [[-16, -22], [16, -22]], 5.5, colr('#3a2a1e'), 12, 0.3);
-  cel(ctx, ePts(2, -22, 5, 4, 7), C.gold, C.goldS, { seed: 20, smooth: true, lw: 2.2 });
-  cel(ctx, [[3, -20], [12, -20], [11, -4], [7.5, -7], [4, -3]], C.cape, C.capeS, { seed: 13, lw: 2.6 });
-  line(ctx, [[3.5, -19], [4.5, -4]], 1.6, colr(C.gold), 29, 0.2); line(ctx, [[11.5, -19], [10.5, -5]], 1.6, colr(C.gold), 30, 0.2);
-  cel(ctx, [[-14, -34 + bob], [-8, -35 + bob], [-9, -20 + bob], [-11, -23 + bob], [-13, -19 + bob]], C.parch, C.parchS, { seed: 31, lw: 2.2, j: 0.3 });
-  circ(ctx, -11, -34 + bob, 3.5, C.red, 2);
+  // ---- torso: barrel chest, gilded goose-eagle, ribbed abdomen, tabard ----
+  ceramite(ctx, [[-17, -52 + ub], [8, -55 + ub], [19, -42 + ub], [18, -30 + ub], [14, -25], [3, -20], [-13, -21], [-20, -34 + ub]], 11, -55 + ub, -20, { smooth: true });
+  ceramite(ctx, [[-8, -49 + ub], [10, -51 + ub], [16, -40 + ub], [13, -30 + ub], [-5, -29 + ub]], 18, -51 + ub, -29 + ub, { smooth: true, lw: 2.4, cols: ['#b8c2de', '#76809e', '#3a4258'] });
+  for (let i = 0; i < 3; i++) line(ctx, [[-12 + i, -32 + i * 4], [12 - i, -33 + i * 4]], 1.6, 'rgba(20,24,36,0.7)', 190 + i, 0.1); // abdominal ridges
+  { const ex = 8, ey = -43 + ub; for (const s of [-1, 1]) for (let k = 0; k < 3; k++) { ctx.save(); ctx.translate(ex + s * 3, ey); ctx.scale(s, 1); ctx.rotate(-0.25 - k * 0.3); cel(ctx, [[0, -1.6], [10 - k * 2, -1.2], [11 - k * 2, 0.8], [0, 1.6]], C.gold, C.goldS, { seed: 195 + k + (s > 0 ? 5 : 0), lw: 1.4, j: 0.1 }); ctx.restore(); }
+    drawGooseSkull(ctx, ex, ey + 1, 0.42, C.gold, C.goldS); }
+  if (!ART.flash) { line(ctx, [[-14, -46 + ub], [-15, -33 + ub]], 1.8, 'rgba(220,232,255,0.6)', 191, 0.1); line(ctx, [[-2, -48 + ub], [8, -49 + ub]], 1.6, 'rgba(230,240,255,0.65)', 192, 0.1); }
+  line(ctx, [[-16, -25], [16, -26]], 5.5, colr('#3a2a1e'), 12, 0.3);
+  cel(ctx, ePts(2, -25.5, 5.5, 4.5, 8), C.gold, C.goldS, { seed: 20, smooth: true, lw: 2.2 }); drawGooseSkull(ctx, 1.4, -25.5, 0.22, C.goldS, '#4a3410');
+  { const tw = Math.sin(t * 6) * 1.2 - sway * 2; cel(ctx, [[2, -23], [13, -23], [12 + tw, -4], [7.5 + tw, -7], [3 + tw, -3]], C.cape, C.capeS, { seed: 13, lw: 2.6 });
+    line(ctx, [[3, -22], [3.5 + tw, -4]], 1.6, colr(C.gold), 29, 0.2); line(ctx, [[12, -22], [11.5 + tw, -5]], 1.6, colr(C.gold), 30, 0.2); drawSigil(ctx, 7.5 + tw * 0.5, -14, 0.32, '#e8c060', 1); }
+  cel(ctx, [[-15, -36 + ub], [-9, -37 + ub], [-10, -21 + ub], [-12, -24 + ub], [-14, -20 + ub]], C.parch, C.parchS, { seed: 31, lw: 2.2, j: 0.3 }); circ(ctx, -12, -36 + ub, 3.5, C.red, 2); // purity seal
   leg(4, la, true);
-  // halo, neck, ruff, head
-  const honk = p.honkT > 0;
-  const hdx = honk ? 9 : 0, hdy = honk ? 5 : 0;
-  const neckBob = moving ? Math.sin(rp * 2) * 1.5 : 0;
-  const hx = 16 + hdx, hy = -75 + bob + hdy + neckBob;
+  // ---- gorget, neck, halo, head ----
+  const honk = p.honkT > 0, hdx = honk ? 9 : 0, hdy = honk ? 5 : 0, neckBob = moving ? Math.sin(rp * 2) * 1.5 : 0;
+  const hx = 16 + hdx, hy = -75 + ub + hdy + neckBob;
   ctx.save();
-  for (let i = 0; i < 10; i++) { const a = (i / 10) * TAU + t * 0.5, r0 = 13, r1 = 17 + (i % 2) * 3; ctx.beginPath(); ctx.moveTo(hx - 7 + Math.cos(a) * r0 * 1.1, hy - 10 + Math.sin(a) * r0 * 0.42); ctx.lineTo(hx - 7 + Math.cos(a) * r1 * 1.1, hy - 10 + Math.sin(a) * r1 * 0.42); ctx.lineWidth = 2; ctx.strokeStyle = colr('rgba(255,225,140,0.8)'); ctx.stroke(); }
+  for (let i = 0; i < 10; i++) { const a = (i / 10) * TAU + t * 0.5, r0 = 13, r1 = 17 + (i % 2) * 3; ctx.beginPath(); ctx.moveTo(hx - 7 + Math.cos(a) * r0 * 1.1, hy - 10 + Math.sin(a) * r0 * 0.42); ctx.lineTo(hx - 7 + Math.cos(a) * r1 * 1.1, hy - 10 + Math.sin(a) * r1 * 0.42); ctx.lineWidth = 1.6; ctx.strokeStyle = 'rgba(255,230,150,0.55)'; ctx.stroke(); }
   ctx.beginPath(); ctx.ellipse(hx - 7, hy - 10, 15, 6, -0.25, 0, TAU);
-  ctx.lineWidth = 7; ctx.strokeStyle = INK; ctx.stroke(); ctx.lineWidth = 3.5; ctx.strokeStyle = colr(C.gold); ctx.stroke();
-  ctx.lineWidth = 1.2; ctx.strokeStyle = colr('#fff4c0'); ctx.stroke();
+  ctx.lineWidth = 7; ctx.strokeStyle = INK; ctx.stroke(); ctx.lineWidth = 3.5; ctx.strokeStyle = colr(C.gold); ctx.stroke(); ctx.lineWidth = 1.2; ctx.strokeStyle = colr('#fff4c0'); ctx.stroke();
   ctx.restore();
-  limb(ctx, [[4, -47 + bob], [11, -56 + bob], [7 + hdx * 0.4, -64 + bob + hdy * 0.5], [hx - 5, hy + 2]], 11, C.white, 14);
-  line(ctx, [[9, -54 + bob], [11, -58 + bob]], 1.4, colr(C.whiteS), 32, 0.3);
-  line(ctx, [[7, -62 + bob], [9, -65 + bob]], 1.4, colr(C.whiteS), 33, 0.3);
-  shp(ctx, [[-6, -50 + bob], [-3, -56 + bob], [0, -51 + bob], [3, -57 + bob], [6, -51 + bob], [9, -56 + bob], [12, -50 + bob], [3, -46 + bob]], C.white, { seed: 34, lw: 2.4, j: 0.5 });
-  cel(ctx, ePts(3, -49 + bob, 11, 5, 8), C.gold, C.goldS, { seed: 15, smooth: true, lw: 2.8 });
-  ctx.save(); ctx.translate(hx, hy); ctx.scale(1.15, 1.15); drawGooseHead(ctx, 0, 0, honk); ctx.restore();
-  // gun arm + pauldron
+  limb(ctx, [[4, -50 + ub], [11, -58 + ub], [7 + hdx * 0.4, -65 + ub + hdy * 0.5], [hx - 5, hy + 2]], 11, C.white, 14);
+  line(ctx, [[9, -57 + ub], [11, -60 + ub]], 1.4, colr(C.whiteS), 32, 0.3); line(ctx, [[7, -63 + ub], [9, -66 + ub]], 1.4, colr(C.whiteS), 33, 0.3);
+  shp(ctx, [[-5, -53 + ub], [-2, -59 + ub], [1, -54 + ub], [4, -60 + ub], [7, -54 + ub], [10, -59 + ub], [13, -53 + ub], [4, -49 + ub]], C.white, { seed: 34, lw: 2.2, j: 0.5 }); // feather ruff
+  ceramite(ctx, [[-8, -48 + ub], [-6, -55 + ub], [14, -56 + ub], [16, -49 + ub], [4, -45 + ub]], 15, -56 + ub, -45 + ub, { lw: 2.6 }); // high gorget
+  line(ctx, [[-6, -55 + ub], [14, -56 + ub]], 2.4, colr(C.gold), 151, 0.1);
+  ctx.save(); ctx.translate(hx, hy); ctx.scale(1.08, 1.08); drawGooseHead(ctx, 0, 0, honk); ctx.restore();
+  // ---- gun arm ----
   if (mActive) aa = lerp(aa, 1.15, 0.8);
-  ctx.save(); ctx.translate(5, -34 + bob); ctx.rotate(aa); ctx.translate(-(p.recoil || 0) * 12, 0);
-  limb(ctx, [[-6, -8], [2, -2], [12, 1]], 10, C.armour, 16);
-  ctx.scale(1.2, 1.2);
+  ctx.save(); ctx.translate(5, -34 + ub); ctx.rotate(aa); ctx.translate(-(p.recoil || 0) * 12, 0);
+  limb(ctx, [[-6, -8], [2, -2], [12, 1]], 10.5, C.armour, 16);
+  ceramite(ctx, [[1, -5], [11, -4], [12, 6], [1, 5]], 161, -5, 6, { lw: 2 });
+  ctx.scale(1.08, 1.08);
   if (!p.bare) drawGun(ctx, p.ranged || 'bolter', p);
   ctx.restore();
-  // a proper great pauldron: a domed shoulder plate with a gilded rim, studs and the Flock's skull
-  ceramite(ctx, [[-13, -50 + bob], [-6, -57 + bob], [4, -59 + bob], [12, -54 + bob], [14, -44 + bob], [10, -37 + bob], [-4, -35 + bob], [-14, -40 + bob]], 17, -59 + bob, -35 + bob, { smooth: true, lw: 3.4, cols: ['#a8b4d4', '#5c6684', '#22283a'] });
-  if (!ART.flash) line(ctx, [[-8, -54 + bob], [2, -57 + bob], [9, -54 + bob]], 1.8, 'rgba(235,242,255,0.75)', 37, 0.1); // specular
-  line(ctx, [[-14, -41 + bob], [-4, -36 + bob], [10, -38 + bob], [14, -45 + bob]], 3.2, colr(C.gold), 35, 0.3);
-  for (const [sx, sy] of [[-9, -40], [1, -37], [10, -40]]) circ(ctx, sx, sy + bob, 1.4, C.goldS, 0);
-  drawGooseSkull(ctx, 0, -48 + bob, 0.5, C.white, C.whiteS);
-  if (!mActive) seal(ctx, -9, -38 + bob, 0.38, t, 36);
+  // ---- the great pauldron: a raised gold rim, a skull boss, studs, a seal and tassels ----
+  const pb = -1 + ub;
+  ctx.save(); ctx.translate(-4, -46 + pb); ctx.scale(0.86, 0.86); ctx.translate(0, 46 - pb);
+  for (let i = 0; i < 3; i++) line(ctx, [[-6 + i * 6, -35 + pb], [-7 + i * 6 + Math.sin(t * 4 + i) * 1.5, -27 + pb]], 1.6, colr(i === 1 ? '#b3261e' : C.gold), 170 + i, 0.2); // tassels
+  ceramite(ctx, [[-15, -50 + pb], [-8, -59 + pb], [4, -62 + pb], [14, -56 + pb], [17, -45 + pb], [12, -37 + pb], [-4, -35 + pb], [-16, -40 + pb]], 17, -62 + pb, -35 + pb, { smooth: true, lw: 3.4, cols: ['#b0bcdc', '#5c6684', '#20263a'] });
+  line(ctx, [[-16, -41 + pb], [-4, -36 + pb], [12, -38 + pb], [17, -46 + pb]], 3.6, colr(C.gold), 35, 0.3);
+  line(ctx, [[-13, -50 + pb], [-6, -57 + pb], [4, -60 + pb], [12, -55 + pb]], 2, colr(C.gold), 351, 0.3);
+  for (const [sx, sy] of [[-10, -41], [0, -38], [10, -40]]) circ(ctx, sx, sy + pb, 1.6, C.goldS, 0.8);
+  cel(ctx, ePts(1, -49 + pb, 7, 6, 10), C.gold, C.goldS, { seed: 172, smooth: true, lw: 2 }); drawGooseSkull(ctx, 0.4, -49 + pb, 0.42, C.white, C.whiteS);
+  if (!ART.flash) line(ctx, [[-8, -56 + pb], [2, -59 + pb], [9, -56 + pb]], 1.8, 'rgba(235,242,255,0.8)', 37, 0.1);
+  if (!mActive) seal(ctx, -10, -38 + pb, 0.38, t, 36);
+  ctx.restore();
   if (mActive) {
-    drawSmear(ctx, p, bob);
+    drawSmear(ctx, p, ub);
     const tr = p.trail || [];
     for (const [back, al] of [[7, 0.18], [3, 0.32]]) {
       const e = tr[tr.length - 1 - back]; if (!e || p.anim - e.t > 0.09) continue;
-      ctx.save(); ctx.globalAlpha = al; ctx.translate(2, -41 + bob); ctx.rotate(e.a); ctx.translate(16 + e.ext, 0); ctx.scale(1.12, 1.12);
+      ctx.save(); ctx.globalAlpha = al; ctx.translate(2, -41 + ub); ctx.rotate(e.a); ctx.translate(16 + e.ext, 0); ctx.scale(1.0, 1.0);
       if ((p.mDir || 0) > 0) ctx.scale(1, -1);
       const fl = ART.flash, fc = ART.flashCol; ART.flash = true; ART.flashCol = '#fff2cc';
       drawMeleeWeapon(ctx, mk, p.anim * 5, false);
