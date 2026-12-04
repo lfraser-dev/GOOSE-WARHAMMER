@@ -49,7 +49,7 @@ function startLevel(i) {
   G.obj.cages = G.enemies.filter((e) => e.cage).length; G.obj.marks = G.enemies.filter((e) => e.marked).length;
   G.arenas = World.arenas.map((a) => new Arena(a));
   G.bossArena = World.boss ? Object.assign({}, World.boss, { state: 'idle' }) : null;
-  Music.boss = false;
+  Music.boss = false; Music.setLevel(i);
   G.cam.x = G.player.cx - 520; G.cam.y = World.H * TS - VH;
   Game.deadT = 0; Game.state = 'play'; Game.level = i;
   const L = LEVELS[i];
