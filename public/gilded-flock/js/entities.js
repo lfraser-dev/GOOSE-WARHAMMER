@@ -221,7 +221,7 @@ class Player {
   }
   fire() {
     const rage = this.rage > 0, W = this.ranged, sh = this.shoulder();
-    const spec = { bolter: [0.135, 0.085], pistols: [0.085, 0.04], scatter: [0.55, 0.2], flamer: [0.035, 0.02], mortar: [0.7, 0.26], arbalest: [0.62, 0.24], gatling: [lerp(0.13, 0.036, this.spin), 0.013], tesla: [0.24, 0.12], swarm: [0.6, 0.22], saw: [0.42, 0.16], melta: [0.7, 0.3], plasma: [0.5, 0.3], organ: [0.095, 0.03], bell: [0.8, 0.22] }[W];
+    const spec = { bolter: [0.135, 0.085], pistols: [0.085, 0.04], scatter: [0.55, 0.2], flamer: [0.035, 0.02], mortar: [0.7, 0.26], arbalest: [0.62, 0.24], gatling: [lerp(0.13, 0.036, this.spin), 0.013], tesla: [0.24, 0.12], swarm: [0.6, 0.22], saw: [0.42, 0.16], melta: [0.7, 0.3], storm: [0.32, 0.12], inferno: [0.42, 0.2], exitus: [0.9, 0.3], plasma: [0.5, 0.3], organ: [0.095, 0.03], bell: [0.8, 0.22] }[W];
     const up = upLevel(W), perk = up >= 3, um = 1 + 0.2 * Math.min(up, 2);
     this.shootCd = spec[0] * (rage ? 0.55 : 1) * (1 - 0.05 * Math.min(up, 2));
     if (!rage && !(perk && W === 'gatling' && this.spin > 0.9)) this.heat += spec[1] * (1 - 0.12 * Math.min(up, 2));
@@ -304,6 +304,20 @@ class Player {
         this.vx -= Math.cos(a) * 200; this.muzzle = 0.1; this.recoil = 1; G.kick(a, 16);
         break;
       }
+      case 'storm': {
+        const n = perk ? 3 : 2;
+        for (let k = 0; k < n; k++) setTimeout(() => { if (G.player !== this || this.dead) return; const sh = this.shoulder(), aa = this.aim + rand(-0.04, 0.04), off = k % 2 ? -4 : 4; const bx = sh.x + Math.cos(aa) * 82 + Math.cos(aa + Math.PI / 2) * off, by = sh.y + Math.sin(aa) * 82 + Math.sin(aa + Math.PI / 2) * off; G.shots.push(new Shot('bolt', bx, by, aa, { dmg: 2 * dm })); this.muzzle = 0.06; this.recoil = 0.7; Sfx.shot(); G.kick(aa, 6); shell(); P({ kind: 'flash', x: bx, y: by, a: aa, life: 0.05, size: 56, add: true }); }, k * 60);
+        this.vx -= Math.cos(a) * 60; G.addShake(3);
+        break;
+      }
+      case 'inferno':
+        fireMelta(this, a, 7 * dm, perk ? 420 : 210);
+        this.vx -= Math.cos(a) * 90; this.muzzle = 0.1; this.recoil = 0.8; Sfx.flame(); Sfx.zap(0.5); G.addShake(4); G.kick(a, 10);
+        break;
+      case 'exitus':
+        G.shots.push(new Shot('stake', mx, my, a, { dmg: 8 * dm, speed: 2800, pierce: true, maxHits: 8, life: 0.6, exitus: perk }));
+        this.vx -= Math.cos(a) * 180; this.muzzle = 0.12; this.recoil = 1; Sfx.blunder(); Sfx.clank(); G.addShake(6); G.kick(a, 18); flash(110, 3); shell();
+        break;
       case 'gatling':
         G.shots.push(new Shot('slug', mx, my, a + rand(-0.07, 0.07), { dmg: dm }));
         this.vx -= Math.cos(a) * 12; this.muzzle = 0.04; this.recoil = 0.35; Sfx.gat(); G.addShake(1.6); G.kick(a, 3.5); flash(48); shell();
@@ -393,15 +407,16 @@ class Player {
     const RL = this.relic(), sl = Object.assign({}, sl0, RL && RL.slam ? { r: sl0.r * RL.slam } : {});
     const x = this.cx + this.face * 84, y = this.y + this.h, rage = this.rage > 0 ? 2 : 1;
     if (RL && RL.onSlam) RL.onSlam(this, x, y);
-    const plain = sl.style === 'rend'; // a raw chainblade impact: no thunder-hammer lightning
-    if (!plain) G.fx.push({ type: 'lightning', x, y, t: 0, max: 0.4 });
-    P({ kind: 'ring', x, y: y - 10, life: 0.35, size: sl.r, col: plain ? '#ffd0a0' : '#bfe8ff' });
-    P({ kind: 'light', x, y: y - 40, life: 0.3, size: plain ? 220 : 320, col: plain ? 'rgba(255,170,90,0.8)' : 'rgba(150,210,255,0.9)' });
-    sparks(x, y - 10, 26, plain ? '#ffd36a' : '#bfe8ff', 600); dust(x, y, 14);
+    const plain = sl.style === 'rend', holy = sl.style === 'holy'; // chainblades thud, the Crozius rings gold; only the hammer calls lightning
+    if (!plain && !holy) G.fx.push({ type: 'lightning', x, y, t: 0, max: 0.4 });
+    P({ kind: 'ring', x, y: y - 10, life: 0.35, size: sl.r, col: plain ? '#ffd0a0' : holy ? '#ffe9a0' : '#bfe8ff' });
+    if (holy) P({ kind: 'ring', x, y: y - 10, life: 0.5, size: sl.r * 1.5, col: '#fff6c0' });
+    P({ kind: 'light', x, y: y - 40, life: 0.3, size: plain ? 220 : 320, col: plain ? 'rgba(255,170,90,0.8)' : holy ? 'rgba(255,220,130,0.9)' : 'rgba(150,210,255,0.9)' });
+    sparks(x, y - 10, 26, plain ? '#ffd36a' : holy ? '#fff2b0' : '#bfe8ff', 600); dust(x, y, 14);
     if (plain) blood(x, y - 20, 6);
     for (let i = 0; i < 6; i++) gib(x + rand(-40, 40), y - 6, 'stone', { size: rand(4, 8), life: 1.5 });
     decal(x, y + 1, 26, 'rgba(20,12,8,0.85)');
-    if (plain) { Sfx.boom(1.1); Sfx.slash(); } else Sfx.thunder(); G.addShake(15); G.freeze = Math.max(G.freeze, 0.08);
+    if (plain) { Sfx.boom(1.1); Sfx.slash(); } else if (holy) { Sfx.boom(1.1); Sfx.bell(); } else Sfx.thunder(); G.addShake(15); G.freeze = Math.max(G.freeze, 0.08);
     for (const e of G.enemies) if (!e.dead && e.spawnT <= 0 && dist(e.cx, e.cy, x, y - 30) < sl.r + e.w / 2) { e.hurt(sl.dmg * rage, sgn(e.cx - x) * 520, -580, 'heavy'); e.stunned(0.8); }
     if (G.boss && G.boss.alive() && G.boss.hitRect({ x: x - sl.r, y: y - sl.r, w: sl.r * 2, h: sl.r })) G.boss.hurt(sl.dmg * rage);
     for (const pr of [...World.props.values()]) if (dist((pr.tx + 0.5) * TS, (pr.ty + 0.5) * TS, x, y) < sl.r) damageProp(pr, 3);
@@ -996,6 +1011,7 @@ function spawnEnemy(type, x, y) {
   else if (type === 'marksman') out.push(new Marksman(x, y));
   else if (type === 'gargoyle') out.push(new Gargoyle(x, y));
   else if (type === 'bearer') out.push(new Bearer(x, y));
+  else if (type === 'cage') out.push(new Cage(x, y));
   for (const en of out) dressHeretic(en);
   G.enemies.push(...out);
   return out;
@@ -1011,6 +1027,7 @@ const CULTS = {
 };
 const CULT_KEYS = Object.keys(CULTS);
 function dressHeretic(e) {
+  if (e.cage) return;
   const lv = (typeof Game !== 'undefined' && Game.level) || 0;
   const pool = [CULT_KEYS[lv % 6], CULT_KEYS[(lv * 7 + 2) % 6], 'crimson'];
   e.remap = CULTS[pick(pool)];
@@ -1118,6 +1135,10 @@ class Arena {
     const p = G.player;
     if (this.state === 'idle') {
       if (!p.dead && p.cx > (this.x0 + 1.6) * TS && p.cx < this.x1 * TS) this.start();
+    } else if (this.state === 'active' && this.hold) { // hold the line: endless heretics until the timer runs out
+      this.alive = this.alive.filter((e) => !e.dead); this.holdT -= dt; this.wait -= dt;
+      if (this.holdT <= 0) { for (const e of this.alive) e.hurt(999, 0, -300, 'heavy'); this.finish(); return; }
+      if (this.alive.length < 4 && this.wait <= 0) { this.wait = 2.2; this.spawnWave((this.wave + 1) % this.waves.length, true); }
     } else if (this.state === 'active') {
       this.alive = this.alive.filter((e) => !e.dead);
       if (this.alive.length === 0) {
@@ -1128,15 +1149,15 @@ class Arena {
   }
   start() {
     this.state = 'active'; setGates(this.gates, true); Sfx.gate(); G.addShake(8);
-    G.banner(this.title, this.sub); G.camLock = { x0: this.x0 * TS, x1: (this.x1 + 1) * TS }; this.wait = 1.4;
+    G.banner(this.title, this.sub); G.camLock = { x0: this.x0 * TS, x1: (this.x1 + 1) * TS }; this.wait = 1.4; if (this.hold) this.holdT = this.hold;
   }
-  spawnWave(i) {
+  spawnWave(i, quiet) {
     this.wave = i;
     const rw = this.rewards && this.rewards[i - 1];
     if (rw) G.pickups.push(new Pickup((rw.x + 0.5) * TS, rw.y * TS, rw.kind));
     let k = 0;
     for (const s of this.waves[i]) for (const e of spawnEnemy(s.t, (s.x + 0.5) * TS, (s.y + 1) * TS)) { e.spawnT = 0.8 + k++ * 0.1; e.aggro = true; this.alive.push(e); G.fx.push({ type: 'warp', x: e.cx, y: e.y + e.h, t: 0, max: e.spawnT }); }
-    G.text(G.cam.x + 640, G.cam.y + 200, `WAVE ${i + 1} / ${this.waves.length}`, '#e07aff', 40, { vy: -20, max: 1.6, rot: 0, font: F_TITLE });
+    if (!quiet) G.text(G.cam.x + 640, G.cam.y + 200, `WAVE ${i + 1} / ${this.waves.length}`, '#e07aff', 40, { vy: -20, max: 1.6, rot: 0, font: F_TITLE });
     Sfx.gate();
   }
   finish() {
@@ -1148,6 +1169,6 @@ class Arena {
     if (this.state !== 'active') return;
     for (const e of this.alive) e.dead = true;
     G.enemies = G.enemies.filter((e) => !this.alive.includes(e));
-    this.alive = []; this.state = 'idle'; this.wave = -1; setGates(this.gates, false); G.camLock = null;
+    this.alive = []; this.state = 'idle'; this.wave = -1; setGates(this.gates, false); G.camLock = null; this.holdT = this.hold;
   }
 }

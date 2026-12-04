@@ -237,7 +237,7 @@ function drawGoose(ctx, p, X, Y, S = 1) {
     circ(ctx, 0, 0, 6, C.armourS, 2.6);
     ctx.restore();
   };
-  if (!mActive) drawMeleeArm();
+  if (!mActive && !p.bare) drawMeleeArm();
   // torso
   cel(ctx, [[-16, -50 + bob], [8, -53 + bob], [18, -40 + bob], [16, -22 + bob], [5, -15], [-13, -16], [-19, -34 + bob]], C.armour, C.armourS, { seed: 11, smooth: true });
   cel(ctx, [[-6, -46 + bob], [10, -48 + bob], [15, -37 + bob], [11, -27 + bob], [-4, -27 + bob]], '#68738f', '#3e4558', { seed: 18, smooth: true, lw: 2.4 });
@@ -272,7 +272,7 @@ function drawGoose(ctx, p, X, Y, S = 1) {
   ctx.save(); ctx.translate(5, -34 + bob); ctx.rotate(aa); ctx.translate(-(p.recoil || 0) * 12, 0);
   limb(ctx, [[-6, -8], [2, -2], [12, 1]], 10, C.armour, 16);
   ctx.scale(1.2, 1.2);
-  drawGun(ctx, p.ranged || 'bolter', p);
+  if (!p.bare) drawGun(ctx, p.ranged || 'bolter', p);
   ctx.restore();
   // a proper great pauldron: a domed shoulder plate with a gilded rim, studs and the Flock's skull
   cel(ctx, [[-13, -50 + bob], [-6, -57 + bob], [4, -59 + bob], [12, -54 + bob], [14, -44 + bob], [10, -37 + bob], [-4, -35 + bob], [-14, -40 + bob]], C.armour, C.armourS, { seed: 17, smooth: true, lw: 3.4 });
