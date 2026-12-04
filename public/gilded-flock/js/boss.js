@@ -827,7 +827,7 @@ class CathedralEngine extends WalkerMk2 {
 class Corvina extends BossBase {
   constructor(A) {
     super(A, 680); this.name = 'Saint Corvina'; this.sub = 'Mother of Crows, Abbess of the Rookery'; this.col = ['#ff5a3a', '#2a0a10'];
-    this.w = 150; this.h = 120; this.x = A.spawnX * TS; this.y = -300; this.ty = 9.8 * TS; this.st = 3.2; this.face = -1;
+    this.w = 150; this.h = 120; this.x = A.spawnX * TS; this.y = -300; this.ty = 10.7 * TS; this.st = 3.2; this.face = -1;
   }
   box() { return { x: this.x - 60, y: this.y - 50, w: 120, h: 110 }; }
   get cx() { return this.x; }
