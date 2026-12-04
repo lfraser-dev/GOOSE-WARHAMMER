@@ -195,6 +195,11 @@ function drawGooseHead(ctx, hx, hy, open, angry = true) {
   line(ctx, [[hx - 4, hy - 11], [hx + 2, hy + 3]], 1.4, '#8a3a2a', 27, 0.2);
   for (let k = 0; k < 3; k++) line(ctx, [[hx - 3.4 + k * 2, hy - 8.6 + k * 4.6], [hx - 0.6 + k * 2, hy - 7.6 + k * 4.6]], 0.8, '#8a3a2a', 34 + k, 0); // stitches
 }
+// ceramite: blue-grey power armour, shaded top to bottom with a cold rim light
+function ceramite(ctx, pts, seed, y0, y1, o = {}) {
+  if (typeof gfill !== 'function') { cel(ctx, pts, C.armour, C.armourS, { seed, smooth: o.smooth, lw: o.lw }); return; }
+  gfill(ctx, pts, o.cols || ['#98a4c4', '#5c6684', '#262c3e'], 0, y0, 0, y1, { seed, smooth: o.smooth, lw: o.lw || 3, rim: 'rgba(210,228,255,0.7)', rdx: -2, rdy: 2, rw: 3 });
+}
 function drawGoose(ctx, p, X, Y, S = 1) {
   if (p.onGround && !ART.flash) { ctx.save(); ctx.fillStyle = 'rgba(0,0,0,0.35)'; ctx.beginPath(); ctx.ellipse(X, Y - 1, 22 * S, 5 * S, 0, 0, TAU); ctx.fill(); ctx.restore(); }
   const t = p.anim, f = p.face;
@@ -212,7 +217,8 @@ function drawGoose(ctx, p, X, Y, S = 1) {
   // cape
   const cw = (k) => Math.sin(t * 9 + k) * 3 - clamp(p.vx * f, -200, 420) / 420 * 9 + (p.onGround ? 0 : -clamp(p.vy, -400, 400) / 100);
   const capePts = [[-8, -50 + bob], [4, -48 + bob], [0, -26 + bob], [-6 + cw(1) * 0.3, -4], [-12, -1 + cw(5) * 0.3], [-17, -5 + cw(2) * 0.4], [-23, 0 + cw(6) * 0.4], [-30 + cw(3), -7 + cw(2)], [-33 + cw(4) * 0.6, -28], [-20, -46 + bob]];
-  cel(ctx, capePts, C.cape, C.capeS, { seed: 8, dy: -3, dx: 3 });
+  if (typeof gfill === 'function') gfill(ctx, capePts, ['#d0402e', '#a5241a', '#4a0a08'], 0, -50, -30, 0, { seed: 8, lw: 3, rim: 'rgba(255,190,150,0.5)', rdx: -2, rdy: 2, rw: 3 }); else cel(ctx, capePts, C.cape, C.capeS, { seed: 8, dy: -3, dx: 3 });
+  line(ctx, [[-14, -40 + bob], [-20 + cw(2) * 0.2, -14]], 1.6, 'rgba(40,0,0,0.5)', 10, 0.3); line(ctx, [[-6, -38 + bob], [-9, -10]], 1.6, 'rgba(40,0,0,0.5)', 11, 0.3); // folds
   line(ctx, [capePts[3], capePts[4], capePts[5], capePts[6], capePts[7]].map(([x, y]) => [x, y - 3]), 2.4, colr(C.gold), 9, 0.4);
   // power pack
   const vent = p.dashT > 0 || p.rage > 0;
@@ -223,7 +229,8 @@ function drawGoose(ctx, p, X, Y, S = 1) {
     ctx.beginPath(); ctx.ellipse(vx, -58 + bob - h, 4, 1.6, 0, 0, TAU); ctx.fillStyle = vent ? '#ffb040' : INK; ctx.fill();
     if (!ART.flash) { const k = (t * (vent ? 3 : 0.8) + vx * 0.05) % 1; ctx.save(); ctx.globalAlpha = (vent ? 0.6 : 0.25) * (1 - k); circ(ctx, vx - k * 10, -62 + bob - h - k * 22, 3 + k * 6, vent ? '#ffb070' : '#9a9088', 0); ctx.restore(); }
   }
-  cel(ctx, [[-30, -58 + bob], [-9, -60 + bob], [-7, -30 + bob], [-28, -28 + bob]], C.armour, C.armourS, { seed: 83, lw: 3.2 });
+  ceramite(ctx, [[-30, -58 + bob], [-9, -60 + bob], [-7, -30 + bob], [-28, -28 + bob]], 83, -60 + bob, -28 + bob, { lw: 3.2 });
+  if (!ART.flash) { ctx.save(); ctx.globalCompositeOperation = 'lighter'; const vg = 0.35 + Math.sin(t * 6) * 0.1 + (vent ? 0.4 : 0); circ(ctx, -18, -33 + bob, 3, `rgba(255,170,80,${vg})`, 0); ctx.restore(); }
   for (let i = 0; i < 3; i++) line(ctx, [[-26, -52 + i * 5 + bob], [-12, -53 + i * 5 + bob]], 1.6, INK, 86 + i, 0.1); // intake grille
   line(ctx, [[-27, -36 + bob], [-10, -37 + bob]], 2.4, colr(C.gold), 84, 0.3);
   // legs
@@ -235,6 +242,7 @@ function drawGoose(ctx, p, X, Y, S = 1) {
     const kx = hx + Math.sin(ang) * 11, ky = hy + Math.cos(ang) * 11;
     const fx = kx + Math.sin(ang - bend) * 11, fy = ky + Math.cos(ang - bend) * 11;
     limb(ctx, [[hx, hy], [kx, ky], [fx, fy]], 9.5, front ? C.armour : C.armourS, front ? 71 : 72);
+    if (front) { const gx = (kx + fx) / 2, gy = (ky + fy) / 2, ga = Math.atan2(fy - ky, fx - kx); ctx.save(); ctx.translate(gx, gy); ctx.rotate(ga); ceramite(ctx, [[-6, -6], [6, -6.5], [7, 6], [-6, 6.5]], 78, -6, 6, { lw: 2.2 }); ctx.restore(); } // greave
     cel(ctx, ePts(kx + 1, ky, 5.5, 4.5, 7), C.gold, C.goldS, { seed: front ? 76 : 77, smooth: true, lw: 2.4 });
     shp(ctx, [[fx - 6, fy - 3], [fx + 6, fy - 3], [fx + 15, fy - 1], [fx + 12, fy + 1], [fx + 8, fy], [fx + 5, fy + 2], [fx - 7, fy + 2]], C.beak, { seed: front ? 73 : 74, lw: 2.6, j: 0.3 });
   };
@@ -254,8 +262,8 @@ function drawGoose(ctx, p, X, Y, S = 1) {
   };
   if (!mActive && !p.bare) drawMeleeArm();
   // torso
-  cel(ctx, [[-16, -50 + bob], [8, -53 + bob], [18, -40 + bob], [16, -22 + bob], [5, -15], [-13, -16], [-19, -34 + bob]], C.armour, C.armourS, { seed: 11, smooth: true });
-  cel(ctx, [[-6, -46 + bob], [10, -48 + bob], [15, -37 + bob], [11, -27 + bob], [-4, -27 + bob]], '#68738f', '#3e4558', { seed: 18, smooth: true, lw: 2.4 });
+  ceramite(ctx, [[-16, -50 + bob], [8, -53 + bob], [18, -40 + bob], [16, -22 + bob], [5, -15], [-13, -16], [-19, -34 + bob]], 11, -53 + bob, -15, { smooth: true });
+  ceramite(ctx, [[-6, -46 + bob], [10, -48 + bob], [15, -37 + bob], [11, -27 + bob], [-4, -27 + bob]], 18, -48 + bob, -27 + bob, { smooth: true, lw: 2.4, cols: ['#b0bad6', '#727c9a', '#3a4258'] });
   line(ctx, [[-12, -50 + bob], [8, -52 + bob], [17, -41 + bob]], 2.8, colr(C.gold), 19, 0.3);
   if (!ART.flash) { // specular glints on the ceramite
     line(ctx, [[-14, -44 + bob], [-15, -32 + bob]], 1.8, 'rgba(220,232,255,0.6)', 191, 0.1);
@@ -295,7 +303,8 @@ function drawGoose(ctx, p, X, Y, S = 1) {
   if (!p.bare) drawGun(ctx, p.ranged || 'bolter', p);
   ctx.restore();
   // a proper great pauldron: a domed shoulder plate with a gilded rim, studs and the Flock's skull
-  cel(ctx, [[-13, -50 + bob], [-6, -57 + bob], [4, -59 + bob], [12, -54 + bob], [14, -44 + bob], [10, -37 + bob], [-4, -35 + bob], [-14, -40 + bob]], C.armour, C.armourS, { seed: 17, smooth: true, lw: 3.4 });
+  ceramite(ctx, [[-13, -50 + bob], [-6, -57 + bob], [4, -59 + bob], [12, -54 + bob], [14, -44 + bob], [10, -37 + bob], [-4, -35 + bob], [-14, -40 + bob]], 17, -59 + bob, -35 + bob, { smooth: true, lw: 3.4, cols: ['#a8b4d4', '#5c6684', '#22283a'] });
+  if (!ART.flash) line(ctx, [[-8, -54 + bob], [2, -57 + bob], [9, -54 + bob]], 1.8, 'rgba(235,242,255,0.75)', 37, 0.1); // specular
   line(ctx, [[-14, -41 + bob], [-4, -36 + bob], [10, -38 + bob], [14, -45 + bob]], 3.2, colr(C.gold), 35, 0.3);
   for (const [sx, sy] of [[-9, -40], [1, -37], [10, -40]]) circ(ctx, sx, sy + bob, 1.4, C.goldS, 0);
   drawGooseSkull(ctx, 0, -48 + bob, 0.5, C.white, C.whiteS);

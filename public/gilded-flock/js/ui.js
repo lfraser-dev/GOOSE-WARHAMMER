@@ -14,6 +14,21 @@ function miniFoe(type, x, y, s) {
 }
 
 // ---------- HUD ----------
+function hudPlate(x, y, w, h, seed) { // a dark iron plaque with a gilded inner frame and corner studs
+  const g = ctx.createLinearGradient(0, y, 0, y + h); g.addColorStop(0, 'rgba(46,30,24,0.92)'); g.addColorStop(1, 'rgba(18,10,8,0.92)');
+  ctx.save(); ctx.beginPath(); ctx.moveTo(x + 10, y); ctx.lineTo(x + w - 10, y); ctx.lineTo(x + w, y + 10); ctx.lineTo(x + w, y + h - 10); ctx.lineTo(x + w - 10, y + h); ctx.lineTo(x + 10, y + h); ctx.lineTo(x, y + h - 10); ctx.lineTo(x, y + 10); ctx.closePath();
+  ctx.fillStyle = g; ctx.fill(); ctx.lineWidth = 4; ctx.strokeStyle = INK; ctx.stroke(); ctx.restore();
+  ctx.save(); ctx.lineWidth = 1.6; ctx.strokeStyle = 'rgba(232,182,72,0.75)'; ctx.strokeRect(x + 6, y + 6, w - 12, h - 12); ctx.restore();
+  for (const [cx, cy] of [[x + 6, y + 6], [x + w - 6, y + 6], [x + 6, y + h - 6], [x + w - 6, y + h - 6]]) circ(ctx, cx, cy, 3, C.gold, 1.4);
+}
+function hudHeart(x, y, s, full, seed) {
+  ctx.save(); ctx.translate(x, y); ctx.scale(s, s);
+  const path = () => { ctx.beginPath(); ctx.moveTo(0, 11); ctx.bezierCurveTo(-16, 0, -12, -13, 0, -6); ctx.bezierCurveTo(12, -13, 16, 0, 0, 11); ctx.closePath(); };
+  path(); ctx.lineWidth = 5; ctx.strokeStyle = INK; ctx.stroke();
+  if (full) { const g = ctx.createLinearGradient(0, -12, 0, 12); g.addColorStop(0, '#ff6a50'); g.addColorStop(0.5, '#c42a20'); g.addColorStop(1, '#5a0a08'); ctx.fillStyle = g; ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = C.gold; ctx.stroke(); ctx.fillStyle = 'rgba(255,230,220,0.7)'; ctx.beginPath(); ctx.ellipse(-5, -4, 3, 2, -0.6, 0, TAU); ctx.fill(); }
+  else { ctx.fillStyle = '#1e1412'; ctx.fill(); ctx.lineWidth = 1.4; ctx.strokeStyle = '#5a4a3a'; ctx.stroke(); }
+  ctx.restore();
+}
 function drawHUD() {
   const p = G.player, t = G.time;
   ART.boil = Math.floor(t * 9);
@@ -35,48 +50,68 @@ function drawHUD() {
       ctx.save(); ctx.translate(x, y); ctx.rotate(a); shp(ctx, [[14, 0], [-8, -10], [-4, 0], [-8, 10]], e.cage ? '#9ad87a' : '#ff5a3a', { seed: 2401, lw: 2.4, j: 0.1 }); ctx.restore();
     }
   }
+  // ---- top-left plaque: portrait medallion, hearts, zeal ----
+  const lowHp = p.hp <= 2 && !p.dead;
+  hudPlate(14, 12, 398, 108, 2500);
   ctx.save();
-  circ(ctx, 62, 62, 44, '#2a1c18', 5);
-  ctx.beginPath(); ctx.arc(62, 62, 39, 0, TAU); ctx.lineWidth = 4; ctx.strokeStyle = C.gold; ctx.stroke();
-  ctx.beginPath(); ctx.arc(62, 62, 37, 0, TAU); ctx.clip();
-  ctx.save(); ctx.translate(50, 72); ctx.scale(2.1, 2.1);
+  if (lowHp || p.hurtFlash > 0) { ctx.globalCompositeOperation = 'lighter'; glow(ctx, 66, 66, 80, `rgba(255,40,30,${p.hurtFlash > 0 ? 0.7 : 0.25 + Math.sin(t * 8) * 0.15})`); ctx.globalCompositeOperation = 'source-over'; }
+  for (let i = 0; i < 16; i++) { const a = (i / 16) * TAU; shp(ctx, [[66 + Math.cos(a - 0.12) * 46, 66 + Math.sin(a - 0.12) * 46], [66 + Math.cos(a) * 55, 66 + Math.sin(a) * 55], [66 + Math.cos(a + 0.12) * 46, 66 + Math.sin(a + 0.12) * 46]], i % 2 ? C.goldS : C.gold, { seed: 2510 + i, lw: 1.6, j: 0 }); } // sunburst
+  const mg = ctx.createRadialGradient(60, 56, 6, 66, 66, 46); mg.addColorStop(0, '#5a3a2a'); mg.addColorStop(1, '#1a0e0a');
+  ctx.beginPath(); ctx.arc(66, 66, 45, 0, TAU); ctx.fillStyle = mg; ctx.fill(); ctx.lineWidth = 5; ctx.strokeStyle = INK; ctx.stroke();
+  ctx.beginPath(); ctx.arc(66, 66, 40, 0, TAU); ctx.lineWidth = 4; ctx.strokeStyle = C.gold; ctx.stroke(); ctx.lineWidth = 1.4; ctx.strokeStyle = '#fff2c0'; ctx.stroke();
+  ctx.beginPath(); ctx.arc(66, 66, 38, 0, TAU); ctx.clip();
+  ctx.save(); ctx.translate(54, 78); ctx.scale(2.3, 2.3);
   ctx.beginPath(); ctx.ellipse(-4, -14, 14, 5, -0.2, 0, TAU); ctx.lineWidth = 3; ctx.strokeStyle = C.gold; ctx.stroke();
   limb(ctx, [[-10, 20], [-6, 8], [0, 2]], 8, C.white, 14);
+  ceramite(ctx, [[-22, 24], [-16, 12], [4, 12], [12, 24]], 2520, 12, 24, { lw: 2 });
   drawGooseHead(ctx, 0, 0, p.honkT > 0 || p.dead);
   ctx.restore();
   ctx.restore();
   for (let i = 0; i < p.maxHp; i++) {
-    const x = 128 + i * 31, y = 42, full = i < p.hp;
-    const pulse = full && p.hp <= 2 ? Math.sin(t * 10) * 1.5 : 0;
-    if (full) { cel(ctx, ePts(x, y, 13 + pulse, 13 + pulse, 9), '#c42a20', '#7a120c', { seed: 300 + i, smooth: true, lw: 3 }); circ(ctx, x, y, 6, '#8e1810', 0); star(ctx, x, y, 4, 1.6, 4, 0.3, '#e0584a'); }
-    else circ(ctx, x, y, 11, '#2a1f1c', 3);
+    const x = 134 + i * 30, y = 40, full = i < p.hp, pulse = full && lowHp ? Math.sin(t * 10) * 0.12 : 0;
+    hudHeart(x, y, 1 + pulse, full, 2530 + i);
   }
-  const zx = 116, zy = 70, zw = 248, zh = 18, full = p.zeal >= 1;
-  cel(ctx, [[zx - 4, zy - 4], [zx + zw + 4, zy - 4], [zx + zw + 4, zy + zh + 4], [zx - 4, zy + zh + 4]], '#2a1c18', '#1a100c', { seed: 330, lw: 3.5, j: 0.4 });
-  const zg = ctx.createLinearGradient(zx, 0, zx + zw, 0); zg.addColorStop(0, '#8c6a1e'); zg.addColorStop(1, full ? '#fff4c0' : '#ffd36a');
+  const zx = 124, zy = 66, zw = 262, zh = 16, full = p.zeal >= 1;
+  ctx.fillStyle = '#100806'; ctx.fillRect(zx, zy, zw, zh);
+  const zg = ctx.createLinearGradient(zx, 0, zx + zw, 0); zg.addColorStop(0, '#7a4a10'); zg.addColorStop(0.6, '#e8b040'); zg.addColorStop(1, full ? '#fff8d8' : '#ffe08a');
   ctx.fillStyle = zg; ctx.fillRect(zx, zy, zw * p.zeal, zh);
-  if (full) { ctx.save(); ctx.globalCompositeOperation = 'lighter'; glow(ctx, zx + zw / 2, zy + zh / 2, 160, `rgba(255,210,100,${0.3 + Math.sin(t * 8) * 0.15})`); ctx.restore(); }
-  txt(ctx, 'ZEAL', zx + 8, zy + zh / 2 + 1, 18, '#f4e6c0', 'left');
-  if (full) txt(ctx, 'Q • HOLY HONK!', zx + zw + 14, zy + zh / 2, 22 + Math.sin(t * 8) * 2, '#ffe27a', 'left');
-  txt(ctx, 'E • HONK', zx, zy + 40, 17, p.honkCd <= 0 ? '#ffffff' : '#6a5f58', 'left');
-  if (p.rage > 0) txt(ctx, 'WRATH  ' + p.rage.toFixed(1) + 's', zx + 100, zy + 40, 20, '#ffd36a', 'left');
-  // weapon panel
-  const wx = 20, wy = VH - 100;
+  ctx.fillStyle = 'rgba(255,255,255,0.25)'; ctx.fillRect(zx, zy, zw * p.zeal, 4);
+  if (p.zeal > 0) { const sx = zx + ((t * 160) % (zw + 60)) - 30; if (sx < zx + zw * p.zeal) { ctx.save(); ctx.beginPath(); ctx.rect(zx, zy, zw * p.zeal, zh); ctx.clip(); const sg = ctx.createLinearGradient(sx - 20, 0, sx + 20, 0); sg.addColorStop(0, 'rgba(255,255,255,0)'); sg.addColorStop(0.5, 'rgba(255,255,255,0.5)'); sg.addColorStop(1, 'rgba(255,255,255,0)'); ctx.fillStyle = sg; ctx.fillRect(sx - 20, zy, 40, zh); ctx.restore(); } }
+  for (let k = 1; k < 4; k++) { ctx.fillStyle = 'rgba(16,8,6,0.8)'; ctx.fillRect(zx + (zw * k) / 4 - 1, zy, 2, zh); }
+  ctx.lineWidth = 3; ctx.strokeStyle = INK; ctx.strokeRect(zx, zy, zw, zh); ctx.lineWidth = 1.6; ctx.strokeStyle = C.gold; ctx.strokeRect(zx - 3, zy - 3, zw + 6, zh + 6);
+  for (const ex of [zx - 6, zx + zw + 6]) { ctx.save(); ctx.translate(ex, zy + zh / 2); cel(ctx, [[0, -9], [7, 0], [0, 9], [-7, 0]], C.gold, C.goldS, { seed: 2540 + ex, lw: 2, j: 0.1 }); ctx.restore(); }
+  if (full) { ctx.save(); ctx.globalCompositeOperation = 'lighter'; glow(ctx, zx + zw / 2, zy + zh / 2, 170, `rgba(255,210,100,${0.3 + Math.sin(t * 8) * 0.15})`); ctx.restore(); for (let k = 0; k < 4; k++) { const fx = zx + 30 + k * 64 + Math.sin(t * 7 + k) * 6; star(ctx, fx, zy - 2 - Math.abs(Math.sin(t * 9 + k)) * 6, 6, 2.4, 5, t * 6 + k, '#ffe27a'); } }
+  txt(ctx, 'ZEAL', zx + 8, zy + zh / 2 + 1, 15, full ? '#3a2410' : '#f4e6c0', 'left');
+  if (full) txt(ctx, 'Q • HOLY HONK!', zx + zw + 22, zy + zh / 2, 22 + Math.sin(t * 8) * 2, '#ffe27a', 'left');
+  cel(ctx, ePts(zx + 8, zy + 34, 9, 9, 8), p.honkCd <= 0 ? C.gold : '#5a4a3a', p.honkCd <= 0 ? C.goldS : '#2a201a', { seed: 2550, smooth: true, lw: 2 }); txt(ctx, 'E', zx + 8, zy + 35, 13, '#2a1808', 'center');
+  txt(ctx, 'HONK', zx + 22, zy + 35, 15, p.honkCd <= 0 ? '#fff2d0' : '#6a5f58', 'left');
+  if (p.rage > 0) txt(ctx, 'WRATH  ' + p.rage.toFixed(1) + 's', zx + 100, zy + 35, 18, '#ffd36a', 'left');
+  // ---- weapon card ----
+  const wx = 20, wy = VH - 104;
   const psx = p.cx - G.cam.x, psy = p.y - G.cam.y;
-  ctx.save(); if (psx < wx + 330 && psy + p.h > wy - 20) ctx.globalAlpha = 0.3;
-  cel(ctx, [[wx, wy], [wx + 310, wy - 2], [wx + 312, wy + 84], [wx - 2, wy + 86]], 'rgba(30,20,16,0.85)', 'rgba(16,10,8,0.85)', { seed: 340, lw: 3.5, j: 0.6 });
-  ctx.save(); ctx.translate(wx + 22, wy + 34); ctx.scale(1.05, 1.05); ART.flash = false; drawGun(ctx, p.ranged, Object.assign({}, p, { muzzle: 0 })); ctx.restore();
-  txt(ctx, RANGED[p.ranged].name, wx + 112, wy + 16, 20, '#ffd36a', 'left');
-  const hb = { x: wx + 112, y: wy + 30, w: 184, h: 9 };
-  ctx.fillStyle = '#1a100c'; ctx.fillRect(hb.x, hb.y, hb.w, hb.h);
-  const charging = p.ranged === 'lance' && p.charge > 0, bar = charging ? p.charge : p.heat;
-  ctx.fillStyle = charging ? '#7ac8ff' : p.overheat ? (Math.sin(t * 20) > 0 ? '#ff3a1a' : '#802010') : p.heat > 0.7 ? '#ff7a2a' : '#c9a050';
-  ctx.fillRect(hb.x, hb.y, hb.w * bar, hb.h); ctx.lineWidth = 2.5; ctx.strokeStyle = INK; ctx.strokeRect(hb.x, hb.y, hb.w, hb.h);
-  txt(ctx, p.overheat ? 'OVERHEAT' : p.ranged === 'lance' ? 'HOLD TO CHARGE' : p.ranged === 'gatling' ? `SPIN ${Math.round(p.spin * 100)}%` : 'HEAT', hb.x, wy + 52, 14, p.overheat ? '#ff6a4a' : '#bfae8e', 'left');
-  txt(ctx, '\u2694 ' + MELEE[p.melee].name, hb.x, wy + 72, 16, '#e6d6b6', 'left');
+  ctx.save(); if (psx < wx + 340 && psy + p.h > wy - 20) ctx.globalAlpha = 0.3;
+  hudPlate(wx, wy, 330, 90, 2560);
+  ctx.save(); ctx.beginPath(); ctx.rect(wx + 8, wy + 8, 100, 74); ctx.fillStyle = 'rgba(0,0,0,0.3)'; ctx.fill(); ctx.restore();
+  ctx.save(); ctx.translate(wx + 20, wy + 46); ctx.scale(0.95, 0.95); ART.flash = false; drawGun(ctx, p.ranged, Object.assign({}, p, { muzzle: 0 })); ctx.restore();
+  txt(ctx, RANGED[p.ranged].short || RANGED[p.ranged].name, wx + 120, wy + 20, 22, '#ffd36a', 'left', F_TITLE);
+  pips(wx + 282, wy + 18, upLevel(p.ranged), 3, 4);
+  const charging = p.ranged === 'lance' && p.charge > 0, bar = charging ? p.charge : p.heat, cells = 12, cw0 = 15;
+  for (let k = 0; k < cells; k++) {
+    const on = k < Math.round(bar * cells), u = k / (cells - 1), x = wx + 120 + k * (cw0 + 1.6), y = wy + 36;
+    const col = charging ? '#7ac8ff' : p.overheat ? (Math.sin(t * 20) > 0 ? '#ff3a1a' : '#802010') : `rgb(${200 + u * 55 | 0},${180 - u * 130 | 0},${80 - u * 50 | 0})`;
+    ctx.fillStyle = on ? col : '#1a100c'; ctx.fillRect(x, y, cw0, 10); ctx.lineWidth = 1.6; ctx.strokeStyle = INK; ctx.strokeRect(x, y, cw0, 10);
+  }
+  if (p.heat > 0.75 && !charging && !ART.flash) { ctx.save(); ctx.globalCompositeOperation = 'lighter'; glow(ctx, wx + 290, wy + 41, 50, 'rgba(255,90,40,0.4)'); ctx.restore(); }
+  txt(ctx, p.overheat ? 'OVERHEAT' : p.ranged === 'lance' ? 'HOLD TO CHARGE' : p.ranged === 'gatling' ? `SPIN ${Math.round(p.spin * 100)}%` : 'HEAT', wx + 120, wy + 58, 13, p.overheat ? '#ff6a4a' : '#bfae8e', 'left');
+  ctx.save(); ctx.translate(wx + 128, wy + 75); ctx.rotate(-0.6); ctx.scale(0.18, 0.18); drawMeleeWeapon(ctx, p.melee, 0, false); ctx.restore();
+  txt(ctx, MELEE[p.melee].name, wx + 146, wy + 75, 16, '#e6d6b6', 'left');
+  pips(wx + 282, wy + 75, upLevel(p.melee), 3, 4);
   ctx.restore();
-  txt(ctx, G.stats.score.toLocaleString(), VW - 26, 38, 38, '#f4e6c0', 'right', F_TITLE);
-  txt(ctx, `HERETICS PURGED  ${G.stats.kills}`, VW - 26, 72, 19, '#c9b48a', 'right');
+  // ---- score plaque ----
+  hudPlate(VW - 270, 12, 256, 76, 2580);
+  txt(ctx, G.stats.score.toLocaleString(), VW - 30, 40, 34, '#f4e6c0', 'right', F_TITLE);
+  drawGooseSkull(ctx, VW - 246, 66, 0.7, C.bone, C.boneS);
+  txt(ctx, `HERETICS PURGED  ${G.stats.kills}`, VW - 30, 68, 16, '#c9b48a', 'right');
   if (G.combo >= 2) {
     const sc = 1 + Math.max(0, G.comboT - 2.7) * 1.4;
     ctx.save(); ctx.translate(VW - 30, 124); ctx.rotate(-0.06); ctx.scale(sc, sc);
