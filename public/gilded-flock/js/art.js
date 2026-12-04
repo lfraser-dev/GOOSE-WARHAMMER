@@ -257,6 +257,11 @@ function drawGoose(ctx, p, X, Y, S = 1) {
   cel(ctx, [[-16, -50 + bob], [8, -53 + bob], [18, -40 + bob], [16, -22 + bob], [5, -15], [-13, -16], [-19, -34 + bob]], C.armour, C.armourS, { seed: 11, smooth: true });
   cel(ctx, [[-6, -46 + bob], [10, -48 + bob], [15, -37 + bob], [11, -27 + bob], [-4, -27 + bob]], '#68738f', '#3e4558', { seed: 18, smooth: true, lw: 2.4 });
   line(ctx, [[-12, -50 + bob], [8, -52 + bob], [17, -41 + bob]], 2.8, colr(C.gold), 19, 0.3);
+  if (!ART.flash) { // specular glints on the ceramite
+    line(ctx, [[-14, -44 + bob], [-15, -32 + bob]], 1.8, 'rgba(220,232,255,0.6)', 191, 0.1);
+    line(ctx, [[-2, -44 + bob], [8, -45 + bob]], 1.6, 'rgba(220,232,255,0.55)', 192, 0.1);
+    ctx.save(); ctx.globalAlpha = 0.35; cel(ctx, [[-13, -22], [14, -24], [12, -17], [-11, -16]], '#1a1d28', '#1a1d28', { seed: 193, lw: 0, j: 0.2 }); ctx.restore();
+  }
   drawGooseSkull(ctx, 3, -37 + bob, 0.6, C.gold, C.goldS);
   line(ctx, [[-16, -22], [16, -22]], 5.5, colr('#3a2a1e'), 12, 0.3);
   cel(ctx, ePts(2, -22, 5, 4, 7), C.gold, C.goldS, { seed: 20, smooth: true, lw: 2.2 });
@@ -635,6 +640,24 @@ function drawGib(ctx, p) {
 // ---------- pre-rendered parallax backgrounds (one set per theme) ----------
 let BG = {};
 const BG_CACHE = {};
+// pull the bright, saturated pixels (stained glass, lamps) out of a layer and blur them into a glow map
+function emissiveOf(src) {
+  try {
+    const q = 4, w = Math.ceil(src.width / q), h = Math.ceil(src.height / q), s = mkCanvas(w, h), sx = s.getContext('2d');
+    sx.drawImage(src, 0, 0, w, h);
+    const d = sx.getImageData(0, 0, w, h), a = d.data;
+    for (let i = 0; i < a.length; i += 4) {
+      const r = a[i], g = a[i + 1], b = a[i + 2], mx = Math.max(r, g, b), mn = Math.min(r, g, b);
+      const k = a[i + 3] > 0 && mx > 95 && mx - mn > 45 ? Math.min(1, (mx - 95) / 90) : 0;
+      a[i] = Math.min(255, r * 1.3); a[i + 1] = Math.min(255, g * 1.3); a[i + 2] = Math.min(255, b * 1.3); a[i + 3] = k * 255;
+    }
+    sx.putImageData(d, 0, 0);
+    const out = mkCanvas(src.width, src.height), ox = out.getContext('2d');
+    ox.filter = 'blur(10px)'; ox.drawImage(s, 0, 0, src.width, src.height);
+    ox.filter = 'blur(3px)'; ox.globalAlpha = 0.8; ox.drawImage(s, 0, 0, src.width, src.height);
+    return out;
+  } catch (e) { return null; }
+}
 function mkCanvas(w, h) { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; }
 const BG_PAL = {
   cathedral: { sky: ['#120a0c', '#2e1817', '#6e3a1e', '#9a5624', '#3a2016'], sun: 'rgba(255,190,90,0.28)', sun2: 'rgba(255,225,150,0.35)', sil: '#26161a', spire: '#2f1c1d', cath: '#1e1416', near: '#150d0e', glass: ['#7a1c14', '#a5571c', '#2c4a5a', '#6a4a12', '#5a1a3a'], rose: 'rgba(255,215,140,0.75)', banner: '#3e0d0b', smog: 'rgba(60,30,20,', win: [255, 170, 80], statue: 'gander' },
@@ -765,7 +788,7 @@ function buildBackgrounds(key = 'cathedral') {
       x.fillStyle = S; x.fillRect(cx - hw - 12, bot, hw * 2 + 24, 20);
     }
     x.fillStyle = S; x.fillRect(0, 780, W, 120);
-    out.cath = c;
+    out.cath = c; out.cathGlow = emissiveOf(c);
   }
   // near layer: chains, pipes, banners
   {

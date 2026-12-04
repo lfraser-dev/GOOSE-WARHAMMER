@@ -102,32 +102,20 @@ function bustMallard(ctx, t, talk) {
   line(ctx, [[22, -3], [40, 40], [30, 70]], 1.8, C.gold, 5119, 0.3);
   ctx.restore();
 }
-function bustCygnus(ctx, t, talk) {
-  const br = Math.sin(t * 1.4) * 2;
-  aura(ctx, 0, -250, 300, 'rgba(255,210,110,0.3)');
-  // folded golden wings rising behind
-  for (const s of [-1, 1]) { ctx.save(); ctx.translate(s * 90, -170); ctx.scale(s, 1); for (let k = 0; k < 7; k++) { ctx.save(); ctx.rotate(-1.75 + k * 0.12); featherShape(ctx, 190 - k * 12, 30, 5200 + k, ['#ffffff', '#f0e6d0', '#b8a888'], 'rgba(255,220,120,0.6)'); ctx.restore(); } ctx.restore(); }
-  // crimson cape with ermine
-  bustPlate(ctx, 200, ['#c42a20', '#7a0a10', '#2a0204'], 5210);
-  for (let k = 0; k < 9; k++) { const x = -150 + k * 37; cel(ctx, ePts(x, -150 + Math.abs(k - 4) * 4, 20, 14, 8), '#f4efe2', '#b9b1a0', { seed: 5211 + k, smooth: true, lw: 2.6 }); circ(ctx, x, -150 + Math.abs(k - 4) * 4, 3, INK, 0); }
-  // golden cuirass with a sun
-  gfill(ctx, [[-100, -150], [100, -150], [112, -80], [76, -10], [-76, -10], [-112, -80]], ['#fff6c8', '#e8b84a', '#8c6a1e', '#4a3410'], 0, -150, 0, -10, { seed: 5220, lw: 5, rim: 'rgba(255,255,230,0.7)', rdx: -4 });
-  ctx.save(); ctx.translate(0, -84); for (let i = 0; i < 12; i++) { const a = (i / 12) * TAU + t * 0.3; shp(ctx, [[Math.cos(a) * 18, Math.sin(a) * 18], [Math.cos(a + 0.13) * 42, Math.sin(a + 0.13) * 42], [Math.cos(a + 0.26) * 18, Math.sin(a + 0.26) * 18]], '#fff0b0', { seed: 5221 + i, lw: 2, j: 0.1 }); } cel(ctx, ePts(0, 0, 20, 20, 10), '#b3261e', '#6a120c', { seed: 5234, smooth: true, lw: 3.4 }); ctx.restore();
-  // neck and regal head
-  limb(ctx, [[0, -160], [30, -220], [8, -276], [40, -320 + br]], 48, '#ffffff', 5235);
-  ctx.save(); ctx.translate(46, -334 + br);
-  gfill(ctx, ePts(0, 0, 52, 40, 12), ['#ffffff', '#e8e2d4', '#a8a090'], 0, -40, 0, 40, { seed: 5236, smooth: true, lw: 5 });
-  const o = talk * 14;
-  cel(ctx, [[34, 8], [120, 20 + o], [116, 30 + o], [36, 26]], '#c8481a', '#7a2a08', { seed: 5237, lw: 3.4 });
-  cel(ctx, [[34, -14], [130, -2], [138, 8], [124, 16], [34, 14]], '#e85a1a', '#8a2a08', { seed: 5238, lw: 3.4 });
-  cel(ctx, ePts(40, -16, 18, 14, 9), '#140e12', '#000', { seed: 5239, smooth: true, lw: 3 });
-  eyeGlow(ctx, 10, -8, 9, '#ffb020', '#fffbe0');
-  line(ctx, [[-14, -26], [26, -18]], 7, INK, 5240, 0.2);
-  // crown and halo
-  ctx.save(); ctx.translate(-4, -40);
-  ctx.beginPath(); ctx.ellipse(0, -60, 80, 22, -0.1, 0, TAU); ctx.lineWidth = 18; ctx.strokeStyle = INK; ctx.stroke(); ctx.lineWidth = 9; ctx.strokeStyle = '#fff0b0'; ctx.stroke();
-  gfill(ctx, [[-40, 8], [40, 8], [44, -24], [24, -14], [14, -54], [0, -24], [-14, -54], [-24, -14], [-44, -24]], ['#fff0b0', '#dcae42', '#8c6a1e'], 0, -54, 0, 8, { seed: 5241, lw: 4 });
-  for (const [x, c] of [[-20, '#b3261e'], [0, '#3a6aff'], [20, '#b3261e']]) circ(ctx, x, -4, 5.5, c, 2.4);
+function bustThrenody(ctx, t, talk) { // the daemon: a black-glass swan-skull mask under a stolen, cracked halo
+  aura(ctx, 0, -260, 320, 'rgba(150,60,230,0.4)');
+  for (const s of [-1, 1]) { ctx.save(); ctx.translate(s * 60, -170); ctx.scale(s, 1); for (let k = 0; k < 7; k++) { ctx.save(); ctx.rotate(-2.0 + k * 0.17 + Math.sin(t + k) * 0.03); featherShape(ctx, 220 - k * 14, 34, 5200 + k, ['#2a1a3a', '#120818', '#040208'], 'rgba(200,120,255,0.5)'); ctx.restore(); } ctx.restore(); }
+  gfill(ctx, [[-170, 0], [-150, -120], [-80, -180], [80, -180], [150, -120], [170, 0]], ['#2a1a3a', '#160a20', '#06020a'], 0, -180, 0, 0, { seed: 5210, lw: 5, rim: 'rgba(200,140,255,0.5)', rdx: -5 });
+  for (let i = 0; i < 3; i++) for (const s of [-1, 1]) line(ctx, [[s * 10, -150 + i * 34], [s * 70, -142 + i * 34], [s * 100, -110 + i * 34]], 5, C.gold, 5211 + i + s * 4, 0.3);
+  [-1, 0, 1].forEach((i) => { const o = talk * 16 + 6, mx = i * 50, my = -70 + (i === 0 ? 24 : 0); cel(ctx, ePts(mx, my, 18, o, 10), '#3a0418', '#1a0008', { seed: 5220 + i, smooth: true, lw: 3 }); if (talk > 0.3) { ctx.save(); ctx.globalCompositeOperation = 'lighter'; glow(ctx, mx, my, 50, 'rgba(220,140,255,0.5)'); ctx.restore(); } });
+  limb(ctx, [[0, -170], [20, -230], [10, -280]], 46, '#1e1028', 5230);
+  ctx.save(); ctx.translate(14, -320);
+  gfill(ctx, [[-66, 34], [-72, -12], [-44, -56], [12, -62], [54, -32], [62, 12], [40, 44], [-12, 58]], ['#4a3a5a', '#1a0e24', '#06020a'], 0, -62, 0, 58, { seed: 5231, smooth: true, lw: 5, rim: 'rgba(230,190,255,0.85)', rdx: -4 });
+  gfill(ctx, [[44, -20], [170, 6], [180, 18 + talk * 6], [48, 24]], ['#3a2a4a', '#140a1c'], 0, -20, 0, 24, { seed: 5232, lw: 4, rim: 'rgba(230,190,255,0.7)' });
+  line(ctx, [[-34, -50], [-16, -22], [-26, 6], [-8, 34]], 3, 'rgba(230,170,255,0.8)', 5233, 0.2);
+  for (const [ex, ey] of [[-18, -16], [20, -18]]) { cel(ctx, ePts(ex, ey, 15, 12, 9), '#000', '#000', { seed: 5234 + ex, smooth: true, lw: 3 }); eyeGlow(ctx, ex, ey, 8, '#c080ff', '#ffffff'); }
+  ctx.save(); ctx.translate(-6, -92); ctx.rotate(-0.2);
+  for (const [a0, a1] of [[0.3, Math.PI - 0.1], [Math.PI + 0.1, TAU - 0.2]]) { ctx.beginPath(); ctx.ellipse(0, 0, 104, 28, 0, a0, a1); ctx.lineWidth = 18; ctx.strokeStyle = INK; ctx.stroke(); ctx.lineWidth = 10; ctx.strokeStyle = colr(C.gold); ctx.stroke(); ctx.lineWidth = 3; ctx.strokeStyle = '#fff6c0'; ctx.stroke(); }
   ctx.restore();
   ctx.restore();
 }
@@ -179,7 +167,7 @@ function bustHeron(ctx, t, talk) {
   ctx.restore();
   ctx.restore();
 }
-const BUSTS = { anser: bustAnser, mallard: bustMallard, cygnus: bustCygnus, vox: bustVox, corvina: bustCorvina, heron: bustHeron };
+const BUSTS = { anser: bustAnser, mallard: bustMallard, threnody: bustThrenody, vox: bustVox, corvina: bustCorvina, heron: bustHeron };
 function drawBust(ctx, who, x, y, s, t, talk, face = 1) {
   const f = BUSTS[who]; if (!f) return;
   ctx.save(); ctx.translate(x, y); ctx.scale(s * face, s);

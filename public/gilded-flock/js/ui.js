@@ -18,6 +18,11 @@ function drawHUD() {
   const p = G.player, t = G.time;
   ART.boil = Math.floor(t * 9);
   if (G.cine) { drawCine(); return; }
+  if (G.callout) { // combo milestone: slams in, holds, fades
+    const c = G.callout, k = Math.min(1, c.t / 0.12), a = c.t > 1.0 ? 1 - (c.t - 1.0) / 0.4 : 1, s = 1.6 - 0.6 * k;
+    ctx.save(); ctx.globalAlpha = Math.max(0, a); ctx.translate(VW / 2, 200); ctx.scale(s, s); ctx.rotate(-0.04);
+    txt(ctx, c.text, 0, 0, 64, '#ffd36a', 'center', F_TITLE, 10); ctx.restore();
+  }
   const ot = objectiveText(), ha = G.arenas.find((a) => a.hold && a.state === 'active');
   if (ot || ha) {
     const label = ha ? `HOLD THE LINE  ${Math.max(0, Math.ceil(ha.holdT))}s` : ot;
@@ -90,7 +95,7 @@ function drawHUD() {
     const bg = ctx.createLinearGradient(0, by, 0, by + bh); bg.addColorStop(0, lighten(b.col[0]) || b.col[0]); bg.addColorStop(0.5, b.col[0]); bg.addColorStop(1, b.col[1]);
     ctx.fillStyle = bg; ctx.fillRect(bx, by, bw * f, bh);
     if (b.flash > 0) { ctx.fillStyle = 'rgba(255,255,255,0.5)'; ctx.fillRect(bx, by, bw * f, bh); }
-    for (const m of b instanceof SwanEmperorAscendant ? [0.7, 0.35] : b instanceof SwanEmperor ? [0.66, 0.33] : b instanceof Corvina ? [0.6, 0.28] : b instanceof BlackSwan || b instanceof GodGander ? [0.65, 0.3] : b instanceof Krumb || b instanceof Heron || b instanceof Organ ? [0.6, 0.3] : [0.5]) { ctx.fillStyle = INK; ctx.fillRect(bx + bw * m - 2, by - 3, 4, bh + 6); }
+    for (const m of b instanceof Threnody ? [0.7, 0.35] : b instanceof Hydra ? [0.66, 0.33] : b instanceof Corvina ? [0.6, 0.28] : b instanceof BlackSwan || b instanceof GodGander ? [0.65, 0.3] : b instanceof Krumb || b instanceof Heron || b instanceof Organ ? [0.6, 0.3] : [0.5]) { ctx.fillStyle = INK; ctx.fillRect(bx + bw * m - 2, by - 3, 4, bh + 6); }
     ctx.lineWidth = 3; ctx.strokeStyle = C.gold; ctx.strokeRect(bx - 3, by - 3, bw + 6, bh + 6);
     for (const [sx, m] of [[bx - 26, 1], [bx + bw + 26, -1]]) { ctx.save(); ctx.translate(sx, by + bh / 2); ctx.scale(m, 1); drawGooseSkull(ctx, -4, 0, 1.15, C.gold, C.goldS); ctx.restore(); }
   }
@@ -142,7 +147,7 @@ function updateTitle(dt) {
   const I = Input;
   if (Game.panel) {
     if (Game.panel === 'options') {
-      const n = 3;
+      const n = 4;
       if (I.hit('up')) { Game.optSel = (Game.optSel + n - 1) % n; Sfx.click(); }
       if (I.hit('down')) { Game.optSel = (Game.optSel + 1) % n; Sfx.click(); }
       let act = I.hit('confirm') || I.hit('left') || I.hit('right') ? Game.optSel : -1;
@@ -150,6 +155,7 @@ function updateTitle(dt) {
       if (act === 0) { Sfx.init(); Sfx.toggleMute(); }
       if (act === 1) { Opts.d.music = !Opts.d.music; Sfx.setMusic(Opts.d.music); }
       if (act === 2) { Opts.d.shake = !Opts.d.shake; G.addShake(10); }
+      if (act === 3) { Opts.d.lowfx = !Opts.d.lowfx; }
       if (act >= 0) { Opts.write(); Sfx.click(); }
     }
     if (Game.panel === 'confirm') {
@@ -190,6 +196,7 @@ function drawTitle() {
   ART.boil = Math.floor(t * 8);
   World.theme = THEMES.cathedral; setBackgrounds('cathedral');
   drawBackground(200 + t * 14, 336);
+  ctx.save(); ctx.globalCompositeOperation = 'lighter'; glow(ctx, 930, 150, 420, `rgba(255,200,110,${0.22 + Math.sin(t * 1.5) * 0.05})`); ctx.restore();
   // the cliff + the hero
   ctx.fillStyle = 'rgba(10,5,5,0.35)'; ctx.fillRect(0, 0, VW, VH);
   ctx.save(); ctx.globalCompositeOperation = 'lighter'; glow(ctx, 330, 400, 380, 'rgba(255,180,80,0.28)'); ctx.restore();
@@ -234,9 +241,9 @@ function drawMenuPanel() {
     rows.forEach(([k, v], i) => { txt(ctx, k, 920, 326 + i * 30, 20, '#7a1a12', 'right', F_HUD, 0); txt(ctx, v, 936, 326 + i * 30, 20, '#2a180c', 'left', F_HUD, 0); });
     txt(ctx, 'Gamepad works too', 940, 632, 17, '#5a4020', 'center', F_HUD, 0);
   } else if (Game.panel === 'options') {
-    parchment(720, 300, 440, 300, 951);
+    parchment(720, 300, 440, 360, 951);
     txt(ctx, 'Options', 940, 336, 40, '#3a2410', 'center', F_TITLE, 0);
-    const rows = [['Sound', !Sfx.muted], ['Music', Opts.d.music], ['Screen shake', Opts.d.shake]];
+    const rows = [['Sound', !Sfx.muted], ['Music', Opts.d.music], ['Screen shake', Opts.d.shake], ['Fancy lighting', !Opts.d.lowfx]];
     Game.optSel = Game.optSel || 0;
     rows.forEach(([k, on], i) => {
       const y = 400 + i * 58, R = { x: 760, y: y - 24, w: 360, h: 48, act: 'opt', i }; uiRects.push(R);
@@ -245,7 +252,7 @@ function drawMenuPanel() {
       cel(ctx, [[1010, y - 16], [1090, y - 16], [1090, y + 16], [1010, y + 16]], on ? '#5a8a2a' : '#6a2a20', on ? '#3a5a1a' : '#3a1410', { seed: 960 + i, lw: 3, j: 0.4 });
       txt(ctx, on ? 'ON' : 'OFF', 1050, y + 1, 22, '#fff2d0');
     });
-    txt(ctx, 'ESC to return', 940, 580, 17, '#5a4020', 'center', F_HUD, 0);
+    txt(ctx, 'ESC to return', 940, 638, 17, '#5a4020', 'center', F_HUD, 0);
   } else if (Game.panel === 'confirm') {
     parchment(720, 330, 440, 230, 952);
     txt(ctx, 'Abandon thy crusade?', 940, 376, 36, '#3a2410', 'center', F_TITLE, 0);
@@ -277,7 +284,7 @@ function drawClear() {
   ctx.save(); ctx.globalAlpha = k;
   ctx.globalCompositeOperation = 'lighter'; glow(ctx, VW / 2, 150, 380, 'rgba(255,200,100,0.25)'); ctx.globalCompositeOperation = 'source-over';
   txt(ctx, ci.final ? 'The Crusade Is Complete' : 'Level Cleansed', VW / 2, 110, ci.final ? 80 : 90, '#f2d27a', 'center', F_TITLE, 12);
-  txt(ctx, ci.final ? 'The Swan-Emperor has fallen. The Gilded Abyss is silent, and the Flock is free at last.' : LEVELS[Game.level].name, VW / 2, 180, 26, '#e6d6b6');
+  txt(ctx, ci.final ? 'Threnody is unsung. The Abyss is silent, and the Flock is free at last.' : LEVELS[Game.level].name, VW / 2, 180, 26, '#e6d6b6');
   const m = Math.floor(s.time / 60), sec = Math.floor(s.time % 60);
   const rows = [['TIME', `${m}:${String(sec).padStart(2, '0')}`], ['HERETICS PURGED', s.kills], ['BEST PURGE STREAK', 'x' + s.bestCombo], ['DEATHS', s.deaths], ['SCORE', s.score.toLocaleString()]];
   rows.forEach(([a, b], i) => { txt(ctx, a, VW / 2 - 20, 250 + i * 40, 26, '#c9b48a', 'right'); txt(ctx, String(b), VW / 2 + 20, 250 + i * 40, 28, '#ffffff', 'left'); });
@@ -354,13 +361,13 @@ function drawMap() {
   // header
   txt(ctx, 'The Crusade', 40, 44, 50, '#f2d27a', 'left', F_TITLE, 9);
   ACTS.forEach((a, i) => {
-    const r = { x: 300 + i * 178, y: 18, w: 168, h: 52, act: 'act', i }, locked = a.from > Save.d.cleared, sel = i === act;
+    const r = { x: 296 + i * 150, y: 18, w: 142, h: 52, act: 'act', i }, locked = a.from > Save.d.cleared, sel = i === act;
     if (!locked) uiRects.push(r);
     cel(ctx, [[r.x, r.y], [r.x + r.w, r.y - 2], [r.x + r.w + 2, r.y + r.h], [r.x - 2, r.y + r.h + 2]], sel ? '#8a1a14' : locked ? '#2a221c' : hoverIn(r) ? '#4a2a20' : '#3a241c', '#1a0a06', { seed: 600 + i, lw: 3.5, j: 0.8 });
-    txt(ctx, a.name + (locked ? '  •  SEALED' : ''), r.x + r.w / 2, r.y + 17, 14, locked ? '#6a5a4a' : '#ffb0a0');
-    txt(ctx, a.title, r.x + r.w / 2, r.y + 37, a.title.length > 16 ? 17 : 20, locked ? '#6a5a4a' : '#fff2d0', 'center', F_TITLE);
+    txt(ctx, a.name + (locked ? ' • SEALED' : ''), r.x + r.w / 2, r.y + 17, 13, locked ? '#6a5a4a' : '#ffb0a0');
+    txt(ctx, a.title, r.x + r.w / 2, r.y + 37, a.title.length > 16 ? 14 : 17, locked ? '#6a5a4a' : '#fff2d0', 'center', F_TITLE);
   });
-  coin(1050, 44, 13); txt(ctx, String(Save.d.tithes || 0), 1070, 45, 28, '#ffd36a', 'left', F_TITLE);
+  coin(1074, 44, 12); txt(ctx, String(Save.d.tithes || 0), 1092, 45, 26, '#ffd36a', 'left', F_TITLE);
   txt(ctx, `${Save.d.cleared} / ${LEVELS.length}`, 1240, 34, 22, '#f4e6c0', 'right'); txt(ctx, 'CLEANSED', 1240, 56, 14, '#9a8f86', 'right');
   // parchment + route
   const PX = 30, PY = 92;

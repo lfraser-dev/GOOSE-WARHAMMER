@@ -22,7 +22,7 @@ function bossRim(b) {
   return c || '#ffe2b0';
 }
 function renderBossFX(b, drawFn) {
-  if (window.NOBFX || (typeof Opts !== 'undefined' && Opts.d && Opts.d.lowfx)) { drawFn(); return; }
+  if (b.noFX || window.NOBFX || (typeof Opts !== 'undefined' && Opts.d && Opts.d.lowfx)) { drawFn(); return; }
   const T = ctx.getTransform(), px0 = Math.hypot(T.a, T.b);
   const { cx, cy, R } = bossBounds(b);
   const px = Math.min(px0 * 0.85, 1000 / (2 * R)), W = Math.ceil(2 * R * px);
