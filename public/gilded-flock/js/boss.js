@@ -15,7 +15,7 @@ class Krumb {
     if (!this.alive()) return;
     d *= 1.4; // the Gander's weapons bite deep into daemon-crust
     if (this.state === 'stagger') d *= 1.6;
-    this.hp -= d; this.flash = 0.07; G.stats.score += Math.round(d * 10);
+    G.stats.score += Math.round(Math.min(d, Math.max(0, this.hp)) * 10); this.hp -= d; this.flash = 0.07;
     if (Math.random() < 0.5) gib(this.x + rand(-60, 60), this.y + rand(-40, 40), 'crumb', { size: rand(3, 7), life: 1.5 });
     if (this.hp <= 0) { this.hp = 0; this.die(); }
   }

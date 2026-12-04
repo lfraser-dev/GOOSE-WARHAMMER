@@ -27,11 +27,12 @@ function resize() {
 const toLogical = (cx, cy) => ({ x: (cx * DPR - OX) / S, y: (cy * DPR - OY) / S });
 
 function startLevel(i) {
+  if (typeof i === 'number') Game.mode = null;
   buildLevel(i); EID = 0;
   Object.assign(G, { enemies: [], shots: [], eshots: [], parts: [], decals: [], pickups: [], shrines: [], signs: [], braziers: [], texts: [], fx: [], arenas: [], boss: null, exits: [],
     camLock: null, cine: null, kickX: 0, kickY: 0, shakeAmt: 0, freeze: 0, slow: 1, flash: 0, combo: 0, comboT: 0, bannerObj: null, time: 0, winT: 0, exitT: 0 });
   G.stats = { kills: 0, deaths: 0, time: 0, score: 0, bestCombo: 0 };
-  initObjectives(LEVELS[i]);
+  initObjectives(levelDef(i));
   for (const e of World.ents) {
     const px = (e.x + 0.5) * TS, py = (e.y + 1) * TS;
     switch (e.type) {
@@ -52,7 +53,7 @@ function startLevel(i) {
   Music.boss = false; Music.setLevel(i);
   G.cam.x = G.player.cx - 520; G.cam.y = World.H * TS - VH;
   Game.deadT = 0; Game.state = 'play'; Game.level = i;
-  const L = LEVELS[i];
+  const L = levelDef(i);
   setBackgrounds(L.theme);
   G.banner(L.name.toUpperCase(), L.sub, 3.4);
 }
@@ -77,6 +78,7 @@ G.onKill = function (e, src) {
 };
 G.onBossDead = function (b) {
   const B = G.bossArena; Music.boss = false;
+  if (Game.mode) { B.state = 'won'; modeBossDead(); setTimeout(() => { if (G.boss === b) G.boss = null; }, 2500); return; }
   if (B.endsLevel) { G.winT = 4; B.state = 'won'; }
   else { B.state = 'won'; setGates(B.gates, false); G.camLock = null; Sfx.gate(); setTimeout(() => { if (G.boss === b) G.boss = null; }, 3000); }
 };
@@ -125,9 +127,10 @@ function update(dt) {
     case 'brief': updateBrief(dt); break;
     case 'armoury': updateArmoury(dt); break;
     case 'play': updatePlay(dt); break;
+    case 'modeover': updateModeOver(dt); break;
     case 'pause':
       if (Input.hit('pause') || Input.hit('confirm')) Game.state = 'play';
-      if (Input.keys.has('KeyR') && Input.hits.has('KeyR')) startLevel(Game.level);
+      if (Input.keys.has('KeyR') && Input.hits.has('KeyR')) { if (Game.mode) startMode(Game.mode); else startLevel(Game.level); }
       if (Input.hits.has('KeyX')) { Game.state = Save.d.cleared ? 'map' : 'title'; Music.boss = false; Music.target = 0; }
       break;
     case 'dead':
@@ -143,6 +146,7 @@ function update(dt) {
   }
 }
 function updatePlay(dt) {
+  if (Game.mode) updateMode(dt);
   const p = G.player;
   if (Input.hit('pause')) { Game.state = 'pause'; return; }
   G.time += dt;
@@ -155,7 +159,7 @@ function updatePlay(dt) {
     G.cine.t += realDt; if (G.cine.t >= G.cine.max) G.cine = null;
     p.anim += dt; p.vx = approach(p.vx, 0, 3000 * dt); p.vy = Math.min(p.vy + 2300 * dt, 950); p.mstep = null; p.mActive = false; moveBody(p, dt);
   } else if (!p.dead) p.update(dt);
-  else { Game.deadT += realDt; if (Game.deadT > 1.6) { Game.state = 'dead'; Game.endT = 0; } }
+  else { Game.deadT += realDt; if (Game.deadT > 1.6) { if (Game.mode) modeOver(false); else { Game.state = 'dead'; Game.endT = 0; } } }
   const camMid = G.cam.x + VW / 2;
   for (const e of G.enemies) if (Math.abs(e.cx - camMid) < 1500 || e.aggro) e.update(dt);
   G.enemies = G.enemies.filter((e) => !e.dead);
@@ -173,7 +177,7 @@ function updatePlay(dt) {
   if (B && B.state === 'idle' && !p.dead && p.cx > B.trigger * TS) {
     B.state = 'active'; setGates(B.gates, true); Sfx.gate(); G.addShake(8);
     G.camLock = { x0: B.x0 * TS, x1: (B.x1 + 1) * TS };
-    G.boss = new BOSS_TYPES[B.type](B); scaleBossBox(G.boss); Music.boss = true;
+    G.boss = new BOSS_TYPES[B.type](B); scaleBossBox(G.boss); G.boss.maxHp = G.boss.hp = Math.round(G.boss.maxHp * diff().bhp); Music.boss = true;
     G.cine = { t: 0, max: 4.2, b: G.boss, key: B.type }; Sfx.roar(); Sfx.sting();
   }
   for (const tr of G.traps) tr.update(dt);
@@ -287,6 +291,7 @@ function renderFrame() {
     drawHUD();
     if (Game.state === 'pause') drawPause();
     if (Game.state === 'dead') drawDead();
+    if (Game.state === 'modeover') drawModeOver();
     if (Game.state === 'clear') drawClear();
   }
 

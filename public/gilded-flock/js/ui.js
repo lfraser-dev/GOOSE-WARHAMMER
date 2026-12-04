@@ -38,6 +38,7 @@ function drawHUD() {
     ctx.save(); ctx.globalAlpha = Math.max(0, a); ctx.translate(VW / 2, 200); ctx.scale(s, s); ctx.rotate(-0.04);
     txt(ctx, c.text, 0, 0, 64, '#ffd36a', 'center', F_TITLE, 10); ctx.restore();
   }
+  drawModeHUD();
   const ot = objectiveText(), ha = G.arenas.find((a) => a.hold && a.state === 'active');
   if (ot || ha) {
     const label = ha ? `HOLD THE LINE  ${Math.max(0, Math.ceil(ha.holdT))}s` : ot;
@@ -167,6 +168,8 @@ const Opts = { d: { music: true, shake: true }, load() { try { Object.assign(thi
 function menuItems() {
   const has = Save.d.cleared > 0, it = [{ id: 'go', label: has ? 'Continue the Crusade' : 'Begin the Crusade' }];
   if (has) it.push({ id: 'arm', label: 'The Armoury' }, { id: 'new', label: 'New Crusade' });
+  it.push({ id: 'endless', label: 'The Last Stand' });
+  if (Save.d.cleared >= 2) it.push({ id: 'rush', label: 'Gauntlet of Saints' });
   it.push({ id: 'controls', label: 'Controls' }, { id: 'options', label: 'Options' });
   return it;
 }
@@ -175,6 +178,7 @@ function menuAct(id) {
   if (id === 'go') { if (Save.d.cleared === 0) { Sfx.bell(); beginLevel(0); } else { Game.state = 'map'; Game.sel = Math.min(Save.d.cleared, LEVELS.length - 1); Game.t = 0; } }
   else if (id === 'arm') openArmoury('title');
   else if (id === 'new') Game.panel = 'confirm';
+  else if (id === 'endless' || id === 'rush') startMode(id);
   else Game.panel = id;
 }
 function updateTitle(dt) {
@@ -182,7 +186,7 @@ function updateTitle(dt) {
   const I = Input;
   if (Game.panel) {
     if (Game.panel === 'options') {
-      const n = 4;
+      const n = 5;
       if (I.hit('up')) { Game.optSel = (Game.optSel + n - 1) % n; Sfx.click(); }
       if (I.hit('down')) { Game.optSel = (Game.optSel + 1) % n; Sfx.click(); }
       let act = I.hit('confirm') || I.hit('left') || I.hit('right') ? Game.optSel : -1;
@@ -191,6 +195,7 @@ function updateTitle(dt) {
       if (act === 1) { Opts.d.music = !Opts.d.music; Sfx.setMusic(Opts.d.music); }
       if (act === 2) { Opts.d.shake = !Opts.d.shake; G.addShake(10); }
       if (act === 3) { Opts.d.lowfx = !Opts.d.lowfx; }
+      if (act === 4) { Opts.d.diff = ((Opts.d.diff === undefined ? 1 : Opts.d.diff) + (I.hit('left') ? 3 : 1)) % 4; }
       if (act >= 0) { Opts.write(); Sfx.click(); }
     }
     if (Game.panel === 'confirm') {
@@ -248,7 +253,7 @@ function drawTitle() {
   if (!Game.panel) {
     const items = menuItems();
     items.forEach((it, i) => {
-      const y = 372 + i * 66, sel = i === Game.menuSel, R = { x: 730, y: y - 28, w: 400, h: 56, act: 'menu', i };
+      const many = items.length > 5, y = (many ? 356 : 372) + i * (many ? 42 : 66), sel = i === Game.menuSel, R = { x: 730, y: y - (many ? 20 : 28), w: 400, h: many ? 40 : 56, act: 'menu', i };
       uiRects.push(R);
       if (sel) {
         const wv = Math.sin(t * 6) * 2;
@@ -256,10 +261,10 @@ function drawTitle() {
         drawGooseSkull(ctx, R.x - 34 + wv, y, 1, C.gold, C.goldS);
         ctx.save(); ctx.scale(-1, 1); drawGooseSkull(ctx, -(R.x + R.w + 34) - wv, y, 1, C.gold, C.goldS); ctx.restore();
       }
-      txt(ctx, it.label, R.x + R.w / 2, y + 2, sel ? 42 : 36, sel ? '#fff2d0' : '#c9b48a', 'center', F_TITLE);
+      txt(ctx, it.label, R.x + R.w / 2, y + 2, (sel ? 42 : 36) * (many ? 0.8 : 1), sel ? '#fff2d0' : '#c9b48a', 'center', F_TITLE);
     });
-    txt(ctx, '↑ ↓  or  mouse to choose   •   ENTER  /  click  to select', 930, 660, 17, '#9a8f86');
-    if (Save.d.cleared > 0) txt(ctx, `Levels cleansed: ${Save.d.cleared} / ${LEVELS.length}`, 930, 690, 17, '#c9b48a');
+    txt(ctx, '↑ ↓  or  mouse to choose   •   ENTER  /  click  to select', 930, 672, 15, '#9a8f86');
+    if (Save.d.cleared > 0) txt(ctx, `Levels cleansed: ${Save.d.cleared} / ${LEVELS.length}`, 930, 698, 15, '#c9b48a');
   } else drawMenuPanel();
   ctx.save(); ctx.translate(Input.mx, Input.my); shp(ctx, [[0, 0], [18, 8], [8, 10], [6, 20]], C.gold, { seed: 780, lw: 2.5, j: 0.2 }); ctx.restore();
 }
@@ -276,18 +281,19 @@ function drawMenuPanel() {
     rows.forEach(([k, v], i) => { txt(ctx, k, 920, 326 + i * 30, 20, '#7a1a12', 'right', F_HUD, 0); txt(ctx, v, 936, 326 + i * 30, 20, '#2a180c', 'left', F_HUD, 0); });
     txt(ctx, 'Gamepad works too', 940, 632, 17, '#5a4020', 'center', F_HUD, 0);
   } else if (Game.panel === 'options') {
-    parchment(720, 300, 440, 360, 951);
-    txt(ctx, 'Options', 940, 336, 40, '#3a2410', 'center', F_TITLE, 0);
-    const rows = [['Sound', !Sfx.muted], ['Music', Opts.d.music], ['Screen shake', Opts.d.shake], ['Fancy lighting', !Opts.d.lowfx]];
+    parchment(720, 280, 440, 420, 951);
+    txt(ctx, 'Options', 940, 318, 40, '#3a2410', 'center', F_TITLE, 0);
+    const rows = [['Sound', !Sfx.muted], ['Music', Opts.d.music], ['Screen shake', Opts.d.shake], ['Fancy lighting', !Opts.d.lowfx], ['Difficulty', diff().name]];
     Game.optSel = Game.optSel || 0;
     rows.forEach(([k, on], i) => {
-      const y = 400 + i * 58, R = { x: 760, y: y - 24, w: 360, h: 48, act: 'opt', i }; uiRects.push(R);
+      const y = 372 + i * 54, R = { x: 760, y: y - 24, w: 360, h: 48, act: 'opt', i }; uiRects.push(R);
       if (i === Game.optSel || hoverIn(R)) { ctx.fillStyle = 'rgba(165,36,26,0.18)'; ctx.fillRect(R.x, R.y, R.w, R.h); }
       txt(ctx, k, 790, y, 28, '#2a180c', 'left', F_HUD, 0);
-      cel(ctx, [[1010, y - 16], [1090, y - 16], [1090, y + 16], [1010, y + 16]], on ? '#5a8a2a' : '#6a2a20', on ? '#3a5a1a' : '#3a1410', { seed: 960 + i, lw: 3, j: 0.4 });
-      txt(ctx, on ? 'ON' : 'OFF', 1050, y + 1, 22, '#fff2d0');
+      if (typeof on === 'string') { cel(ctx, [[970, y - 16], [1100, y - 16], [1100, y + 16], [970, y + 16]], '#8a1a14', '#4a0a08', { seed: 960 + i, lw: 3, j: 0.4 }); txt(ctx, on, 1035, y + 1, 20, '#fff2d0'); }
+      else { cel(ctx, [[1010, y - 16], [1090, y - 16], [1090, y + 16], [1010, y + 16]], on ? '#5a8a2a' : '#6a2a20', on ? '#3a5a1a' : '#3a1410', { seed: 960 + i, lw: 3, j: 0.4 });
+      txt(ctx, on ? 'ON' : 'OFF', 1050, y + 1, 22, '#fff2d0'); }
     });
-    txt(ctx, 'ESC to return', 940, 638, 17, '#5a4020', 'center', F_HUD, 0);
+    txt(ctx, diff().desc, 940, 650, 16, '#5a4020', 'center', F_HUD, 0); txt(ctx, 'ESC to return', 940, 676, 15, '#5a4020', 'center', F_HUD, 0);
   } else if (Game.panel === 'confirm') {
     parchment(720, 330, 440, 230, 952);
     txt(ctx, 'Abandon thy crusade?', 940, 376, 36, '#3a2410', 'center', F_TITLE, 0);
@@ -299,7 +305,7 @@ function drawMenuPanel() {
 function drawPause() {
   ctx.fillStyle = 'rgba(8,4,4,0.78)'; ctx.fillRect(0, 0, VW, VH);
   txt(ctx, 'Paused', VW / 2, 110, 80, '#f2d27a', 'center', F_TITLE);
-  txt(ctx, LEVELS[Game.level].name, VW / 2, 170, 26, '#e6d6b6');
+  txt(ctx, levelDef(Game.level).name, VW / 2, 170, 26, '#e6d6b6');
   controlsList(VW / 2 - 10, 230, 22);
   txt(ctx, 'ESC  resume   •   R  restart level   •   X  quit   •   M  sound ' + (Sfx.muted ? 'OFF' : 'ON'), VW / 2, 640, 22, '#ffffff');
 }
@@ -319,7 +325,7 @@ function drawClear() {
   ctx.save(); ctx.globalAlpha = k;
   ctx.globalCompositeOperation = 'lighter'; glow(ctx, VW / 2, 150, 380, 'rgba(255,200,100,0.25)'); ctx.globalCompositeOperation = 'source-over';
   txt(ctx, ci.final ? 'The Crusade Is Complete' : 'Level Cleansed', VW / 2, 110, ci.final ? 80 : 90, '#f2d27a', 'center', F_TITLE, 12);
-  txt(ctx, ci.final ? 'Threnody is unsung. The Abyss is silent, and the Flock is free at last.' : LEVELS[Game.level].name, VW / 2, 180, 26, '#e6d6b6');
+  txt(ctx, ci.final ? 'Threnody is unsung. The Abyss is silent, and the Flock is free at last.' : levelDef(Game.level).name, VW / 2, 180, 26, '#e6d6b6');
   const m = Math.floor(s.time / 60), sec = Math.floor(s.time % 60);
   const rows = [['TIME', `${m}:${String(sec).padStart(2, '0')}`], ['HERETICS PURGED', s.kills], ['BEST PURGE STREAK', 'x' + s.bestCombo], ['DEATHS', s.deaths], ['SCORE', s.score.toLocaleString()]];
   rows.forEach(([a, b], i) => { txt(ctx, a, VW / 2 - 20, 250 + i * 40, 26, '#c9b48a', 'right'); txt(ctx, String(b), VW / 2 + 20, 250 + i * 40, 28, '#ffffff', 'left'); });
