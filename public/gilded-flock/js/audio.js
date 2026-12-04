@@ -125,6 +125,7 @@ const Sfx = {
   fuse() { this.noise(0.4, { type: 'highpass', f: 4000, vol: 0.15 }); this.tone(1200, 0.4, { type: 'square', to: 2400, vol: 0.05 }); },
   charge(k) { this.tone(200 + k * 900, 0.12, { type: 'sawtooth', vol: 0.04 + k * 0.04, filter: 'lowpass', ff: 2000 }); },
   zap(k) { this.noise(0.3, { type: 'bandpass', f: 3000, to: 600, q: 1, vol: 0.3 + k * 0.2 }); this.tone(1800, 0.35, { type: 'sawtooth', to: 120, vol: 0.15 + k * 0.1, verb: true }); },
+  snipe() { this.noise(0.08, { type: 'highpass', f: 4000, vol: 0.5 }); this.noise(0.9, { f: 3000, to: 120, vol: 0.55, verb: true }); this.tone(1900, 0.12, { to: 300, type: 'square', vol: 0.12 }); this.tone(70, 0.4, { to: 28, vol: 0.6 }); },
   blunder() { this.noise(0.4, { f: 2500, to: 150, vol: 0.7, verb: true }); this.tone(100, 0.3, { to: 30, vol: 0.6, type: 'triangle' }); this.tone(45, 0.35, { to: 25, vol: 0.5 }); },
   flame() { this.noise(0.16, { type: 'bandpass', f: 900, q: 0.6, vol: 0.18 }); },
   rocket() { this.noise(0.5, { type: 'bandpass', f: 500, to: 2500, q: 0.8, vol: 0.3 }); this.tone(80, 0.3, { to: 50, vol: 0.3 }); },

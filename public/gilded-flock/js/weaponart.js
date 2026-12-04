@@ -197,6 +197,13 @@ function drawGun(ctx, kind, p) {
       aura(ctx, 38, -16, 10, 'rgba(255,60,40,0.5)');
       line(ctx, [[18, -13], [18, -9]], 2, INK, 4128, 0); line(ctx, [[32, -13], [32, -9]], 2, INK, 4129, 0);
       drawGooseSkull(ctx, -10, 2, 0.45, C.bone, C.boneS);
+      { // bolt handle: racks back and forward while cycling
+        const bt = p && p.boltT ? p.boltT : 0, u = bt > 0.62 ? 0 : bt > 0.32 ? (0.62 - bt) / 0.3 : bt / 0.32, back = u * 16, lift = bt > 0.25 && bt < 0.7 ? 4 : 0;
+        line(ctx, [[30 - back, -2], [30 - back, 6 + lift * 0]], 3, INK, 4131, 0);
+        line(ctx, [[30 - back, -3], [36 - back - lift, 8 - lift]], 3.4, colr('#9aa0aa'), 4132, 0.1);
+        circ(ctx, 36 - back - lift, 9 - lift, 3.4, colr(WG), 1.8);
+        if (back > 6) { ctx.fillStyle = '#100c0c'; ctx.fillRect(18, -8, back, 4); }
+      }
       gunGrip(ctx, 4130);
       if (mz > 0) flash(ctx, 108, -2, mz, 1.1);
       break;

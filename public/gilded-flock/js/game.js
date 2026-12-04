@@ -194,10 +194,30 @@ function updateFx(dt) {
   G.fx = G.fx.filter((f) => f.t < f.max);
   if (G.bannerObj) { G.bannerObj.t += dt; if (G.bannerObj.t > G.bannerObj.max) G.bannerObj = null; }
 }
+function drawLaserSight(p, t) {
+  const sh = p.shoulder(), a = p.aim, ca = Math.cos(a), sa = Math.sin(a);
+  const x0 = sh.x + ca * 104, y0 = sh.y + sa * 104; let x = x0, y = y0, onFoe = false;
+  for (let d = 0; d < 1900; d += 12) {
+    x += ca * 12; y += sa * 12;
+    if (solidPx(x, y)) break;
+    let hitE = false; for (const e of G.enemies) if (!e.dead && e.spawnT <= 0 && ptInRect(x, y, e, 0)) { hitE = true; break; }
+    if (hitE || (G.boss && G.boss.alive() && G.boss.hit(x, y))) { onFoe = true; break; }
+  }
+  const ready = !(p.boltT > 0), al = ready ? 0.55 : 0.18;
+  ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.lineCap = 'round';
+  ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x, y);
+  ctx.lineWidth = 5; ctx.strokeStyle = `rgba(255,30,20,${al * 0.35})`; ctx.stroke();
+  ctx.lineWidth = 1.4; ctx.strokeStyle = `rgba(255,70,50,${al})`; ctx.stroke();
+  const r = onFoe ? 9 + Math.sin(t * 14) * 2 : 4;
+  ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.fillStyle = `rgba(255,60,40,${al + 0.2})`; ctx.fill();
+  if (onFoe && ready) { ctx.lineWidth = 2; ctx.strokeStyle = 'rgba(255,90,70,0.9)'; for (let i = 0; i < 4; i++) { const q = i * Math.PI / 2 + t * 2; ctx.beginPath(); ctx.moveTo(x + Math.cos(q) * 14, y + Math.sin(q) * 14); ctx.lineTo(x + Math.cos(q) * 22, y + Math.sin(q) * 22); ctx.stroke(); } }
+  ctx.restore();
+}
 function updateCam(dt) {
   const p = G.player, c = G.cam;
-  let lx = p.face * 110;
-  if (Input.mouseActive) lx = clamp((Input.mx - VW / 2) * 0.28, -170, 170);
+  const snipe = p.ranged === 'exitus';
+  let lx = p.face * (snipe ? 230 : 110);
+  if (Input.mouseActive) lx = snipe ? clamp((Input.mx - VW / 2) * 0.55, -320, 320) : clamp((Input.mx - VW / 2) * 0.28, -170, 170);
   const bossCam = G.boss && !G.boss.dead && G.bossArena && G.bossArena.state === 'active';
   let tx = p.cx + lx - VW / 2, ty = bossCam ? 250 : p.cy - 430;
   if (G.cine) { const b = G.cine.b; tx = (b.cx !== undefined ? b.cx : b.x) - VW / 2; }
@@ -368,6 +388,7 @@ function drawWorld() {
   if (!p.dead && Game.state !== 'title') {
     const blink = p.iframes > 0 && p.iframes < 1.0 && p.dashT <= 0 && Math.floor(p.iframes * 16) % 2 === 0;
     if (!blink) drawGoose(ctx, p, p.cx, p.y + p.h);
+    if (p.ranged === 'exitus' && !p.bare && (p.mT || 0) <= 0) drawLaserSight(p, t);
   }
   for (const s of G.shots) drawShot(s);
   for (const s of G.eshots) drawEShot(s, t);
@@ -607,6 +628,16 @@ function drawFx(t) {
     } else if (f.type === 'hit') {
       const r = 6 + k * 8;
       for (const [lw, c] of [[5, INK], [2.5, '#ffffff']]) { ctx.beginPath(); ctx.moveTo(f.x - r, f.y - r); ctx.lineTo(f.x - r * 0.4, f.y - r * 0.4); ctx.moveTo(f.x + r, f.y - r); ctx.lineTo(f.x + r * 0.4, f.y - r * 0.4); ctx.moveTo(f.x - r, f.y + r); ctx.lineTo(f.x - r * 0.4, f.y + r * 0.4); ctx.moveTo(f.x + r, f.y + r); ctx.lineTo(f.x + r * 0.4, f.y + r * 0.4); ctx.lineWidth = lw; ctx.strokeStyle = c; ctx.lineCap = 'round'; ctx.stroke(); }
+    } else if (f.type === 'tracer') {
+      const k2 = Math.min(1, k * 4), w = 7 * (1 - k2) + 1.5, a = 1 - k;
+      ctx.save(); ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.moveTo(f.x0, f.y0); ctx.lineTo(f.x1, f.y1);
+      if (k2 < 1) { ctx.lineWidth = w + 6; ctx.strokeStyle = `rgba(0,0,0,${0.9 * (1 - k2)})`; ctx.stroke(); ctx.lineWidth = w; ctx.strokeStyle = '#fff4c8'; ctx.stroke(); }
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.lineWidth = 3 + 10 * a; ctx.strokeStyle = `rgba(255,190,120,${0.28 * a})`; ctx.stroke();
+      ctx.lineWidth = 1.5; ctx.strokeStyle = `rgba(255,255,255,${0.7 * a})`; ctx.stroke();
+      for (const [hx, hy] of f.hits) { const r = 10 + k * 40; ctx.beginPath(); ctx.arc(hx, hy, r, 0, TAU); ctx.lineWidth = 4 * a; ctx.strokeStyle = `rgba(255,240,200,${a})`; ctx.stroke(); }
+      ctx.restore();
     } else if (f.type === 'melta') {
       const w = 26 * (1 - k * 0.7), n = 14, dx = (f.x1 - f.x0) / n, dy = (f.y1 - f.y0) / n, L = Math.hypot(f.x1 - f.x0, f.y1 - f.y0) || 1, px = -(f.y1 - f.y0) / L, py = (f.x1 - f.x0) / L;
       ctx.save(); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
