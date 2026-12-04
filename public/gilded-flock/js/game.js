@@ -31,6 +31,7 @@ function startLevel(i) {
   Object.assign(G, { enemies: [], shots: [], eshots: [], parts: [], decals: [], pickups: [], shrines: [], signs: [], braziers: [], texts: [], fx: [], arenas: [], boss: null, exits: [],
     camLock: null, cine: null, kickX: 0, kickY: 0, shakeAmt: 0, freeze: 0, slow: 1, flash: 0, combo: 0, comboT: 0, bannerObj: null, time: 0, winT: 0, exitT: 0 });
   G.stats = { kills: 0, deaths: 0, time: 0, score: 0, bestCombo: 0 };
+  initObjectives(LEVELS[i]);
   for (const e of World.ents) {
     const px = (e.x + 0.5) * TS, py = (e.y + 1) * TS;
     switch (e.type) {
@@ -41,9 +42,11 @@ function startLevel(i) {
       case 'exit': G.exits.push({ x: px, y: py }); break;
       case 'bread': case 'zeal': { const pk = new Pickup(px, py - 24, e.type); pk.vy = 0; pk.vx = 0; G.pickups.push(pk); break; }
       case 'barrel': break;
-      default: spawnEnemy(e.type, px, py);
+      case 'pendulum': case 'crusher': case 'jet': G.traps.push(new Trap(e.type, px, e.type === 'pendulum' ? e.y * TS : py, e.ph)); break;
+      default: for (const en of spawnEnemy(e.type, px, py)) if (e.marked) markHeretic(en);
     }
   }
+  G.obj.cages = G.enemies.filter((e) => e.cage).length; G.obj.marks = G.enemies.filter((e) => e.marked).length;
   G.arenas = World.arenas.map((a) => new Arena(a));
   G.bossArena = World.boss ? Object.assign({}, World.boss, { state: 'idle' }) : null;
   Music.boss = false;
@@ -97,6 +100,7 @@ function respawn() {
   }
   G.eshots = []; G.shots = []; G.cine = null;
   const c = G.checkpoint, z = G.player.zeal;
+  if (G.chase && G.chase.on) G.chase.x = c.x - 900;
   G.player.spawn(c.x, c.y); G.player.zeal = z;
   G.slow = 1; G.freeze = 0; Game.state = 'play'; Game.deadT = 0;
   G.cam.x = G.player.cx - 600;
@@ -111,6 +115,7 @@ function update(dt) {
   switch (Game.state) {
     case 'title': updateTitle(dt); break;
     case 'map': updateMap(dt); break;
+    case 'brief': updateBrief(dt); break;
     case 'armoury': updateArmoury(dt); break;
     case 'play': updatePlay(dt); break;
     case 'pause':
@@ -126,7 +131,7 @@ function update(dt) {
     case 'clear':
       Game.endT += dt; G.time += dt; updateParts(dt); updateFx(dt);
       if (Math.random() < 0.2) feathers(G.cam.x + rand(VW), G.cam.y - 20, 1, '#ffe7a0');
-      if (Game.endT > 1.5 && (Input.hit('confirm') || Input.mLHit)) { Game.state = Game.clearInfo.final ? 'title' : 'map'; Game.panel = null; Music.boss = false; }
+      if (Game.endT > 1.5 && (Input.hit('confirm') || Input.mLHit)) { Music.boss = false; Game.panel = null; if (Game.clearInfo.final) showEnding(); else Game.state = 'map'; }
       break;
   }
 }
@@ -162,9 +167,13 @@ function updatePlay(dt) {
     B.state = 'active'; setGates(B.gates, true); Sfx.gate(); G.addShake(8);
     G.camLock = { x0: B.x0 * TS, x1: (B.x1 + 1) * TS };
     G.boss = new BOSS_TYPES[B.type](B); Music.boss = true;
-    G.cine = { t: 0, max: 3.1, b: G.boss }; Sfx.roar(); Sfx.sting();
+    G.cine = { t: 0, max: 4.2, b: G.boss, key: B.type }; Sfx.roar(); Sfx.sting();
   }
+  for (const tr of G.traps) tr.update(dt);
+  updateChase(dt); updateFreed(dt);
+  const locked = objLeft().total > 0;
   for (const ex of G.exits) if (!p.dead && p.cx > ex.x - 50 && p.y + p.h > ex.y - 320 && p.y + p.h < ex.y + 60 && G.exitT <= 0) {
+    if (locked) { if ((G.lockMsgT || 0) <= G.time) { G.lockMsgT = G.time + 2; G.text(ex.x, ex.y - 140, G.obj.cages ? 'FREE THE CAGED FAITHFUL FIRST' : 'THE MARKED CAPTAINS STILL LIVE', '#ff9a6a', 26); } continue; }
     G.exitT = 1.2; Sfx.bell(); G.banner('ONWARD', 'The path is cleansed', 1.4);
     for (let i = 0; i < 30; i++) P({ kind: 'spark', x: ex.x + rand(-40, 40), y: ex.y - rand(0, 180), vx: rand(-60, 60), vy: -rand(80, 240), life: rand(0.6, 1.2), size: 2.5, col: '#ffe27a', add: true });
   }
@@ -224,14 +233,21 @@ function render() {
 }
 function renderFrame() {
   if (Game.state === 'map') { drawMap(); return; }
+  if (Game.state === 'brief') { drawBrief(); return; }
   if (Game.state === 'armoury') { drawArmoury(); return; }
   if (Game.state === 'title') { drawTitle(); return; }
   ART.boil = Math.floor(G.time * 9);
   const cx = G.cam.x, cy = G.cam.y;
   drawBackground(cx, cy);
   const sk = G.shakeAmt, sx = hash(Math.floor(G.time * 60)) * sk, sy = hash(Math.floor(G.time * 60) + 999) * sk;
-  ctx.save(); ctx.translate(-Math.round(cx) + sx + G.kickX, -Math.round(cy) + sy + G.kickY);
-  drawWorld();
+  ctx.save();
+  if (G.cine) { // intro: push the camera in on the boss
+    const c = G.cine, b = c.b, zk = Math.min(1, c.t / 0.9, (c.max - c.t) / 0.5), z = 1 + 0.2 * (zk * zk * (3 - 2 * zk));
+    const bx = (b.cx !== undefined ? b.cx : b.x) - cx, by = VH - 60; // zoom from the floor line so feet stay in frame
+    ctx.translate(bx, by); ctx.scale(z, z); ctx.translate(-bx, -by);
+  }
+  ctx.translate(-Math.round(cx) + sx + G.kickX, -Math.round(cy) + sy + G.kickY);
+  drawWorld(); drawChase(ctx);
   ctx.restore();
   drawForeground(cx);
   postFx();
@@ -280,7 +296,7 @@ function visRange() {
   const cx = G.cam.x, cy = G.cam.y;
   return { tx0: Math.max(0, Math.floor(cx / TS) - 1), tx1: Math.min(World.W - 1, Math.floor((cx + VW) / TS) + 1), ty0: Math.max(0, Math.floor(cy / TS) - 1), ty1: Math.min(World.H - 1, Math.floor((cy + VH) / TS) + 1) };
 }
-const ENEMY_DRAW = { swan: drawSwan, pigeon: drawPigeon, rat: drawRat, servo: drawServo, brute: drawBrute, crow: drawCrow, duck: drawDuck, preacher: drawPreacher, zealot: drawZealot, bloater: drawBloater, marksman: drawMarksman, gargoyle: drawGargoyle, bearer: drawBearer };
+const ENEMY_DRAW = { cage: drawCage, swan: drawSwan, pigeon: drawPigeon, rat: drawRat, servo: drawServo, brute: drawBrute, crow: drawCrow, duck: drawDuck, preacher: drawPreacher, zealot: drawZealot, bloater: drawBloater, marksman: drawMarksman, gargoyle: drawGargoyle, bearer: drawBearer };
 function drawBossAny(b) {
   if (b instanceof Krumb) drawBoss(ctx, b);
   else if (b instanceof Abbess) drawAbbess(ctx, b);
@@ -297,6 +313,7 @@ function drawBossAny(b) {
 function drawWorld() {
   const t = G.time, V = visRange(), T = World.theme;
   drawSetpieces(ctx, t);
+  for (const tr of G.traps) if (Math.abs(tr.x - G.cam.x - VW / 2) < 900) tr.draw(ctx);
   for (const b of G.braziers) if (b.x > G.cam.x - 60 && b.x < G.cam.x + VW + 60) drawBrazier(ctx, b.x, b.y);
   for (const s of G.shrines) if (Math.abs(s.x - G.cam.x - VW / 2) < 800) drawShrine(ctx, s, t);
   for (const s of G.signs) if (Math.abs(s.x - G.cam.x - VW / 2) < 800) drawSign(ctx, s);
@@ -345,6 +362,7 @@ function drawWorld() {
     if (e.burn > 0) { ctx.save(); ctx.globalAlpha = 0.25; ctx.fillStyle = '#ff6a1a'; ctx.fillRect(e.x, e.y, e.w, e.h); ctx.restore(); }
     if (e.bark && e.barkT > 0) drawBark(e);
   }
+  drawFreed(ctx);
   if (G.boss && !G.boss.dead) { drawTelegraphs(G.boss, t); drawBossAny(G.boss); }
   const p = G.player;
   if (!p.dead && Game.state !== 'title') {

@@ -926,7 +926,7 @@ class SwanEmperor extends BossBase {
     const p = G.player, A = this.A, floor = A.floorY - this.h;
     this.phaseCheck(0.66, 0.33, ['HIS WINGS UNFURL!', 'THE EMPEROR ASCENDS!']);
     const ground = () => { this.vy = Math.min(this.vy + 2600 * dt, 1600); this.y += this.vy * dt; if (this.y >= floor) { if (this.vy > 500) { G.addShake(16); Sfx.boom(1.2); dust(this.cx, A.floorY, 16); } this.y = floor; this.vy = 0; this.onGround = true; } else this.onGround = false; };
-    this.wing = approach(this.wing, this.state === 'wings' || this.state === 'halo' || this.phase >= 3 ? 1 : 0, dt * 2);
+    this.wing = approach(this.wing, this.state === 'wings' || this.state === 'halo' || this.state === 'intro' || this.phase >= 3 || this.ascended ? 1 : 0, dt * 2);
     switch (this.state) {
       case 'intro':
         ground(); this.st -= dt;
@@ -1001,4 +1001,22 @@ class SwanEmperor extends BossBase {
   }
 }
 
-const BOSS_TYPES = { krumb: Krumb, abbess: Abbess, walker: Walker, blackswan: BlackSwan, ignatia: Ignatia, heron: Heron, warlord: Warlord, walker2: WalkerMk2, shade: HeronShade, twins: Twins, organ: Organ, godgander: GodGander, skullhorn: Skullhorn, engine: CathedralEngine, corvina: Corvina, emperor: SwanEmperor };
+
+// ---------- THE SWAN-EMPEROR ASCENDANT (the true final boss) ----------
+class SwanEmperorAscendant extends SwanEmperor {
+  constructor(A) {
+    super(A); this.name = 'The Swan-Emperor Ascendant'; this.sub = 'Saint Cygnus, crowned with the stolen halo'; this.col = ['#d08aff', '#2a0636'];
+    this.hp = this.maxHp = 1800; this.ascended = true;
+  }
+  phaseCheck(a, b, msgs) { super.phaseCheck(0.7, 0.35, ['THE HALO BURNS!', 'HE BECOMES THE SONG!']); }
+  update(dt) {
+    super.update(dt * 1.08);
+    // the halo sheds a ring of feathers now and then, whatever he is doing
+    if (this.alive() && this.state !== 'intro' && this.state !== 'dying') {
+      this.novaT = (this.novaT || 4) - dt;
+      if (this.novaT <= 0) { this.novaT = this.phase >= 3 ? 3.2 : 4.6; const n = 8 + this.phase * 2, off = rand(TAU); for (let i = 0; i < n; i++) G.eshots.push(new EShot('feather', this.cx, this.y + 10, off + (i / n) * TAU, 200, { style: 'gold' })); Sfx.bell(); }
+    }
+  }
+}
+
+const BOSS_TYPES = { krumb: Krumb, abbess: Abbess, walker: Walker, blackswan: BlackSwan, ignatia: Ignatia, heron: Heron, warlord: Warlord, walker2: WalkerMk2, shade: HeronShade, twins: Twins, organ: Organ, godgander: GodGander, skullhorn: Skullhorn, engine: CathedralEngine, corvina: Corvina, emperor: SwanEmperor, ascendant: SwanEmperorAscendant };

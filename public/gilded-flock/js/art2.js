@@ -1,7 +1,7 @@
 'use strict';
 // Weapons, new heretics, minibosses, the Black Swan and the exit gate.
 
-const SMEAR_COL = { chainsword: [255, 236, 190], hammer: [190, 228, 255], halberd: [255, 220, 150], talons: [255, 250, 230], greataxe: [255, 170, 150], sabre: [170, 225, 255], flail: [255, 210, 140], powerfist: [160, 210, 255], eviscerator: [255, 200, 170], glaive: [255, 140, 120] };
+const SMEAR_COL = { chainsword: [255, 236, 190], hammer: [190, 228, 255], halberd: [255, 220, 150], talons: [255, 250, 230], greataxe: [255, 170, 150], sabre: [170, 225, 255], flail: [255, 210, 140], powerfist: [160, 210, 255], powersword: [140, 200, 255], crozius: [255, 225, 150], chainaxe: [255, 190, 150], eviscerator: [255, 200, 170], glaive: [255, 140, 120] };
 // ---------- new heretics ----------
 function drawBrute(ctx, e) {
   const f = e.face, t = e.t;

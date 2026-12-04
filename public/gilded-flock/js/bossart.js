@@ -64,7 +64,7 @@ function cleaverBlade(ctx, s, seed, hot, t) {
 
 // ---------- Abbess Swanhilde / Sister Ignatia (and the Cleaver Sisters) ----------
 function drawAbbess(ctx, b) {
-  const t = b.t, f = b.face, fire = !!b.fire, pose = b.pose || 'idle';
+  const t = b.t, f = b.face, fire = !!b.fire, pose = b.state === 'intro' ? (b.st > 1.4 ? 'idle' : 'windup') : b.pose || 'idle';
   const R = fire ? ['#8a2410', '#3a0a04', '#ff6a2a'] : ['#2a2230', '#0e0a12', '#7a2030'];
   const walk = pose === 'walk' && Math.abs(b.vx) > 20, ph = t * 9;
   const bob = walk ? Math.abs(Math.sin(ph)) * -3 : Math.sin(t * 2) * 1.2;
@@ -76,8 +76,8 @@ function drawAbbess(ctx, b) {
   const S = b.h / 104; ctx.save(); ctx.translate(X, Y); ctx.scale(f * S, crouch * S); ctx.rotate(lean); ctx.translate(0, bob);
   ART.flash = b.flash > 0;
   // arm angles per pose
-  const front = { idle: -0.5 + Math.sin(t * 2) * 0.05, walk: -0.4 + Math.sin(ph) * 0.15, windup: -2.5, lunge: 0.55, recover: 0.9 }[pose] ?? -0.5;
-  const back = { idle: 2.2, walk: 2.0 - Math.sin(ph) * 0.15, windup: -2.0, lunge: 1.2, recover: 1.8 }[pose] ?? 2.1;
+  const front = { idle: 1.05 + Math.sin(t * 2) * 0.05, walk: 0.95 + Math.sin(ph) * 0.15, windup: -2.5, lunge: 0.55, recover: 0.9 }[pose] ?? 1.05;
+  const back = { idle: 1.75, walk: 1.7 - Math.sin(ph) * 0.15, windup: -2.0, lunge: 1.2, recover: 1.8 }[pose] ?? 1.75;
   // back arm + cleaver (behind body)
   ctx.save(); ctx.translate(-12, -88); ctx.rotate(back);
   limb(ctx, [[0, 0], [16, 4], [30, 0]], 9, R[1], 81);
@@ -242,7 +242,7 @@ function drawWalker(ctx, b) {
   // headlamps
   eyeGlow(ctx, 92, -150 + bob, 5, '#ff2a1a'); eyeGlow(ctx, 96, -132 + bob, 4, '#ff2a1a');
   // aim
-  let aa = b.aimA || 0; if (f < 0) aa = Math.PI - aa; aa = Math.atan2(Math.sin(aa), Math.cos(aa)); aa = clamp(aa, -0.9, 0.9);
+  let aa = b.state === 'intro' ? (f < 0 ? Math.PI + 0.6 : -0.6) : b.aimA || 0; if (f < 0) aa = Math.PI - aa; aa = Math.atan2(Math.sin(aa), Math.cos(aa)); aa = clamp(aa, -0.9, 0.9);
   // gatling under the chin
   ctx.save(); ctx.translate(20, -108 + bob); ctx.rotate(b.state === 'gatling' ? aa : 0.3);
   gfill(ctx, [[-12, -14], [26, -14], [30, 14], [-12, 14]], ['#6b6e78', '#2a2a30'], 0, -14, 0, 14, { seed: 850, lw: 3 });
@@ -307,7 +307,7 @@ function swanWing(ctx, ang, spread, near, seed, t, palKey = 'black') {
 }
 function drawBlackSwan(ctx, b) {
   const f = b.face, t = b.t;
-  const dive = b.state === 'dive' || b.state === 'diveWind', hymn = b.state === 'hymn';
+  const dive = b.state === 'dive' || b.state === 'diveWind', hymn = b.state === 'hymn' || b.state === 'intro';
   const flap = dive ? 0 : Math.sin(t * 5);
   aura(ctx, b.x, b.y, 260, 'rgba(170,60,230,0.32)');
   aura(ctx, b.x, b.y - 40, 120, 'rgba(255,40,60,0.18)');
@@ -362,7 +362,7 @@ function drawBlackSwan(ctx, b) {
 // ---------- Heresiarch Heronimus (and his Echo) ----------
 function drawHeron(ctx, b) {
   const f = b.face, t = b.t, st = b.state, shade = !!b.shade;
-  const casting = st === 'hex' || st === 'pillars' || st === 'summon';
+  const casting = st === 'hex' || st === 'pillars' || st === 'summon' || st === 'intro';
   const al = (b.alpha === undefined ? 1 : b.alpha) * (shade ? 0.7 + Math.sin(t * 7) * 0.1 : 1);
   if (al <= 0.01) return;
   const X = b.x + b.w / 2, Y = b.y + b.h;
@@ -526,7 +526,7 @@ function drawWarlord(ctx, b) {
   if (ALT) horn(ctx, hx - 4, hy - 30, 1.2, -1.9, '#3a3436', '#14100e', 1149);
   horn(ctx, hx + 8, hy - 26, 1.4, -1.0, '#e8dfc0', '#9a8c68', 1148);
   // the maul arm (front)
-  let ma = 0.7; if (st === 'smashWind') ma = -2.4 + Math.sin(t * 30) * 0.03; else if (st === 'recover') ma = 1.2; else if (st === 'charge') ma = 1.6; else if (st === 'leap') ma = -2.0; else if (walk) ma = 0.6 + Math.sin(ph) * 0.2;
+  let ma = 0.8 + Math.sin(t * 2) * 0.03; if (st === 'intro') ma = -2.2 + Math.sin(t * 20) * 0.03; else if (st === 'smashWind') ma = -2.4 + Math.sin(t * 30) * 0.03; else if (st === 'recover') ma = 1.2; else if (st === 'charge') ma = 1.6; else if (st === 'leap') ma = -2.0; else if (walk) ma = 0.6 + Math.sin(ph) * 0.2;
   ctx.save(); ctx.translate(36, -124); ctx.rotate(ma);
   limb(ctx, [[0, 0], [22, 2], [42, 0]], 15, '#4a4a52', 1150);
   cel(ctx, ePts(42, 0, 11, 10, 8), '#6b6e78', '#2a2a30', { seed: 1151, smooth: true, lw: 2.8 });
@@ -548,7 +548,7 @@ function drawWarlord(ctx, b) {
 // ---------- the Organ of Unmaking ----------
 function drawOrgan(ctx, b) {
   const t = b.t, X = b.x, Y = b.y, st = b.state;
-  const loud = st === 'chord' || st === 'notes' || st === 'keys';
+  const loud = st === 'chord' || st === 'notes' || st === 'keys' || st === 'intro';
   bossShadow(ctx, X + 180, b.A.floorY - 2, 220, 0.5);
   aura(ctx, X + 180, Y + 160, 330, loud ? 'rgba(220,90,255,0.4)' : 'rgba(170,60,230,0.25)');
   ART.flash = b.flash > 0;
@@ -798,17 +798,17 @@ function drawSwanEmperor(ctx, b) {
   const X = b.x + b.w / 2, Y = b.y + b.h;
   const walk = st === 'idle' && Math.abs(b.vx) > 10, ph = (b.walkT || 0) * 0.04;
   const bob = walk ? -Math.abs(Math.sin(ph)) * 5 : Math.sin(t * 1.8) * 2;
-  const W = b.wing || 0;
+  const W = b.wing || 0, ASC = !!b.ascended;
   if (b.onGround) bossShadow(ctx, X, b.A.floorY - 2, 110, 0.5);
-  aura(ctx, X, Y - 140, 300, 'rgba(255,210,110,0.3)');
-  aura(ctx, X, Y - 200, 140, 'rgba(255,90,60,0.22)');
-  ctx.save(); ctx.translate(X, Y); ctx.scale(f, 1);
+  aura(ctx, X, Y - 140, 300, ASC ? 'rgba(190,90,255,0.4)' : 'rgba(255,210,110,0.3)');
+  aura(ctx, X, Y - 200, 140, ASC ? 'rgba(255,220,140,0.3)' : 'rgba(255,90,60,0.22)');
+  ctx.save(); ctx.translate(X, Y + (ASC && !b.onGround ? 0 : ASC ? -10 + Math.sin(t * 2) * 6 : 0)); ctx.scale(f, 1);
   ART.flash = b.flash > 0;
   // great wings (spread as he ascends)
   ctx.save(); ctx.translate(-30, -176 + bob); swanWing(ctx, 0.45 + W * 0.6 + Math.sin(t * 2) * 0.08 * W, 1, false, 1800, t, 'gold'); ctx.restore();
   ctx.save(); ctx.translate(-6, -180 + bob); ctx.scale(-0.85, 0.95); swanWing(ctx, 0.35 + W * 0.6 + Math.sin(t * 2 + 1) * 0.08 * W, 1, true, 1900, t, 'gold'); ctx.restore();
   // imperial cape
-  gfill(ctx, [[-34, -186], [30, -190], [44, -120], [56, -40], [70, 0], [-80, 0], [-66, -60], [-52, -130]].map(([x, y]) => [x, y < -100 ? y + bob : y]), ['#c42a20', '#7a0a10', '#2a0204'], 0, -190, 0, 0, { seed: 1810, lw: 4.5, rim: 'rgba(255,180,140,0.5)', rdx: -4 });
+  gfill(ctx, [[-34, -186], [30, -190], [44, -120], [56, -40], [70, 0], [-80, 0], [-66, -60], [-52, -130]].map(([x, y]) => [x, y < -100 ? y + bob : y]), ASC ? ['#3a1a5a', '#1a0626', '#08020e'] : ['#c42a20', '#7a0a10', '#2a0204'], 0, -190, 0, 0, { seed: 1810, lw: 4.5, rim: 'rgba(255,180,140,0.5)', rdx: -4 });
   // ermine hem
   for (let i = 0; i < 8; i++) { const x = -76 + i * 19; cel(ctx, ePts(x, -6, 11, 8, 8), '#f4efe2', '#b9b1a0', { seed: 1811 + i, smooth: true, lw: 2 }); circ(ctx, x, -6, 2, INK, 0); }
   // legs in gilded greaves
@@ -820,7 +820,7 @@ function drawSwanEmperor(ctx, b) {
   }
   ctx.save(); ctx.translate(0, bob);
   // golden cuirass with a sun
-  gfill(ctx, [[-40, -186], [36, -190], [50, -150], [46, -96], [26, -78], [-30, -78], [-48, -98], [-52, -150]], ['#fff6c8', '#e8b84a', '#8c6a1e', '#4a3410'], 0, -190, 0, -78, { seed: 1830, lw: 5, rim: 'rgba(255,255,230,0.7)', rdx: 4, rw: 6 });
+  gfill(ctx, [[-40, -186], [36, -190], [50, -150], [46, -96], [26, -78], [-30, -78], [-48, -98], [-52, -150]], ASC ? ['#e0c0ff', '#8a4ac0', '#3a1a5a', '#14061e'] : ['#fff6c8', '#e8b84a', '#8c6a1e', '#4a3410'], 0, -190, 0, -78, { seed: 1830, lw: 5, rim: 'rgba(255,255,230,0.7)', rdx: 4, rw: 6 });
   ctx.save(); ctx.translate(0, -136);
   for (let i = 0; i < 12; i++) { const a = (i / 12) * TAU + t * 0.3; shp(ctx, [[Math.cos(a) * 12, Math.sin(a) * 12], [Math.cos(a + 0.13) * 28, Math.sin(a + 0.13) * 28], [Math.cos(a + 0.26) * 12, Math.sin(a + 0.26) * 12]], '#fff0b0', { seed: 1831 + i, lw: 1.6, j: 0.1 }); }
   cel(ctx, ePts(0, 0, 14, 14, 10), '#b3261e', '#6a120c', { seed: 1844, smooth: true, lw: 3 }); drawSigil(ctx, 0, 0, 0.8, '#ffd36a', 2);
@@ -847,7 +847,7 @@ function drawSwanEmperor(ctx, b) {
   for (const [x, c] of [[-8, '#b3261e'], [0, '#3a6aff'], [8, '#b3261e']]) circ(ctx, x, -2, 2.6, c, 1.2);
   ctx.restore();
   // the sword arm and flaming greatsword
-  let sa = 0.5; if (st === 'bladeWind') sa = -2.5 + Math.sin(t * 30) * 0.03; else if (st === 'blade') sa = 1.1; else if (st === 'judgement') sa = -1.57; else if (st === 'leap') sa = -2.1; else if (st === 'halo' || st === 'wings') sa = -0.6; else if (walk) sa = 0.4 + Math.sin(ph) * 0.15;
+  let sa = 0.92; if (st === 'intro') sa = -1.57; else if (st === 'bladeWind') sa = -2.5 + Math.sin(t * 30) * 0.03; else if (st === 'blade') sa = 1.1; else if (st === 'judgement') sa = -1.57; else if (st === 'leap') sa = -2.1; else if (st === 'halo' || st === 'wings') sa = -0.6; else if (walk) sa = 0.4 + Math.sin(ph) * 0.15;
   ctx.save(); ctx.translate(40, -168); ctx.rotate(sa);
   limb(ctx, [[0, 0], [24, 4], [46, 0]], 16, '#c8a040', 1870);
   cel(ctx, ePts(46, 0, 11, 10, 8), C.gold, C.goldS, { seed: 1871, smooth: true, lw: 2.6 });
@@ -855,7 +855,7 @@ function drawSwanEmperor(ctx, b) {
   mt(ctx, [[-16, -5], [10, -5], [10, 5], [-16, 5]], 'wood', 1872);
   gfill(ctx, [[8, -22], [18, -22], [22, -8], [22, 8], [18, 22], [8, 22]], MT.gold, 8, 0, 22, 0, { seed: 1873, lw: 3 });
   const blade = [[20, -9], [150, -11], [178, 0], [150, 11], [20, 9]];
-  gfill(ctx, blade, ['#ffffff', '#ffe0a0', '#ff9a3a', '#a03a10'], 0, -11, 0, 11, { seed: 1874, lw: 3.6 });
+  gfill(ctx, blade, ASC ? ['#ffffff', '#f0d0ff', '#b060ff', '#4a1a7a'] : ['#ffffff', '#ffe0a0', '#ff9a3a', '#a03a10'], 0, -11, 0, 11, { seed: 1874, lw: 3.6 });
   line(ctx, [[24, 0], [160, 0]], 1.8, 'rgba(120,40,10,0.6)', 1875, 0.2);
   drawSigil(ctx, 60, 0, 0.6, '#7a1a08', 1.6);
   aura(ctx, 100, 0, st === 'bladeWind' || st === 'blade' ? 120 : 60, 'rgba(255,150,60,0.55)');

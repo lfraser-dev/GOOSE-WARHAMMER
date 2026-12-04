@@ -14,6 +14,9 @@ const RANGED = {
   plasma: { name: 'Plasma Incinerator', desc: 'Hurls searing orbs of blue sun-fire that burst on impact. Runs very hot.', unlock: 15, stats: [6, 4, 2], perk: 'Orbs punch through a heretic before bursting.' },
   organ: { name: 'Volley Organ', desc: 'Five brass pipes fire one after another, rippling down the rank in an endless hymn of bolts.', unlock: 17, stats: [3, 4, 5], perk: 'The fifth pipe of every hymn fires an explosive chord-bolt.' },
   bell: { name: 'Bell of Judgement', desc: 'Each toll sends out a crushing shockwave that hurls heretics away and shatters their shots.', unlock: 19, stats: [4, 3, 2], perk: 'The toll rings twice.' },
+  storm: { name: 'Storm Bolter', desc: 'Twin-linked bolters roaring in two-round bursts. The Crusade\u2019s workhorse.', unlock: 6, stats: [4, 4, 3], perk: 'Three-round bursts.' },
+  inferno: { name: 'Inferno Pistol', short: 'Inferno', desc: 'A compact melta-pistol. A short, searing blast that cooks whatever it touches.', unlock: 20, stats: [6, 4, 1], perk: 'The blast reaches twice as far.' },
+  exitus: { name: 'Exitus Rifle', short: 'Exitus', desc: 'An assassin\u2019s long-rifle. Each round punches through a whole line of heretics.', unlock: 23, stats: [7, 1, 6], perk: 'Rounds deal triple damage to champions and bosses.' },
   melta: { name: 'Meltagun', desc: 'A short, shrieking heat-ray. Turns armour, shields and heretics to slag at close range.', unlock: 13, stats: [6, 2, 2], perk: 'The ray reaches twice as far.' },
 };
 const UP_COST = [120, 240, 400];
@@ -41,6 +44,9 @@ const MELEE_RELIC = {
   flail: { name: 'Holy Incense', text: 'Every strike sets heretics ablaze with burning incense.', onHit: (p, e) => { e.burn = Math.max(e.burn || 0, 3); } },
   powerfist: { name: 'Seismic Pound', text: 'The pound is twice as wide and sends shockwaves racing along the floor.', slam: 1.8, onSlam: (p, x, y) => { for (const d of [0, Math.PI]) G.shots.push(new Shot('slashwave', x + Math.cos(d) * 30, y - 30, d, { dmg: 6, speed: 900, life: 0.45 })); } },
   eviscerator: { name: 'Execution Protocol', text: 'The roaring finisher instantly slays any heretic below half health.', onHit: (p, e, s, fin) => { if (fin && !e.dead && e.hp < e.maxHp * 0.5) { e.hurt(999, p.face * 400, -400, 'heavy'); G.text(e.cx, e.y - 20, 'EXECUTED!', '#ff5a3a', 24); } } },
+  powersword: { name: 'Blade of the Primarch', text: 'The lunging thrust hurls a blade of blue power-light.', onFinish: (p) => G.shots.push(new Shot('slashwave', p.cx + p.face * 30, p.y + p.h - 44, p.face > 0 ? 0 : Math.PI, { dmg: 8, speed: 1250, life: 0.5 })) },
+  crozius: { name: 'Litany of Hate', text: 'The holy shockwave is wider and stuns every heretic it touches.', slam: 1.6, onSlam: (p, x, y) => { for (const e of G.enemies) if (!e.dead && Math.abs(e.cx - x) < 240 && Math.abs(e.cy - y) < 160) e.stunned && e.stunned(1.4); } },
+  chainaxe: { name: 'Gore Harvest', text: 'Every heretic it kills feeds your Zeal.', onHit: (p, e) => { if (e.dead) p.zeal = Math.min(100, (p.zeal || 0) + 8); } },
   glaive: { name: 'Twin Gale', text: 'The spinning finisher hurls blade-waves in both directions.', onFinish: (p) => { for (const d of [0, Math.PI]) G.shots.push(new Shot('slashwave', p.cx + Math.cos(d) * 30, p.y + p.h - 40, d, { dmg: 6 })); } },
 };
 // Melee steps: angles are in the goose's local frame (0 = forward, -PI/2 = straight up).
@@ -105,6 +111,30 @@ const MELEE = {
       { dur: 0.34, t0: 0.1, t1: 0.18, from: 0.4, wind: 0.6, to: 0.05, ext: 26, box: [0, -76, 110, 52], dmg: 7, kx: 640, ky: -200, lunge: 360, hs: 0.08, shake: 8, thrust: true, heavy: true, zap: true },
       { dur: 0.42, t0: 0.12, t1: 0.22, from: 0.9, wind: 1.4, to: -1.3, box: [-6, -130, 104, 136], dmg: 8, kx: 220, ky: -760, lunge: 140, hs: 0.09, shake: 9, heavy: true, zap: true },
       { dur: 0.66, t0: 0.28, t1: 0.36, from: -1.2, wind: -2.6, to: 1.4, box: [-10, -110, 120, 116], dmg: 10, kx: 520, ky: -420, lunge: 80, hs: 0.12, shake: 14, heavy: true, slam: { r: 150, dmg: 9 } },
+    ],
+  },
+  powersword: {
+    name: 'Power Sword', desc: 'A blade wreathed in a crackling power field. A swift cut, a backhand, then a lunging thrust.', unlock: 5, rest: -2.3, reach: [26, 92], stats: [4, 4, 4],
+    steps: [
+      { dur: 0.26, t0: 0.05, t1: 0.13, from: -2.0, wind: -2.5, to: 0.85, box: [-8, -96, 108, 102], dmg: 3.6, kx: 280, ky: -160, lunge: 170, hs: 0.04, shake: 4, zap: true },
+      { dur: 0.26, t0: 0.05, t1: 0.13, from: 0.9, wind: 1.4, to: -1.2, box: [-8, -108, 108, 108], dmg: 3.6, kx: 220, ky: -420, lunge: 150, hs: 0.04, shake: 4, zap: true },
+      { dur: 0.42, t0: 0.1, t1: 0.2, from: 0.25, wind: 0.5, to: 0.0, ext: 30, box: [0, -70, 132, 50], dmg: 7, kx: 640, ky: -220, lunge: 420, hs: 0.08, shake: 7, thrust: true, zap: true, heavy: true },
+    ],
+  },
+  crozius: {
+    name: 'Crozius Arcanum', desc: 'A Chaplain\u2019s winged-skull mace. Heavy blessed blows, ending in a holy shockwave.', unlock: 21, rest: -2.3, reach: [36, 88], stats: [6, 3, 2],
+    steps: [
+      { dur: 0.42, t0: 0.12, t1: 0.22, from: -2.2, wind: -2.8, to: 0.8, box: [-8, -100, 108, 106], dmg: 6, kx: 420, ky: -240, lunge: 140, hs: 0.07, shake: 7, heavy: true },
+      { dur: 0.4, t0: 0.11, t1: 0.21, from: 0.9, wind: 1.5, to: -1.2, box: [-8, -112, 104, 112], dmg: 6, kx: 260, ky: -560, lunge: 130, hs: 0.07, shake: 7, heavy: true },
+      { dur: 0.62, t0: 0.26, t1: 0.34, from: -1.3, wind: -2.8, to: 1.3, box: [-10, -116, 118, 122], dmg: 9, kx: 560, ky: -420, lunge: 90, hs: 0.12, shake: 12, heavy: true, slam: { r: 140, dmg: 7, style: 'holy' } },
+    ],
+  },
+  chainaxe: {
+    name: 'Chain-Axe', desc: 'A screaming chain-toothed axe. Brutal chops that chew through armour.', unlock: 9, rest: -2.35, reach: [30, 84], stats: [5, 3, 3],
+    steps: [
+      { dur: 0.32, t0: 0.08, t1: 0.17, from: -2.1, wind: -2.7, to: 0.8, box: [-8, -98, 100, 104], dmg: 4.4, kx: 300, ky: -180, lunge: 150, hs: 0.055, shake: 5 },
+      { dur: 0.32, t0: 0.08, t1: 0.17, from: -2.1, wind: -2.7, to: 0.8, box: [-8, -98, 100, 104], dmg: 4.4, kx: 300, ky: -180, lunge: 150, hs: 0.055, shake: 5 },
+      { dur: 0.55, t0: 0.18, t1: 0.46, from: -1.0, wind: -2.6, to: 1.0, box: [-6, -110, 112, 116], dmg: 1.6, multi: 0.07, final: 6, kx: 480, ky: -360, lunge: 110, hs: 0.03, shake: 3, heavy: true },
     ],
   },
   eviscerator: {
@@ -218,7 +248,7 @@ class Shot {
     for (const e of G.enemies) {
       if (e.dead || e.spawnT > 0 || this.hit.has(e.id) || !ptInRect(this.x, this.y, e, this.r)) continue;
       if (e.blocks && e.blocks(this)) { sparks(this.x, this.y, 8, '#fff', 300); Sfx.clank(); this.dead = true; return true; }
-      e.hurt(this.dmg, this.kind === 'flame' ? 0 : sgn(this.vx) * (this.kind === 'pellet' ? 260 : this.kind === 'toll' ? 700 : 200), this.kind === 'flame' ? 0 : this.kind === 'toll' ? -320 : -110, this.kind);
+      e.hurt(this.dmg * (this.exitus && e.elite ? 3 : 1), this.kind === 'flame' ? 0 : sgn(this.vx) * (this.kind === 'pellet' ? 260 : this.kind === 'toll' ? 700 : 200), this.kind === 'flame' ? 0 : this.kind === 'toll' ? -320 : -110, this.kind);
       if (this.kind !== 'flame') G.fx.push({ type: 'hit', x: this.x, y: this.y, t: 0, max: 0.12 });
       if (this.burn) e.burn = Math.max(e.burn || 0, this.burn);
       if (this.kind === 'sun' || this.kind === 'slashwave') sparks(this.x, this.y, 6, '#ffe9b0', 260);
@@ -227,7 +257,7 @@ class Shot {
     }
     const B = G.boss;
     if (B && B.alive() && !this.hit.has('boss') && B.hit(this.x, this.y)) {
-      B.hurt(this.dmg);
+      B.hurt(this.dmg * (this.exitus ? 3 : 1));
       if (this.pierce) this.hit.add('boss'); else { this.pop(); return true; }
     }
     for (const s of G.eshots) if (s.hp && s.shootable && !s.dead && s.owner !== 'p' && dist(s.x, s.y, this.x, this.y) < s.r + 6) { s.hp--; if (s.hp <= 0) s.burst(); if (!this.pierce) { this.pop(); return true; } }
