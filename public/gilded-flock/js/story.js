@@ -153,24 +153,43 @@ function drawBrief() {
     drawSigil(ctx, VW / 2, 470, 2.4, '#b3261e', 4);
     ctx.restore();
   } else {
-    txt(ctx, `LEVEL ${B.i + 1}`, 80, 80, 20, '#c9b48a', 'left');
-    txt(ctx, lv.name, 80, 124, 52, '#f2d27a', 'left', F_TITLE, 9);
-    const OBJ = { rescue: 'Objective: free every caged goose', hunt: 'Objective: hunt down the marked heretic captains', escape: 'Objective: outrun the collapse', traps: 'Objective: survive the trap gauntlet', holdout: 'Objective: hold the line' }[lv.kind];
-    if (OBJ) txt(ctx, OBJ, 82, 166, 22, '#ffb07a', 'left');
-    let y = 250;
-    for (let i = 0; i <= B.line; i++) {
-      const [who, s] = pg.lines[i], sp = SPEAKERS[who], cur = i === B.line, show = cur ? s.slice(0, Math.floor(B.chars)) : s;
-      const left = who !== 'anser', px = left ? 150 : VW - 150;
-      ctx.save(); ctx.globalAlpha = cur ? 1 : 0.55;
-      panel(left ? 250 : 180, y - 40, 850, 96, 3110 + i);
-      cel(ctx, ePts(px, y + 8, 56, 56, 12), '#2a1c18', '#140c08', { seed: 3120 + i, smooth: true, lw: 4 });
-      ctx.save(); ctx.beginPath(); ctx.arc(px, y + 8, 52, 0, TAU); ctx.clip(); drawPortrait(ctx, who, px - (who === 'anser' ? 6 : 10), y + 12, who === 'anser' ? 1.2 : 1, t); ctx.restore();
-      txt(ctx, sp.name, left ? 274 : 204, y - 18, 20, sp.col, 'left', F_HUD);
-      ctx.font = `22px ${F_HUD}`;
-      wrapText(ctx, show, 800).slice(0, 2).forEach((l, q) => txt(ctx, l, left ? 274 : 204, y + 14 + q * 26, 22, '#f4e6c0', 'left', F_HUD, 0));
+    // visual-novel scene: busts on either side, the speaker lit, a framed text box below
+    const vg = ctx.createRadialGradient(VW / 2, VH * 0.45, 200, VW / 2, VH * 0.45, 760); vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(0,0,0,0.6)'); ctx.fillStyle = vg; ctx.fillRect(0, 0, VW, VH);
+    txt(ctx, `LEVEL ${B.i + 1}`, 60, 52, 18, '#c9b48a', 'left');
+    txt(ctx, lv.name, 60, 90, 44, '#f2d27a', 'left', F_TITLE, 9);
+    const OBJ = { rescue: 'Objective: free every caged goose', hunt: 'Objective: hunt down the marked captains', escape: 'Objective: outrun the collapse', traps: 'Objective: survive the trap gauntlet', holdout: 'Objective: hold the line' }[lv.kind];
+    if (OBJ) txt(ctx, OBJ, 62, 128, 20, '#ffb07a', 'left');
+    const [who, line0] = pg.lines[B.line], sp = SPEAKERS[who];
+    const talking = B.chars < line0.length, talk = talking ? Math.abs(Math.sin(t * 15)) : 0;
+    let other = null; for (let k = B.line; k >= 0; k--) if (pg.lines[k][0] !== 'anser') { other = pg.lines[k][0]; break; }
+    if (!other) for (const l of pg.lines) if (l[0] !== 'anser') { other = l[0]; break; }
+    const hasAnser = pg.lines.some((l) => l[0] === 'anser');
+    const slot = (name, x, face, active) => {
+      if (!name) return;
+      ctx.save();
+      if (active) { ctx.save(); ctx.globalCompositeOperation = 'lighter'; glow(ctx, x, 330, 260, `rgba(${name === 'cygnus' ? '255,200,90' : name === 'vox' || name === 'corvina' ? '255,80,60' : name === 'heron' ? '170,120,255' : '255,220,170'},0.22)`); ctx.restore(); }
+      const k = active ? 1 : 0.93;
+      if (!active) ctx.filter = 'brightness(0.42) saturate(0.6)';
+      drawBust(ctx, name, x, 600 + (active ? 0 : 14), k * 1.08, t, active ? talk : 0, face);
+      ctx.filter = 'none';
       ctx.restore();
-      y += 116;
-    }
+    };
+    // draw the listener first (dimmed), then the speaker
+    const L = { name: other, x: 270, face: 1 }, R = { name: hasAnser ? 'anser' : null, x: VW - 270, face: -1 };
+    const leftActive = who !== 'anser';
+    if (leftActive) { slot(R.name, R.x, R.face, false); slot(L.name, L.x, L.face, true); } else { slot(L.name, L.x, L.face, false); slot(R.name, R.x, R.face, true); }
+    // text box
+    const bx = 110, by = 520, bw = VW - 220, bh = 160;
+    cel(ctx, [[bx, by], [bx + bw, by - 4], [bx + bw + 4, by + bh], [bx - 4, by + bh + 4]], 'rgba(22,14,10,0.95)', 'rgba(10,6,4,0.95)', { seed: 3200, lw: 5, j: 1.4 });
+    line(ctx, [[bx + 14, by + 12], [bx + bw - 14, by + 8]], 2.4, C.gold, 3201, 0.5); line(ctx, [[bx + 10, by + bh - 10], [bx + bw - 10, by + bh - 6]], 2.4, C.gold, 3202, 0.5);
+    for (const cx0 of [bx + 6, bx + bw - 6]) drawGooseSkull(ctx, cx0, by + bh / 2, 1, C.bone, C.boneS);
+    // name plate
+    const nx = leftActive ? bx + 40 : bx + bw - 300;
+    cel(ctx, [[nx, by - 34], [nx + 260, by - 38], [nx + 268, by + 4], [nx - 6, by + 6]], '#3a1a12', '#1a0806', { seed: 3203, lw: 4, j: 0.8 });
+    txt(ctx, sp.name, nx + 131, by - 15, 26, sp.col, 'center', F_TITLE, 6);
+    ctx.font = `27px ${F_HUD}`;
+    wrapText(ctx, line0.slice(0, Math.floor(B.chars)), bw - 120).slice(0, 3).forEach((l, q) => txt(ctx, l, bx + 60, by + 46 + q * 36, 27, '#f4e6c0', 'left', F_HUD, 0));
+    if (!talking) { const bob = Math.abs(Math.sin(t * 5)) * 6; shp(ctx, [[bx + bw - 60, by + bh - 34 + bob], [bx + bw - 44, by + bh - 34 + bob], [bx + bw - 52, by + bh - 24 + bob]], C.gold, { seed: 3204, lw: 2, j: 0.1 }); }
   }
-  if (Math.sin(t * 5) > -0.3) txt(ctx, 'SPACE  continue     ESC  skip', VW / 2, VH - 30, 18, '#bfae8e', 'center');
+  if (Math.sin(t * 5) > -0.3) txt(ctx, 'SPACE  continue     ESC  skip', VW / 2, VH - 16, 16, '#bfae8e', 'center');
 }

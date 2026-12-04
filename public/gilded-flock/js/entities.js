@@ -154,7 +154,7 @@ class Player {
       for (let k = 0; k < 10; k++) { const a = Math.PI * (this.dashDir > 0 ? 1 : 0) + rand(-0.7, 0.7); P({ kind: 'spark', x: this.cx, y: this.cy + rand(-14, 14), vx: Math.cos(a) * rand(300, 600), vy: Math.sin(a) * rand(300, 600), life: rand(0.15, 0.3), size: 2.5, col: '#ffe27a', add: true }); }
     }
     // ---- ranged ----
-    this.shootCd -= dt; this.coolDelay -= dt; this.muzzle -= dt; this.recoil = Math.max(0, this.recoil - dt * 7);
+    this.shootCd -= dt; this.boltT = Math.max(0, (this.boltT || 0) - dt); this.coolDelay -= dt; this.muzzle -= dt; this.recoil = Math.max(0, this.recoil - dt * 7);
     const cool = this.overheat ? 0.6 : this.coolDelay <= 0 ? 1.0 : 0.12;
     this.heat = Math.max(0, this.heat - cool * dt);
     if (this.overheat && this.heat <= 0.2) this.overheat = false;
@@ -315,8 +315,10 @@ class Player {
         this.vx -= Math.cos(a) * 90; this.muzzle = 0.1; this.recoil = 0.8; Sfx.flame(); Sfx.zap(0.5); G.addShake(4); G.kick(a, 10);
         break;
       case 'exitus':
-        G.shots.push(new Shot('stake', mx, my, a, { dmg: 8 * dm, speed: 2800, pierce: true, maxHits: 8, life: 0.6, exitus: perk }));
-        this.vx -= Math.cos(a) * 180; this.muzzle = 0.12; this.recoil = 1; Sfx.blunder(); Sfx.clank(); G.addShake(6); G.kick(a, 18); flash(110, 3); shell();
+        fireSnipe(this, a, 9 * dm, perk);
+        this.vx -= Math.cos(a) * 200; this.muzzle = 0.12; this.recoil = 1; this.boltT = 0.9; Sfx.snipe(); G.addShake(6); G.kick(a, 22); flash(130, 4); smoke(mx, my, 4, 12);
+        setTimeout(() => { if (G.player === this && !this.dead) { Sfx.clank(); shell(); } }, 380);
+        setTimeout(() => { if (G.player === this && !this.dead) Sfx.clank(); }, 600);
         break;
       case 'gatling':
         G.shots.push(new Shot('slug', mx, my, a + rand(-0.07, 0.07), { dmg: dm }));

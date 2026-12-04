@@ -163,22 +163,36 @@ function drawWing(ctx, x, y, ang, seed) {
   ctx.restore();
 }
 function drawGooseHead(ctx, hx, hy, open, angry = true) {
-  cel(ctx, [[hx - 12, hy + 2], [hx - 10, hy - 7], [hx - 2, hy - 11], [hx + 8, hy - 10], [hx + 12, hy - 4], [hx + 11, hy + 5], [hx + 2, hy + 9], [hx - 8, hy + 8]], C.white, C.whiteS, { seed: 21, smooth: true, lw: 3.2 });
+  // ruffled feathers at the back of the head
+  cel(ctx, [[hx - 10, hy - 6], [hx - 17, hy - 4], [hx - 13, hy - 1], [hx - 18, hy + 3], [hx - 11, hy + 4]], C.white, C.whiteS, { seed: 29, lw: 2.6, j: 0.3 });
+  // skull: a high forehead sloping into the beak
+  cel(ctx, [[hx - 12, hy + 3], [hx - 11, hy - 6], [hx - 4, hy - 11.5], [hx + 5, hy - 11], [hx + 10, hy - 7], [hx + 12, hy - 1], [hx + 10, hy + 6], [hx + 1, hy + 9.5], [hx - 8, hy + 8.5]], C.white, C.whiteS, { seed: 21, smooth: true, lw: 3.2 });
+  line(ctx, [[hx - 8, hy + 4], [hx - 2, hy + 7]], 1.2, C.whiteS, 30, 0.2); // cheek feather line
+  const nail = '#3a1a0a';
   if (open) {
     shp(ctx, [[hx + 7, hy - 2], [hx + 22, hy + 3], [hx + 20, hy + 7], [hx + 7, hy + 5]], '#5a0f0a', { lw: 0, seed: 24 });
-    cel(ctx, [[hx + 7, hy - 7], [hx + 28, hy - 10], [hx + 30, hy - 6], [hx + 9, hy - 1]], C.beak, C.beakS, { seed: 22, lw: 2.8, j: 0.3 });
-    cel(ctx, [[hx + 7, hy + 2], [hx + 24, hy + 9], [hx + 22, hy + 12], [hx + 6, hy + 7]], C.beak, C.beakS, { seed: 23, lw: 2.8, j: 0.3 });
+    shp(ctx, [[hx + 10, hy + 2], [hx + 17, hy + 4.5], [hx + 11, hy + 4.5]], '#c2423a', { lw: 0, seed: 31 }); // tongue
+    cel(ctx, [[hx + 6, hy - 8], [hx + 27, hy - 10], [hx + 31, hy - 6.5], [hx + 9, hy - 1]], C.beak, C.beakS, { seed: 22, lw: 2.8, j: 0.3 });
+    shp(ctx, [[hx + 26, hy - 10], [hx + 31, hy - 6.5], [hx + 27, hy - 6]], nail, { lw: 0, seed: 32 });
+    for (let k = 0; k < 4; k++) line(ctx, [[hx + 11 + k * 4, hy - 3.6 - k * 0.4], [hx + 12 + k * 4, hy - 2.4 - k * 0.4]], 1, '#fff2d0', 33 + k, 0); // serrations
+    cel(ctx, [[hx + 6, hy + 2], [hx + 24, hy + 9], [hx + 22, hy + 12], [hx + 5, hy + 7.5]], C.beak, C.beakS, { seed: 23, lw: 2.8, j: 0.3 });
+    circ(ctx, hx + 17, hy - 7, 0.9, INK, 0);
   } else {
-    cel(ctx, [[hx + 7, hy - 7], [hx + 26, hy - 4], [hx + 29, hy], [hx + 24, hy + 3.5], [hx + 7, hy + 4]], C.beak, C.beakS, { seed: 22, lw: 2.8, j: 0.3 });
-    line(ctx, [[hx + 9, hy - 0.3], [hx + 25, hy + 0.6]], 1.6, INK, 25, 0.15);
-    circ(ctx, hx + 18, hy - 4, 0.9, INK, 0);
+    cel(ctx, [[hx + 6, hy - 8], [hx + 26, hy - 4.5], [hx + 30, hy], [hx + 25, hy + 4], [hx + 6, hy + 4.5]], C.beak, C.beakS, { seed: 22, lw: 2.8, j: 0.3 });
+    shp(ctx, [[hx + 25, hy - 3.6], [hx + 30, hy], [hx + 25, hy + 4]], nail, { lw: 0, seed: 32 });
+    line(ctx, [[hx + 8, hy - 0.2], [hx + 25, hy + 0.6]], 1.6, INK, 25, 0.15);
+    circ(ctx, hx + 17, hy - 4, 0.9, INK, 0);
   }
-  shp(ctx, [[hx + 4, hy - 9], [hx + 10, hy - 8], [hx + 9, hy - 3], [hx + 5, hy - 4]], INK, { lw: 0, j: 0.2, seed: 28 });
-  circ(ctx, hx + 2, hy - 2.5, 3.4, '#fffdf4', 1.6);
-  circ(ctx, hx + 3, hy - 2.3, 1.9, INK, 0);
-  circ(ctx, hx + 2.2, hy - 3.4, 0.8, '#ffffff', 0);
-  if (angry) cel(ctx, [[hx - 6, hy - 9], [hx + 7, hy - 6.5], [hx + 7, hy - 4.5], [hx - 5, hy - 6.5]], '#4a4f5c', '#2a2d36', { seed: 26, lw: 2.2, j: 0.2, hi: false });
-  line(ctx, [[hx - 3, hy - 10], [hx + 1, hy + 2]], 1.4, '#8a3a2a', 27, 0.2);
+  // black knob at the base of the beak
+  shp(ctx, [[hx + 5.5, hy - 9], [hx + 8.5, hy - 8.4], [hx + 8, hy - 5], [hx + 6, hy - 5.5]], '#2a2d36', { lw: 0, j: 0.15, seed: 28 });
+  // augmetic eye: a brass socket ring with a red lens, the scar running through it
+  circ(ctx, hx + 1, hy - 2.5, 3.8, C.brass, 1.4);
+  circ(ctx, hx + 1, hy - 2.5, 2.4, '#ff3a1a', 0);
+  circ(ctx, hx + 1.3, hy - 2.5, 1.1, '#ffe9a0', 0);
+  circ(ctx, hx + 0.2, hy - 3.6, 0.7, '#ffffff', 0);
+  if (angry) cel(ctx, [[hx - 7, hy - 9.5], [hx + 7, hy - 6.6], [hx + 7.5, hy - 4.2], [hx - 6, hy - 6.5]], '#4a4f5c', '#2a2d36', { seed: 26, lw: 2.2, j: 0.2, hi: false });
+  line(ctx, [[hx - 4, hy - 11], [hx + 2, hy + 3]], 1.4, '#8a3a2a', 27, 0.2);
+  for (let k = 0; k < 3; k++) line(ctx, [[hx - 3.4 + k * 2, hy - 8.6 + k * 4.6], [hx - 0.6 + k * 2, hy - 7.6 + k * 4.6]], 0.8, '#8a3a2a', 34 + k, 0); // stitches
 }
 function drawGoose(ctx, p, X, Y, S = 1) {
   if (p.onGround && !ART.flash) { ctx.save(); ctx.fillStyle = 'rgba(0,0,0,0.35)'; ctx.beginPath(); ctx.ellipse(X, Y - 1, 22 * S, 5 * S, 0, 0, TAU); ctx.fill(); ctx.restore(); }

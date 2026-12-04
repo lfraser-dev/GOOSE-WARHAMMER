@@ -16,7 +16,7 @@ const RANGED = {
   bell: { name: 'Bell of Judgement', desc: 'Each toll sends out a crushing shockwave that hurls heretics away and shatters their shots.', unlock: 19, stats: [4, 3, 2], perk: 'The toll rings twice.' },
   storm: { name: 'Storm Bolter', desc: 'Twin-linked bolters roaring in two-round bursts. The Crusade\u2019s workhorse.', unlock: 6, stats: [4, 4, 3], perk: 'Three-round bursts.' },
   inferno: { name: 'Inferno Pistol', short: 'Inferno', desc: 'A compact melta-pistol. A short, searing blast that cooks whatever it touches.', unlock: 20, stats: [6, 4, 1], perk: 'The blast reaches twice as far.' },
-  exitus: { name: 'Exitus Rifle', short: 'Exitus', desc: 'An assassin\u2019s long-rifle. Each round punches through a whole line of heretics.', unlock: 23, stats: [7, 1, 6], perk: 'Rounds deal triple damage to champions and bosses.' },
+  exitus: { name: 'Exitus Rifle', short: 'Exitus', desc: 'A bolt-action assassin\u2019s rifle with a laser sight. One slow, hitscan round tears through every heretic in the line.', unlock: 23, stats: [7, 1, 6], perk: 'Rounds deal triple damage to champions and bosses.' },
   melta: { name: 'Meltagun', desc: 'A short, shrieking heat-ray. Turns armour, shields and heretics to slag at close range.', unlock: 13, stats: [6, 2, 2], perk: 'The ray reaches twice as far.' },
 };
 const UP_COST = [120, 240, 400];
@@ -312,6 +312,28 @@ function fireMelta(p, a, dmg, range) {
   }
   G.fx.push({ type: 'melta', x0, y0, x1: x, y1: y, t: 0, max: 0.2 });
   P({ kind: 'light', x: (x0 + x) / 2, y: (y0 + y) / 2, life: 0.18, size: 260, col: 'rgba(255,150,60,0.85)' });
+}
+function fireSnipe(p, a, dmg, perk) { // Exitus: a hypersonic round that pierces every body in the line until it meets stone
+  const sh = p.shoulder();
+  let x = sh.x + Math.cos(a) * 104, y = sh.y + Math.sin(a) * 104;
+  const x0 = x, y0 = y, hit = new Set(), hits = [];
+  for (let d = 0; d < 1900; d += 6) {
+    x += Math.cos(a) * 6; y += Math.sin(a) * 6;
+    if (solidPx(x, y)) { const c = tilePx(x, y); if (c === 'C' || c === 'B') { const pr = World.props.get(Math.floor(x / TS) + ',' + Math.floor(y / TS)); if (pr) damageProp(pr, 8); } sparks(x, y, 14, '#fff2c0', 520); smoke(x, y, 4, 12); break; }
+    for (const e of G.enemies) if (!e.dead && e.spawnT <= 0 && !hit.has(e.id) && ptInRect(x, y, e, 6)) {
+      hit.add(e.id); hits.push([x, y]);
+      e.hurt(dmg * (perk && e.elite ? 3 : 1), Math.cos(a) * 520, -200, 'snipe');
+      blood(x, y, 14, Math.cos(a)); sparks(x, y, 6, '#ffffff', 600);
+      P({ kind: 'ring', x, y, life: 0.22, size: 46, col: '#ffffff' });
+    }
+    if (G.boss && G.boss.alive() && !hit.has('boss') && G.boss.hit(x, y)) { hit.add('boss'); hits.push([x, y]); G.boss.hurt(dmg * (perk ? 3 : 1)); sparks(x, y, 16, '#ffffff', 600); P({ kind: 'ring', x, y, life: 0.25, size: 70, col: '#ffffff' }); }
+    for (const s of G.eshots) if (!s.dead && s.owner !== 'p' && dist(s.x, s.y, x, y) < (s.r || 8) + 6) { if (s.burst) s.burst(); else s.dead = true; }
+  }
+  G.fx.push({ type: 'tracer', x0, y0, x1: x, y1: y, hits, t: 0, max: 0.55 });
+  const L = Math.hypot(x - x0, y - y0);
+  for (let d = 30; d < L; d += 46) smoke(x0 + Math.cos(a) * d, y0 + Math.sin(a) * d, 1, 7, 'rgba(200,190,175,');
+  if (hits.length >= 2) G.addShake(4 + hits.length);
+  return hits.length;
 }
 function fireBeam(p, a, power) {
   const sh = p.shoulder(), dmg = 3 + 12 * power;
