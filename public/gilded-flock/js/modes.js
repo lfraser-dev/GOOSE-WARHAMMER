@@ -125,7 +125,7 @@ function drawModeOver() {
     txt(ctx, k === 'endless' ? e.score.toLocaleString() : `${Math.floor(e.time / 60)}:${String(e.time % 60).padStart(2, '0')}`, VW / 2 + 60, y, 20, col, 'right');
     txt(ctx, `${e.diff || ''}  ${e.date}`, VW / 2 + 260, y, 15, '#9a8f86', 'right');
   });
-  if (Game.endT > 1 && Math.sin(Game.endT * 5) > -0.3) txt(ctx, 'ENTER  return to the title     R  try again', VW / 2, 650, 18, '#bfae8e');
+  if (Game.endT > 1 && Math.sin(Game.endT * 5) > -0.3) txt(ctx, isPhone() ? 'TAP to return to the title' : 'ENTER  return to the title     R  try again', VW / 2, 650, 18, '#bfae8e');
 }
 // HUD line for the modes
 function drawModeHUD() {
