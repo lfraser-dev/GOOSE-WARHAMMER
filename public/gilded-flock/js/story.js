@@ -89,7 +89,7 @@ function briefDone() {
 function updateBrief(dt) {
   const B = Game.brief, pg = B.pages[B.p]; B.t += dt; B.chars += dt * 70;
   const adv = Input.hits.has('Space') || Input.hits.has('Enter') || Input.padHits.has(0) || Input.mLHit;
-  if (Input.hits.has('Escape') || Input.padHits.has(9)) { Sfx.click(); briefDone(); return; }
+  if (Input.hits.has('Escape') || Input.padHits.has(9) || (isPhone() && Input.mLHit && Input.mx > VW - 160 && Input.my < 80)) { Sfx.click(); briefDone(); return; }
   if (!adv) return;
   const cur = pg.crawl ? pg.crawl[B.line] : pg.lines ? pg.lines[B.line][1] : '';
   if (pg.act === undefined && B.chars < cur.length) { B.chars = 999; return; } // finish the line first
@@ -162,5 +162,6 @@ function drawBrief() {
     wrapText(ctx, line0.slice(0, Math.floor(B.chars)), bw - 120).slice(0, 3).forEach((l, q) => txt(ctx, l, bx + 60, by + 46 + q * 36, 27, '#f4e6c0', 'left', F_HUD, 0));
     if (!talking) { const bob = Math.abs(Math.sin(t * 5)) * 6; shp(ctx, [[bx + bw - 60, by + bh - 34 + bob], [bx + bw - 44, by + bh - 34 + bob], [bx + bw - 52, by + bh - 24 + bob]], C.gold, { seed: 3204, lw: 2, j: 0.1 }); }
   }
-  if (Math.sin(t * 5) > -0.3) txt(ctx, 'SPACE  continue     ESC  skip', VW / 2, VH - 16, 16, '#bfae8e', 'center');
+  if (isPhone()) { hudPlate(VW - 150, 16, 130, 52, 3200); txt(ctx, 'SKIP', VW - 85, 43, 26, '#f4e6c0', 'center', F_TITLE); if (Math.sin(t * 5) > -0.3) txt(ctx, 'TAP to continue', VW / 2, VH - 16, 18, '#bfae8e', 'center'); }
+  else if (Math.sin(t * 5) > -0.3) txt(ctx, 'SPACE  continue     ESC  skip', VW / 2, VH - 16, 16, '#bfae8e', 'center');
 }

@@ -121,18 +121,25 @@ function respawn() {
 function update(dt) {
   Game.t += dt;
   if (Input.hit('mute')) Sfx.toggleMute();
+  if (portrait()) return; // the game waits while a phone is held upright
   switch (Game.state) {
+    case 'device': updateDevice(); break;
     case 'title': updateTitle(dt); break;
     case 'map': updateMap(dt); break;
     case 'brief': updateBrief(dt); break;
     case 'armoury': updateArmoury(dt); break;
     case 'play': updatePlay(dt); break;
     case 'modeover': updateModeOver(dt); break;
-    case 'pause':
+    case 'pause': {
+      const btn = uiRects.find((r) => r.act === 'pausebtn' && clickIn(r));
+      if (btn && btn.kind === 'restart') { if (Game.mode) startMode(Game.mode); else startLevel(Game.level); break; }
+      if (btn && btn.kind === 'quit') { Game.mode = null; Game.state = Save.d.cleared ? 'map' : 'title'; Music.boss = false; Music.target = 0; break; }
+      if (btn && btn.kind === 'resume') { Game.state = 'play'; break; }
       if (Input.hit('pause') || Input.hit('confirm')) Game.state = 'play';
       if (Input.keys.has('KeyR') && Input.hits.has('KeyR')) { if (Game.mode) startMode(Game.mode); else startLevel(Game.level); }
-      if (Input.hits.has('KeyX')) { Game.state = Save.d.cleared ? 'map' : 'title'; Music.boss = false; Music.target = 0; }
+      if (Input.hits.has('KeyX')) { Game.mode = null; Game.state = Save.d.cleared ? 'map' : 'title'; Music.boss = false; Music.target = 0; }
       break;
+    }
     case 'dead':
       Game.endT += dt; G.time += dt; updateParts(dt);
       if (Game.endT > 0.6 && (Input.hit('confirm') || Input.mLHit || Input.hit('jump'))) respawn();
@@ -146,6 +153,7 @@ function update(dt) {
   }
 }
 function updatePlay(dt) {
+  if (isPhone()) Input.mouseActive = false;
   if (Game.mode) updateMode(dt);
   const p = G.player;
   if (Input.hit('pause')) { Game.state = 'pause'; return; }
@@ -262,8 +270,10 @@ function render() {
   const w = Math.ceil(VW * S), h = Math.ceil(VH * S);
   if (OX > 0) { ctx.fillRect(0, 0, OX, canvas.height); ctx.fillRect(OX + w, 0, canvas.width - OX - w, canvas.height); }
   if (OY > 0) { ctx.fillRect(0, 0, canvas.width, OY); ctx.fillRect(0, OY + h, canvas.width, canvas.height - OY - h); }
+  if (portrait()) { ctx.save(); ctx.setTransform(S, 0, 0, S, OX, OY); drawRotate(); ctx.restore(); }
 }
 function renderFrame() {
+  if (Game.state === 'device') { drawDevice(); return; }
   if (Game.state === 'map') { drawMap(); return; }
   if (Game.state === 'brief') { drawBrief(); return; }
   if (Game.state === 'armoury') { drawArmoury(); return; }
@@ -763,6 +773,9 @@ function boot() {
   buildLevel(0); G.player = new Player(200, 912, Save.d); G.cam.y = World.H * TS - VH;
   const q = new URLSearchParams(location.search);
   if (q.has('level')) { startLevel(clamp(+q.get('level') - 1, 0, LEVELS.length - 1)); if (q.has('warp')) { const x = +q.get('warp'); G.checkpoint = { x: (x + 0.5) * TS, y: 19 * TS }; G.player.spawn(G.checkpoint.x, G.checkpoint.y); G.cam.x = G.player.cx - 600; } }
+  if (q.has('phone')) Opts.d.device = 'phone'; else if (q.has('pc') || q.has('unlockall') || q.has('level')) Opts.d.device = Opts.d.device || 'pc';
+  if (!Opts.d.device) { Game.state = 'device'; Device.sel = looksLikePhone() ? 0 : 1; }
+  TouchPad.on = isPhone();
   window.__gf = { G, Game, World, Input, Save, startLevel, respawn, completeLevel };
   requestAnimationFrame(frame);
 }

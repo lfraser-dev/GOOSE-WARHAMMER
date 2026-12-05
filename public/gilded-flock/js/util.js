@@ -96,7 +96,7 @@ const Input = {
     return x;
   },
   padAim() {
-    if (typeof TouchPad !== 'undefined' && TouchPad.on && TouchPad.aim !== null && TouchPad.held.has('shoot')) return TouchPad.aim;
+    if (typeof TouchPad !== 'undefined' && isPhone() && TouchPad.held.has('shoot')) return TouchPad.aimAngle();
     if (!this.pad) return null;
     const x = this.pad.axes[2] || 0, y = this.pad.axes[3] || 0;
     return Math.hypot(x, y) > 0.4 ? Math.atan2(y, x) : null;

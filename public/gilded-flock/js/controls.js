@@ -1,16 +1,69 @@
 'use strict';
 // TouchPad controls, key remapping, and accessibility (colour-vision filters, reduced flashing).
 
+// ---------- device choice: phone (touch menus + joystick) or PC (mouse + keyboard) ----------
+function isPhone() { return typeof Opts !== 'undefined' && Opts.d.device === 'phone'; }
+function looksLikePhone() { return ('ontouchstart' in window || navigator.maxTouchPoints > 0) && matchMedia('(pointer: coarse)').matches; }
+function portrait() { return isPhone() && innerHeight > innerWidth; }
+function goFullscreen() { // must run inside a touch/click handler
+  try { const el = document.documentElement; if (!document.fullscreenElement && el.requestFullscreen) el.requestFullscreen({ navigationUI: 'hide' }).then(() => { try { screen.orientation.lock('landscape').catch(() => {}); } catch (e) {} }).catch(() => {}); } catch (e) {}
+}
+const Device = { sel: 0 };
+function chooseDevice(kind) {
+  Opts.d.device = kind; if (kind === 'phone' && Opts.d.lowfx === undefined) Opts.d.lowfx = true;
+  Opts.write(); TouchPad.on = kind === 'phone'; Game.state = 'title'; Game.t = 0; Sfx.click();
+}
+function updateDevice() {
+  if (Input.hit('left') || Input.hit('right')) { Device.sel ^= 1; Sfx.click(); }
+  for (const r of uiRects) if (r.act === 'device' && clickIn(r)) { chooseDevice(r.kind); return; }
+  if (Input.hit('confirm')) chooseDevice(Device.sel ? 'pc' : 'phone');
+}
+function drawDevice() {
+  ctx.fillStyle = '#0a0606'; ctx.fillRect(0, 0, VW, VH);
+  txt(ctx, 'The Gilded Flock', VW / 2, 110, 64, '#f2d27a', 'center', F_TITLE, 10);
+  txt(ctx, 'How are you playing?', VW / 2, 190, 32, '#f4e6c0', 'center', F_TITLE);
+  [['phone', 'PHONE / TABLET', 'Touch menus  •  joystick and buttons'], ['pc', 'PC / LAPTOP', 'Mouse to aim  •  keyboard or gamepad']].forEach(([kind, title, sub], i) => {
+    const R = { x: 170 + i * 500, y: 250, w: 440, h: 330, act: 'device', kind }; uiRects.push(R);
+    const on = Device.sel === i || hoverIn(R);
+    hudPlate(R.x, R.y, R.w, R.h, 3000 + i);
+    if (on) { ctx.save(); ctx.strokeStyle = '#ffd36a'; ctx.lineWidth = 5; ctx.strokeRect(R.x - 6, R.y - 6, R.w + 12, R.h + 12); ctx.restore(); }
+    const cx = R.x + R.w / 2, cy = R.y + 130;
+    ctx.save(); ctx.lineWidth = 6; ctx.strokeStyle = on ? '#ffd36a' : '#c9b48a'; ctx.fillStyle = 'rgba(0,0,0,0.4)';
+    if (kind === 'phone') { ctx.beginPath(); ctx.roundRect(cx - 110, cy - 58, 220, 116, 18); ctx.fill(); ctx.stroke(); ctx.beginPath(); ctx.arc(cx - 66, cy + 12, 24, 0, TAU); ctx.stroke(); for (const [bx, by] of [[cx + 60, cy + 22], [cx + 82, cy - 8]]) { ctx.beginPath(); ctx.arc(bx, by, 13, 0, TAU); ctx.stroke(); } }
+    else { ctx.beginPath(); ctx.roundRect(cx - 120, cy - 70, 240, 130, 8); ctx.fill(); ctx.stroke(); ctx.beginPath(); ctx.moveTo(cx - 150, cy + 76); ctx.lineTo(cx + 150, cy + 76); ctx.stroke(); ctx.beginPath(); ctx.moveTo(cx + 60, cy - 10); ctx.lineTo(cx + 60, cy + 26); ctx.lineTo(cx + 70, cy + 18); ctx.lineTo(cx + 80, cy + 34); ctx.stroke(); }
+    ctx.restore();
+    txt(ctx, title, cx, R.y + 250, 34, on ? '#ffd36a' : '#f4e6c0', 'center', F_TITLE);
+    txt(ctx, sub, cx, R.y + 292, 18, '#c9b48a');
+  });
+  txt(ctx, 'You can change this later in Options', VW / 2, 640, 18, '#9a8f86');
+}
+function drawRotate() {
+  ctx.fillStyle = '#0a0606'; ctx.fillRect(0, 0, VW, VH);
+  const t = Game.t || 0, a = Math.min(1, (Math.sin(t * 2) + 1) / 2) * (Math.PI / 2);
+  ctx.save(); ctx.translate(VW / 2, 300); ctx.rotate(-a); ctx.lineWidth = 10; ctx.strokeStyle = '#ffd36a'; ctx.beginPath(); ctx.roundRect(-70, -120, 140, 240, 22); ctx.stroke(); ctx.restore();
+  txt(ctx, 'Turn your phone sideways', VW / 2, 520, 56, '#f4e6c0', 'center', F_TITLE);
+  txt(ctx, 'The crusade is fought in landscape', VW / 2, 590, 28, '#c9b48a');
+}
+// aim assist on phones: snap the fire stick toward the nearest heretic within a cone
+function assistAim(a) {
+  const p = G.player; if (!p) return a;
+  const sh = p.shoulder(); let best = null, bd = 0.42;
+  const consider = (x, y) => { const d = Math.hypot(x - sh.x, y - sh.y); if (d > 900) return; let da = Math.atan2(y - sh.y, x - sh.x) - a; da = Math.atan2(Math.sin(da), Math.cos(da)); const sc = Math.abs(da) + d / 6000; if (sc < bd) { bd = sc; best = Math.atan2(y - sh.y, x - sh.x); } };
+  for (const e of G.enemies) if (!e.dead && e.spawnT <= 0 && !e.cage && !e.intangible) consider(e.cx, e.cy);
+  if (G.boss && G.boss.alive && G.boss.alive()) { const r = G.boss.box(); consider(r.x + r.w / 2, r.y + r.h / 2); }
+  return best === null ? a : best;
+}
+
 // ---------- touch ----------
 const TouchPad = {
   on: false, roles: new Map(), held: new Set(), hits: new Set(), ax: 0, ay: 0, aim: null, stick: null, aimC: null, toLogical: null,
-  BTN: { jump: [1196, 628, 56, 'JUMP'], dash: [1196, 498, 42, 'DASH'], melee: [1092, 418, 42, 'SLASH'], honk: [1206, 382, 32, 'HONK'], holy: [1100, 322, 32, 'HOLY'], pause: [1238, 42, 26, 'II'] },
-  AIM: [968, 566, 104],
+  BTN: { jump: [1190, 620, 64, 'JUMP'], dash: [1196, 476, 48, 'DASH'], melee: [1076, 404, 48, 'SLASH'], honk: [1200, 352, 36, 'HONK'], holy: [1086, 300, 38, 'HOLY'], pause: [1236, 150, 30, 'II'] },
+  AIM: [950, 572, 112],
   init(canvas, toLogical) {
     this.toLogical = toLogical;
     const opt = { passive: false };
     canvas.style.touchAction = 'none';
-    canvas.addEventListener('touchstart', (e) => { e.preventDefault(); this.on = true; if (window.Sfx) Sfx.init(); for (const t of e.changedTouches) this.start(t); }, opt);
+    canvas.addEventListener('touchstart', (e) => { e.preventDefault(); if (window.Sfx) Sfx.init(); if (isPhone()) goFullscreen(); for (const t of e.changedTouches) this.start(t); }, opt);
     canvas.addEventListener('touchmove', (e) => { e.preventDefault(); for (const t of e.changedTouches) this.move(t); }, opt);
     const end = (e) => { e.preventDefault(); for (const t of e.changedTouches) this.end(t); };
     canvas.addEventListener('touchend', end, opt); canvas.addEventListener('touchcancel', end, opt);
@@ -18,9 +71,10 @@ const TouchPad = {
   inPlay() { return typeof Game !== 'undefined' && Game.state === 'play'; },
   start(t) {
     const p = this.toLogical(t.clientX, t.clientY);
-    if (!this.inPlay()) { // menus: a tap is a click
-      Input.mx = p.x; Input.my = p.y; Input.mLHit = true; Input.mouseActive = true; Input.anyHit = true; this.roles.set(t.identifier, { kind: 'tap' }); return;
+    if (!this.inPlay() || !isPhone()) { // menus, or PC mode: a tap is a click
+      Input.mx = p.x; Input.my = p.y; Input.mLHit = true; Input.mL = true; Input.mouseActive = !isPhone(); Input.anyHit = true; this.roles.set(t.identifier, { kind: 'tap' }); return;
     }
+    Input.mouseActive = false;
     for (const [a, [bx, by, r]] of Object.entries(this.BTN)) if (Math.hypot(p.x - bx, p.y - by) < r * 1.25) { this.roles.set(t.identifier, { kind: 'btn', a }); this.held.add(a); this.hits.add(a); return; }
     const [ax, ay, ar] = this.AIM;
     if (Math.hypot(p.x - ax, p.y - ay) < ar * 1.35) { this.roles.set(t.identifier, { kind: 'aim' }); this.aimC = { x: ax, y: ay }; this.moveAim(p); this.held.add('shoot'); this.hits.add('shoot'); return; }
@@ -38,16 +92,22 @@ const TouchPad = {
     } else if (r.kind === 'aim') this.moveAim(p);
     else if (r.kind === 'tap') { Input.mx = p.x; Input.my = p.y; }
   },
-  moveAim(p) { const c = this.aimC; if (Math.hypot(p.x - c.x, p.y - c.y) > 10) this.aim = Math.atan2(p.y - c.y, p.x - c.x); this.aimK = { x: p.x, y: p.y }; },
+  moveAim(p) { const c = this.aimC; this.aim = Math.hypot(p.x - c.x, p.y - c.y) > 14 ? Math.atan2(p.y - c.y, p.x - c.x) : null; this.aimK = { x: p.x, y: p.y }; },
   end(t) {
     const r = this.roles.get(t.identifier); this.roles.delete(t.identifier); if (!r) return;
+    if (r.kind === 'tap') Input.mL = false;
     if (r.kind === 'btn') this.held.delete(r.a);
     if (r.kind === 'aim') { this.held.delete('shoot'); this.aimK = null; }
     if (r.kind === 'move') { this.stick = null; this.ax = this.ay = 0; for (const a of ['left', 'right', 'up', 'down']) this.held.delete(a); }
   },
   endFrame() { this.hits.clear(); },
+  aimAngle() { // where the fire stick points (with assist), or the nearest heretic ahead if it was only tapped
+    if (!this.held.has('shoot')) return null;
+    const p = G.player, a = this.aim !== null ? this.aim : (p ? (p.face > 0 ? 0 : Math.PI) : 0);
+    return assistAim(a);
+  },
   draw() {
-    if (!this.on || !this.inPlay()) return;
+    if (!isPhone() || !this.inPlay()) return;
     ctx.save();
     const ring = (x, y, r, a, label, lit) => {
       ctx.globalAlpha = lit ? 0.75 : 0.42; ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.fillStyle = lit ? 'rgba(165,36,26,0.7)' : 'rgba(20,12,10,0.6)'; ctx.fill();

@@ -145,7 +145,7 @@ function drawHUD() {
     txt(ctx, bn.sub, 0, 28, 22, '#e6d6b6');
     ctx.restore();
   }
-  if (Input.mouseActive && Game.state === 'play') {
+  if (Input.mouseActive && Game.state === 'play' && !isPhone()) {
     const mx = Input.mx, my = Input.my;
     ctx.save(); ctx.translate(mx, my);
     ctx.beginPath(); ctx.arc(0, 0, 11, 0, TAU); ctx.lineWidth = 5; ctx.strokeStyle = INK; ctx.stroke(); ctx.lineWidth = 2.5; ctx.strokeStyle = p.overheat ? '#ff4a2a' : C.gold; ctx.stroke();
@@ -186,7 +186,7 @@ function updateTitle(dt) {
   const I = Input;
   if (Game.panel) {
     if (Game.panel === 'options') {
-      const n = 7;
+      const n = 8;
       if (I.hit('up')) { Game.optSel = (Game.optSel + n - 1) % n; Sfx.click(); }
       if (I.hit('down')) { Game.optSel = (Game.optSel + 1) % n; Sfx.click(); }
       let act = I.hit('confirm') || I.hit('left') || I.hit('right') ? Game.optSel : -1;
@@ -197,6 +197,7 @@ function updateTitle(dt) {
       if (act === 3) { Opts.d.lowfx = !Opts.d.lowfx; }
       if (act === 5) { Opts.d.cb = ((Opts.d.cb || 0) + 1) % CB_MODES.length; applyColourVision(); }
       if (act === 6) { Opts.d.noflash = !Opts.d.noflash; }
+      if (act === 7) { Opts.d.device = isPhone() ? 'pc' : 'phone'; TouchPad.on = isPhone(); }
       if (act === 4) { Opts.d.diff = ((Opts.d.diff === undefined ? 1 : Opts.d.diff) + (I.hit('left') ? 3 : 1)) % 4; }
       if (act >= 0) { Opts.write(); Sfx.click(); }
     }
@@ -204,8 +205,8 @@ function updateTitle(dt) {
       if (I.hits.has('KeyY') || uiRects.some((r) => r.act === 'yes' && clickIn(r))) { Save.d.cleared = 0; Save.d.best = {}; Save.d.ranged = 'bolter'; Save.d.melee = 'chainsword'; Save.d.tithes = 0; Save.d.upg = {}; Save.d.seen = {}; Save.write(); Game.panel = null; Sfx.bell(); beginLevel(0); return; }
       if (I.hits.has('KeyN') || uiRects.some((r) => r.act === 'no' && clickIn(r))) { Game.panel = null; Sfx.click(); return; }
     }
-    if (Game.panel === 'controls' && updateRemap()) return;
-    if (I.hits.has('Escape') || I.hits.has('Backspace') || I.padHits.has(1) || (Game.panel !== 'options' && Game.panel !== 'confirm' && Game.panel !== 'controls' && (I.hit('confirm') || I.mLHit))) { Game.panel = null; Sfx.click(); }
+    if (Game.panel === 'controls' && !isPhone() && updateRemap()) return;
+    if (I.hits.has('Escape') || I.hits.has('Backspace') || I.padHits.has(1) || (Game.panel !== 'options' && Game.panel !== 'confirm' && (Game.panel !== 'controls' || isPhone()) && (I.hit('confirm') || I.mLHit))) { Game.panel = null; Sfx.click(); }
     return;
   }
   const items = menuItems();
@@ -266,7 +267,7 @@ function drawTitle() {
       }
       txt(ctx, it.label, R.x + R.w / 2, y + 2, (sel ? 42 : 36) * (many ? 0.8 : 1), sel ? '#fff2d0' : '#c9b48a', 'center', F_TITLE);
     });
-    txt(ctx, '↑ ↓  or  mouse to choose   •   ENTER  /  click  to select', 930, 672, 15, '#9a8f86');
+    txt(ctx, isPhone() ? 'Tap to choose' : '↑ ↓  or  mouse to choose   •   ENTER  /  click  to select', 930, 672, 15, '#9a8f86');
     if (Save.d.cleared > 0) txt(ctx, `Levels cleansed: ${Save.d.cleared} / ${LEVELS.length}`, 930, 698, 15, '#c9b48a');
   } else drawMenuPanel();
   ctx.save(); ctx.translate(Input.mx, Input.my); shp(ctx, [[0, 0], [18, 8], [8, 10], [6, 20]], C.gold, { seed: 780, lw: 2.5, j: 0.2 }); ctx.restore();
@@ -279,16 +280,17 @@ function drawMenuPanel() {
   const t = Game.t;
   if (Game.panel === 'controls') {
     parchment(700, 214, 480, 470, 950);
-    drawRemap(720, 248);
+    if (isPhone()) { txt(ctx, 'Rites of the Touch', 940, 260, 32, '#3a2410', 'center', F_TITLE, 0); [['Left thumb', 'drag anywhere to move'], ['Drag down', 'drop through girders'], ['Right stick', 'aim and fire (it helps you aim)'], ['JUMP', 'hold to glide'], ['SLASH', 'melee combo'], ['DASH', 'dodge through danger'], ['HONK', 'stun nearby heretics'], ['HOLY', 'when your zeal is full'], ['II', 'pause']].forEach(([k, v], i) => { txt(ctx, k, 900, 310 + i * 32, 19, '#7a1a12', 'right', F_HUD, 0); txt(ctx, v, 916, 310 + i * 32, 19, '#2a180c', 'left', F_HUD, 0); }); }
+    else drawRemap(720, 248);
     txt(ctx, 'Mouse: aim, left click fire, right click melee  •  Gamepad and touch work too', 940, 600, 12, '#5a4020', 'center', F_HUD, 0);
     txt(ctx, 'ENTER or click a rite to rebind it  •  ESC to return', 940, 622, 13, '#5a4020', 'center', F_HUD, 0);
   } else if (Game.panel === 'options') {
     parchment(720, 280, 440, 420, 951);
     txt(ctx, 'Options', 940, 318, 40, '#3a2410', 'center', F_TITLE, 0);
-    const rows = [['Sound', !Sfx.muted], ['Music', Opts.d.music], ['Screen shake', Opts.d.shake], ['Fancy lighting', !Opts.d.lowfx], ['Difficulty', diff().name], ['Colour vision', CB_MODES[(Opts.d.cb || 0) % CB_MODES.length]], ['Reduce flashing', !!Opts.d.noflash]];
+    const rows = [['Sound', !Sfx.muted], ['Music', Opts.d.music], ['Screen shake', Opts.d.shake], ['Fancy lighting', !Opts.d.lowfx], ['Difficulty', diff().name], ['Colour vision', CB_MODES[(Opts.d.cb || 0) % CB_MODES.length]], ['Reduce flashing', !!Opts.d.noflash], ['Device', isPhone() ? 'Phone' : 'PC']];
     Game.optSel = Game.optSel || 0;
     rows.forEach(([k, on], i) => {
-      const y = 362 + i * 42, R = { x: 760, y: y - 19, w: 360, h: 38, act: 'opt', i }; uiRects.push(R);
+      const y = 352 + i * 37, R = { x: 760, y: y - 17, w: 360, h: 34, act: 'opt', i }; uiRects.push(R);
       if (i === Game.optSel || hoverIn(R)) { ctx.fillStyle = 'rgba(165,36,26,0.18)'; ctx.fillRect(R.x, R.y, R.w, R.h); }
       txt(ctx, k, 790, y, 28, '#2a180c', 'left', F_HUD, 0);
       if (typeof on === 'string') { cel(ctx, [[970, y - 16], [1100, y - 16], [1100, y + 16], [970, y + 16]], '#8a1a14', '#4a0a08', { seed: 960 + i, lw: 3, j: 0.4 }); txt(ctx, on, 1035, y + 1, 20, '#fff2d0'); }
@@ -308,8 +310,12 @@ function drawPause() {
   ctx.fillStyle = 'rgba(8,4,4,0.78)'; ctx.fillRect(0, 0, VW, VH);
   txt(ctx, 'Paused', VW / 2, 110, 80, '#f2d27a', 'center', F_TITLE);
   txt(ctx, levelDef(Game.level).name, VW / 2, 170, 26, '#e6d6b6');
-  controlsList(VW / 2 - 10, 230, 22);
-  txt(ctx, 'ESC  resume   •   R  restart level   •   X  quit   •   M  sound ' + (Sfx.muted ? 'OFF' : 'ON'), VW / 2, 640, 22, '#ffffff');
+  if (!isPhone()) controlsList(VW / 2 - 10, 230, 22);
+  [['resume', 'Resume'], ['restart', Game.mode ? 'Restart run' : 'Restart level'], ['quit', 'Quit']].forEach(([kind, label], i) => {
+    const R = { x: VW / 2 - 160, y: (isPhone() ? 250 : 470) + i * (isPhone() ? 110 : 62), w: 320, h: isPhone() ? 86 : 52, act: 'pausebtn', kind }; uiRects.push(R);
+    hudPlate(R.x, R.y, R.w, R.h, 3100 + i); txt(ctx, label, R.x + R.w / 2, R.y + R.h / 2 + 2, isPhone() ? 40 : 28, hoverIn(R) ? '#ffd36a' : '#f4e6c0', 'center', F_TITLE);
+  });
+  if (!isPhone()) txt(ctx, 'ESC  resume   •   R  restart level   •   X  quit   •   M  sound ' + (Sfx.muted ? 'OFF' : 'ON'), VW / 2, 680, 20, '#ffffff');
 }
 function drawDead() {
   const k = Math.min(1, Game.endT * 2);
@@ -317,7 +323,7 @@ function drawDead() {
   ctx.save(); ctx.globalAlpha = k;
   txt(ctx, 'Thy Penance Is Unfinished', VW / 2, 280, 72, '#e04a3a', 'center', F_TITLE, 10);
   txt(ctx, `Deaths: ${G.stats.deaths}   •   Heretics purged: ${G.stats.kills}`, VW / 2, 360, 26, '#e6d6b6');
-  if (Game.endT > 0.6 && Math.sin(Game.t * 4) > -0.4) txt(ctx, 'SPACE  or  CLICK  to rise again at the last shrine', VW / 2, 440, 28, '#ffffff');
+  if (Game.endT > 0.6 && Math.sin(Game.t * 4) > -0.4) txt(ctx, isPhone() ? 'TAP to rise again at the last shrine' : 'SPACE  or  CLICK  to rise again at the last shrine', VW / 2, 440, 28, '#ffffff');
   txt(ctx, 'X  to retreat to the map', VW / 2, 486, 20, '#bfae8e');
   ctx.restore();
 }
@@ -591,6 +597,6 @@ function drawArmoury() {
   else if (Save.d[A.tab] === k) txt(ctx, '✔ Equipped', eq.x + eq.w / 2, eq.y + eq.h / 2, 30, '#ffd36a', 'center', F_TITLE);
   else button(eq, 'Equip', false, '#b3261e', 32);
   button(back, 'Back', false, '#3a2e28', 28);
-  txt(ctx, '← ↑ → ↓ browse   •   Q / E / TAB switch   •   ENTER equip   •   U upgrade   •   ESC back', 340, 710, 15, '#bfae8e');
+  txt(ctx, isPhone() ? 'Tap a weapon, then Equip or Upgrade' : '← ↑ → ↓ browse   •   Q / E / TAB switch   •   ENTER equip   •   U upgrade   •   ESC back', 340, 710, 15, '#bfae8e');
   cursor();
 }
