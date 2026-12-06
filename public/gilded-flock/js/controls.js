@@ -63,7 +63,12 @@ const TouchPad = {
     this.toLogical = toLogical;
     const opt = { passive: false };
     canvas.style.touchAction = 'none';
-    canvas.addEventListener('touchstart', (e) => { e.preventDefault(); if (window.Sfx) Sfx.init(); if (isPhone()) goFullscreen(); for (const t of e.changedTouches) this.start(t); }, opt);
+    canvas.addEventListener('touchstart', (e) => {
+      e.preventDefault(); if (window.Sfx) Sfx.init();
+      if (!isPhone() && this.inPlay() && typeof Opts !== 'undefined') { Opts.d.device = 'phone'; Opts.write(); this.on = true; if (window.G && G.text && G.player) G.text(G.player.cx, G.player.y - 60, 'TOUCH CONTROLS ON', '#ffe27a', 26); } // a touch in play means a phone
+      if (isPhone()) goFullscreen();
+      for (const t of e.changedTouches) this.start(t);
+    }, opt);
     canvas.addEventListener('touchmove', (e) => { e.preventDefault(); for (const t of e.changedTouches) this.move(t); }, opt);
     const end = (e) => { e.preventDefault(); for (const t of e.changedTouches) this.end(t); };
     canvas.addEventListener('touchend', end, opt); canvas.addEventListener('touchcancel', end, opt);
@@ -110,15 +115,15 @@ const TouchPad = {
     if (!isPhone() || !this.inPlay()) return;
     ctx.save();
     const ring = (x, y, r, a, label, lit) => {
-      ctx.globalAlpha = lit ? 0.75 : 0.42; ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.fillStyle = lit ? 'rgba(165,36,26,0.7)' : 'rgba(20,12,10,0.6)'; ctx.fill();
-      ctx.lineWidth = 3; ctx.strokeStyle = C.gold; ctx.stroke(); ctx.globalAlpha = lit ? 1 : 0.8;
+      ctx.globalAlpha = lit ? 0.85 : 0.62; ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.fillStyle = lit ? 'rgba(165,36,26,0.8)' : 'rgba(30,16,12,0.7)'; ctx.fill();
+      ctx.lineWidth = 4; ctx.strokeStyle = C.gold; ctx.stroke(); ctx.globalAlpha = 1;
       if (label) txt(ctx, label, x, y + 1, Math.max(12, r * 0.36), '#fff2d0', 'center', F_HUD);
     };
     for (const [a, [x, y, r, label]] of Object.entries(this.BTN)) { if (a === 'holy' && !(G.player && G.player.zeal >= 1)) continue; ring(x, y, r, a, label, this.held.has(a)); }
     const [ax, ay, ar] = this.AIM; ring(ax, ay, ar, 'aim', '', this.held.has('shoot'));
     const k = this.aimK || { x: ax, y: ay }; ring(clamp(k.x, ax - ar, ax + ar), clamp(k.y, ay - ar, ay + ar), 34, null, 'FIRE', this.held.has('shoot'));
     if (this.stick) { ring(this.stick.x, this.stick.y, 70, null, '', false); ring(this.stick.kx, this.stick.ky, 30, null, '', true); }
-    else { ctx.globalAlpha = 0.35; txt(ctx, 'drag here to move', 200, VH - 60, 16, '#fff2d0'); }
+    else { ctx.globalAlpha = 0.45; ctx.beginPath(); ctx.arc(200, VH - 220, 60, 0, TAU); ctx.lineWidth = 3; ctx.strokeStyle = '#fff2d0'; ctx.setLineDash([8, 8]); ctx.stroke(); ctx.setLineDash([]); txt(ctx, 'drag to move', 200, VH - 220, 18, '#fff2d0'); }
     ctx.restore();
   },
 };

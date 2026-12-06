@@ -18,13 +18,15 @@ const Save = {
   write() { try { localStorage.setItem('gf-save', JSON.stringify(this.d)); } catch (e) { /* private mode */ } },
 };
 
-function resize() {
+function resize() { // size to the area the player can actually see (phones hide part of 100vh behind browser bars)
   DPR = Math.min(window.devicePixelRatio || 1, 2);
-  canvas.width = Math.floor(innerWidth * DPR); canvas.height = Math.floor(innerHeight * DPR);
+  const vv = window.visualViewport, w = Math.round(vv ? vv.width : innerWidth), h = Math.round(vv ? vv.height : innerHeight);
+  canvas.style.width = w + 'px'; canvas.style.height = h + 'px';
+  canvas.width = Math.floor(w * DPR); canvas.height = Math.floor(h * DPR);
   S = Math.min(canvas.width / VW, canvas.height / VH);
   OX = Math.floor((canvas.width - VW * S) / 2); OY = Math.floor((canvas.height - VH * S) / 2);
 }
-const toLogical = (cx, cy) => ({ x: (cx * DPR - OX) / S, y: (cy * DPR - OY) / S });
+const toLogical = (cx, cy) => { const r = canvas.getBoundingClientRect(), kx = canvas.width / (r.width || 1), ky = canvas.height / (r.height || 1); return { x: ((cx - r.left) * kx - OX) / S, y: ((cy - r.top) * ky - OY) / S }; };
 
 function startLevel(i) {
   if (typeof i === 'number') Game.mode = null;
@@ -767,6 +769,10 @@ function frame(ts) {
 function boot() {
   canvas = document.getElementById('c'); ctx = canvas.getContext('2d');
   resize(); addEventListener('resize', resize);
+  if (window.visualViewport) visualViewport.addEventListener('resize', resize);
+  addEventListener('orientationchange', () => { setTimeout(resize, 250); setTimeout(resize, 700); });
+  document.addEventListener('fullscreenchange', () => setTimeout(resize, 100));
+  document.addEventListener('gesturestart', (e) => e.preventDefault());
   Input.init(canvas, toLogical);
   Save.load(); Opts.load(); applyKeyBinds(); applyColourVision(); TouchPad.init(canvas, toLogical);
   setBackgrounds('cathedral');
