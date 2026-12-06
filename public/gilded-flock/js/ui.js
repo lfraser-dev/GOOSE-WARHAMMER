@@ -14,6 +14,11 @@ function miniFoe(type, x, y, s) {
 }
 
 // ---------- HUD ----------
+function backButton(cx, cy) { // a big, tappable way out of every panel
+  const R = { x: cx - 80, y: cy - 20, w: 160, h: 40, act: 'close' }; uiRects.push(R);
+  cel(ctx, [[R.x, R.y], [R.x + R.w, R.y - 2], [R.x + R.w + 2, R.y + R.h], [R.x - 2, R.y + R.h + 2]], hoverIn(R) ? '#b3261e' : '#7a1a14', '#3a0806', { seed: 3300, lw: 3, j: 0.4 });
+  txt(ctx, '◀  BACK', cx, cy + 1, 22, '#fff2d0', 'center', F_TITLE);
+}
 function hudPlate(x, y, w, h, seed) { // a dark iron plaque with a gilded inner frame and corner studs
   const g = ctx.createLinearGradient(0, y, 0, y + h); g.addColorStop(0, 'rgba(46,30,24,0.92)'); g.addColorStop(1, 'rgba(18,10,8,0.92)');
   ctx.save(); ctx.beginPath(); ctx.moveTo(x + 10, y); ctx.lineTo(x + w - 10, y); ctx.lineTo(x + w, y + 10); ctx.lineTo(x + w, y + h - 10); ctx.lineTo(x + w - 10, y + h); ctx.lineTo(x + 10, y + h); ctx.lineTo(x, y + h - 10); ctx.lineTo(x, y + 10); ctx.closePath();
@@ -206,7 +211,8 @@ function updateTitle(dt) {
       if (I.hits.has('KeyN') || uiRects.some((r) => r.act === 'no' && clickIn(r))) { Game.panel = null; Sfx.click(); return; }
     }
     if (Game.panel === 'controls' && !isPhone() && updateRemap()) return;
-    if (I.hits.has('Escape') || I.hits.has('Backspace') || I.padHits.has(1) || (Game.panel !== 'options' && Game.panel !== 'confirm' && (Game.panel !== 'controls' || isPhone()) && (I.hit('confirm') || I.mLHit))) { Game.panel = null; Sfx.click(); }
+    const backTap = uiRects.some((r) => r.act === 'close' && clickIn(r)) || (I.mLHit && Game.panelRect && Game.panel !== 'confirm' && !ptInRect(I.mx, I.my, Game.panelRect));
+    if (backTap || I.hits.has('Escape') || I.hits.has('Backspace') || I.padHits.has(1) || (Game.panel !== 'options' && Game.panel !== 'confirm' && (Game.panel !== 'controls' || isPhone()) && (I.hit('confirm') || I.mLHit))) { Game.panel = null; Game.panelRect = null; Sfx.click(); }
     return;
   }
   const items = menuItems();
@@ -279,13 +285,14 @@ function parchment(x, y, w, h, seed) {
 function drawMenuPanel() {
   const t = Game.t;
   if (Game.panel === 'controls') {
-    parchment(700, 214, 480, 470, 950);
+    parchment(700, 214, 480, 470, 950); Game.panelRect = { x: 700, y: 214, w: 480, h: 470 };
     if (isPhone()) { txt(ctx, 'Rites of the Touch', 940, 260, 32, '#3a2410', 'center', F_TITLE, 0); [['Left thumb', 'drag anywhere to move'], ['Drag down', 'drop through girders'], ['Right stick', 'aim and fire (it helps you aim)'], ['JUMP', 'hold to glide'], ['SLASH', 'melee combo'], ['DASH', 'dodge through danger'], ['HONK', 'stun nearby heretics'], ['HOLY', 'when your zeal is full'], ['II', 'pause']].forEach(([k, v], i) => { txt(ctx, k, 900, 310 + i * 32, 19, '#7a1a12', 'right', F_HUD, 0); txt(ctx, v, 916, 310 + i * 32, 19, '#2a180c', 'left', F_HUD, 0); }); }
     else drawRemap(720, 248);
     txt(ctx, 'Mouse: aim, left click fire, right click melee  •  Gamepad and touch work too', 940, 600, 12, '#5a4020', 'center', F_HUD, 0);
-    txt(ctx, 'ENTER or click a rite to rebind it  •  ESC to return', 940, 622, 13, '#5a4020', 'center', F_HUD, 0);
+    if (!isPhone()) txt(ctx, 'ENTER or click a rite to rebind it', 940, 622, 13, '#5a4020', 'center', F_HUD, 0);
+    backButton(940, 652);
   } else if (Game.panel === 'options') {
-    parchment(720, 280, 440, 420, 951);
+    parchment(720, 280, 440, 420, 951); Game.panelRect = { x: 720, y: 280, w: 440, h: 420 };
     txt(ctx, 'Options', 940, 318, 40, '#3a2410', 'center', F_TITLE, 0);
     const rows = [['Sound', !Sfx.muted], ['Music', Opts.d.music], ['Screen shake', Opts.d.shake], ['Fancy lighting', !Opts.d.lowfx], ['Difficulty', diff().name], ['Colour vision', CB_MODES[(Opts.d.cb || 0) % CB_MODES.length]], ['Reduce flashing', !!Opts.d.noflash], ['Device', isPhone() ? 'Phone' : 'PC']];
     Game.optSel = Game.optSel || 0;
@@ -297,7 +304,7 @@ function drawMenuPanel() {
       else { cel(ctx, [[1010, y - 16], [1090, y - 16], [1090, y + 16], [1010, y + 16]], on ? '#5a8a2a' : '#6a2a20', on ? '#3a5a1a' : '#3a1410', { seed: 960 + i, lw: 3, j: 0.4 });
       txt(ctx, on ? 'ON' : 'OFF', 1050, y + 1, 22, '#fff2d0'); }
     });
-    txt(ctx, diff().desc, 940, 650, 16, '#5a4020', 'center', F_HUD, 0); txt(ctx, 'ESC to return', 940, 676, 15, '#5a4020', 'center', F_HUD, 0);
+    txt(ctx, diff().desc, 940, 648, 16, '#5a4020', 'center', F_HUD, 0); backButton(940, 676);
   } else if (Game.panel === 'confirm') {
     parchment(720, 330, 440, 230, 952);
     txt(ctx, 'Abandon thy crusade?', 940, 376, 36, '#3a2410', 'center', F_TITLE, 0);
